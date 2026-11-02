@@ -1,0 +1,13 @@
+% Proof adapter for JMLR-based classes, including the provisional COLT shell.
+% JMLR's proof environment supplies its own "Proof" heading and QED mark.
+% Qualifiers are kept as ordinary text after that heading.
+%
+% Paper body files use the same interface as the other proof adapters:
+%   \Beginproof{}
+%   ...
+%   \Endproof
+% or, when needed:
+%   \Beginproof{ of Theorem~\ref{thm:main}}
+
+\newcommand{\Beginproof}[1]{\begin{proof}\ignorespaces#1}
+\newcommand{\Endproof}{\end{proof}}

@@ -1,0 +1,505 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=27mm,headheight=16pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+\usepackage{booktabs,enumitem,array}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{fancyhdr}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Ek}{\mathbb E_{k-1}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\cL}{\mathcal L}
+\newcommand{\cP}{\mathsf P}
+\newcommand{\cF}{\mathcal F}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\newcommand{\op}[1]{\left(#1\right)}
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\Proj}{\operatorname{Proj}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\footnotesize SDE--SGD / AMSGrad transfer calculus}
+\fancyhead[R]{\footnotesize 29 October 2026 --- research note}
+\fancyfoot[C]{\thepage}
+\setlength{\parskip}{3pt}
+\title{\bfseries Towards an SDE Rate-Transfer Calculus for AMSGrad\\[2mm]
+\large Fast-filter correctors, monotone metrics, and a proved local semigroup transfer theorem}
+\author{SDE--SGD project --- standalone research note}
+\date{29 October 2026}
+\begin{document}
+\emergencystretch=2em
+\maketitle
+\begin{abstract}
+We develop three reusable ingredients for SDE-based convergence-rate transfer with adaptive momentum: (1) an Ornstein--Uhlenbeck momentum embedding with a nonnegative SDE Lyapunov certificate; (2) an exact linear-filter resolvent/coboundary calculus; and (3) a monotone-metric switching rule which does not differentiate the running maximum. A fourth, substantive result establishes a \emph{local mixed semigroup comparison} for non-projected AMSGrad. The auxiliary SDE matches the conditional first two moments of the fast momentum filter when coefficients are frozen; a coupled stability argument controls the actual state-dependent coefficients at cost $O(\alpha_k)$. The random metric switch costs only an increment of a monotone terminal budget. Combining these facts with a parameter-switching version of the budgeted V8 transfer theorem proves an expected $O(N^{-1/2})$ convex objective bound for constant $\beta_1,\beta_2$, under globally bounded smooth moment coefficients and a.s. bounded iterates. A coupled non-strongly-convex example verifies the latter assumption. We distinguish this \emph{proved local semigroup transfer} from a genuinely window-only backward Duhamel estimate for the full fast--slow process, which remains open. The rate order is known in the literature; the contribution pursued here is a reusable proof architecture, not a claim of the first AMSGrad rate.
+\end{abstract}
+\noindent\textbf{Status and provenance.} This is a mathematical working manuscript, not a peer-reviewed result. The identities and bounds below have proofs, and independent algebraic spot checks were performed. It extends the \href{https://github.com/neilwalton/SGD_SDE/blob/main/V8/V8_Budgeted_Rate_Transfer_AdaGrad.tex}{V8 budgeted transfer calculus}; it does \emph{not} invoke V8's unchanged primitive theorem, whose small-increment hypothesis fails for fixed-parameter momentum.
+\tableofcontents
+
+\section{Research target and the precise AMSGrad model}\label{sec:model}
+The aim is \emph{not} to reprove an AMSGrad regret bound by a bespoke discrete Lyapunov induction. Instead we seek a reusable chain:
+\[
+\begin{gathered}
+\text{linear-filter resolvent}\ \longrightarrow\ \text{SDE generator certificate}
+\ \longrightarrow\ \text{mixed semigroup defect}\\
+\text{metric budget}\ \longrightarrow\ \text{rate transfer}
+\end{gathered}
+\]
+A demanding part of AMSGrad is that the first- and second-moment filters make order-one changes when $\beta_1,\beta_2$ are fixed, even when the position step $\alpha_k$ is small. Thus the entire augmented state has no ordinary small-mesh diffusion approximation. We work instead with a \emph{fast unit-time momentum SDE}, a slow $O(\alpha_k)$ position coordinate, and a monotone switching metric.
+
+Let $f:\R^d\to\R$ be differentiable convex, with a global minimizer $x^*$ and $q(x)=\nabla f(x)$. Set $x_1\in\R^d$, $m_0=v_0=0$, and choose $0<\beta:=\beta_1<1$, $0\le\beta_2<1$, and $\delta_i>0$. Write $\alpha_k=\eta/\sqrt{k}$, $\eta>0$. Given $\cF_{k-1}$, the algorithm samples $G_k$, then updates
+\begin{equation}\label{eq:amsgrad}
+\begin{aligned}
+ m_k&=\beta m_{k-1}+(1-\beta)G_k,&
+ v_{k,i}&=\beta_2 v_{k-1,i}+(1-\beta_2)G_{k,i}^2,\\
+ d_{k,i}^2&=\max\{d_{k-1,i}^2,v_{k,i}\},&
+ d_{0,i}&=\delta_i,\\
+ D_k&=\diag(d_{k,1},\ldots,d_{k,d}),&
+ x_{k+1}&=x_k-\alpha_k D_k^{-1}m_k.
+\end{aligned}
+\end{equation}
+This is the \emph{unprojected}, uncorrected AMSGrad update, with a strictly positive initialization of the maximum. We do not silently replace it by dual-averaging AdaGrad.
+
+\paragraph{Assumptions for the principal theorem.}
+\begin{enumerate}[label=(H\arabic*),leftmargin=13mm,itemsep=2pt]
+\item \textbf{Oracle.} $\E[G_k\mid\cF_{k-1}]=q(x_k)$, $\operatorname{Cov}(G_k\mid\cF_{k-1})=\Sigma(x_k)$, and $|G_{k,i}|\le L_i$ almost surely. The oracle law beyond these moments may depend on the past.
+\item \textbf{Smooth bounded coefficients.} $q$ and a matrix factor $\sigma$, $\sigma\sigma^\top=\Sigma$, are globally bounded and globally Lipschitz. This follows, for instance, from globally bounded first derivatives of $q$ and $\sigma$. Let $G_0:=\sup_x\norm{q(x)}<\infty$ and $S_0:=\sup_x\tr\Sigma(x)<\infty$.
+\item \textbf{Bounded actual positions.} For deterministic $R_i<\infty$, $|x_{k,i}-x_i^*|\le R_i$ almost surely for all $k\ge1$. Section~\ref{sec:example} establishes this nontrivially for a coupled smooth stochastic objective; it is not needed for the algebraic filter and metric rules.
+\end{enumerate}
+Put $\delta=\min_i\delta_i>0$, $M_i=\max(\delta_i,L_i)$, and $M=\max_i M_i$. Then, without any activity-floor assumption,
+\begin{equation}\label{eq:bounds}
+ \delta_i\le d_{k,i}\le M_i,\qquad
+ \norm{m_k}\le L:=\op{\sum_iL_i^2}^{1/2},\qquad D_k\succeq D_{k-1}.
+\end{equation}
+The conclusions are for a fixed, global $x^*$; constrained optima and projection require a separate boundary or reflected-semigroup argument.
+
+\section{Stage 1: a correct and positive SDE certificate}\label{sec:stage1}
+Put
+\begin{equation}\label{eq:constants}
+ \omega=-\log\beta,\qquad c=\frac\beta{1-\beta},\qquad
+ \theta=c\omega\in(0,1),\qquad
+ \nu^2=\frac{2\omega(1-\beta)}{1+\beta}.
+\end{equation}
+The inequality $\theta<1$ follows from $-\beta\log\beta<1-\beta$ for $0<\beta<1$.
+Fix for the moment a diagonal $D$ with $\delta_i\le D_{ii}\le M_i$ and a step $0<\alpha\le\eta$. Define the \emph{autonomous frozen-metric, state-dependent-gradient} SDE on the unit fast-time interval $0\le s\le1$:
+\begin{equation}\label{eq:sde}
+\begin{aligned}
+ \dd X_s&=-\alpha D^{-1}[\theta M_s+(1-\theta)q(X_s)]\dd s,\\
+ \dd M_s&=\omega[q(X_s)-M_s]\dd s+\nu\sigma(X_s)\dd W_s,
+ \qquad (X_0,M_0)=(x,m).
+\end{aligned}
+\end{equation}
+It has a well-defined Markov semigroup $\cP_s^{D,\alpha}$ for each frozen parameter pair $(D,\alpha)$. The coefficients are globally Lipschitz, with linear growth in $M$, so the SDE is globally nonexplosive. Note that \emph{$M$ changes on the unit fast clock}, while $X$ moves only by $O(\alpha)$.
+
+\begin{lemma}[The OU embedding matches the frozen momentum moments]\label{lem:OU}
+Hold the gradient and covariance fixed at their initial values $q_0=q(x)$ and $\sigma_0=\sigma(x)$. Let $(\bar X_s,\bar M_s)$ solve \eqref{eq:sde} with $q(X_s),\sigma(X_s)$ replaced everywhere by $q_0,\sigma_0$. If $\widetilde m=\beta m+(1-\beta)G$ and $\E G=q_0$, $\operatorname{Cov}(G)=\Sigma(x)$, then
+\begin{equation}\label{eq:momentmatch}
+ \E\bar M_1=\E\widetilde m=\beta m+(1-\beta)q_0,
+ \qquad \operatorname{Cov}(\bar M_1)=\operatorname{Cov}(\widetilde m)=(1-\beta)^2\Sigma(x),
+\end{equation}
+whereas $\E\bar X_1=x-\alpha D^{-1}\E\widetilde m$. The joint laws of $(\bar X_1,\bar M_1)$ and $(x-\alpha D^{-1}\widetilde m,\widetilde m)$ are \emph{not} asserted to match.
+\end{lemma}
+\begin{proof}
+The frozen filter solves
+$\bar M_s=q_0+e^{-\omega s}(m-q_0)+\nu\int_0^se^{-\omega(s-r)}\sigma_0\dd W_r$.
+The stated covariance follows from $\nu^2(1-e^{-2\omega})/(2\omega)=(1-\beta)^2$.
+Further, $\E\bar X_1=x-\alpha D^{-1}\{\theta\int_0^1\E\bar M_s\dd s+(1-\theta)q_0\}$. The coefficient of $(m-q_0)$ is $\theta(1-\beta)/\omega=\beta$, proving the expected-displacement identity. Distinct temporal covariance kernels prevent the general joint-law identity.
+\end{proof}
+
+Define $p=x-x^*$ and the quadratic \emph{fast-filter-corrected energy}
+\begin{equation}\label{eq:W}
+ \boxed{W_{D,\alpha}(x,m)=\frac1{2\alpha}p^\top Dp
+            -c\,m^\top p+\rho\alpha\norm m^2},\qquad
+ \rho>\frac{c^2}{2\delta}.
+\end{equation}
+The negative cross term is the momentum corrector. The positive kinetic term is chosen using exactly the same completion-of-squares operation for every stable filter. In particular,
+\begin{equation}\label{eq:nonnegative}
+ W_{D,\alpha}=\frac1{2\alpha}\norm{p-\alpha cD^{-1}m}_D^2
+  +\alpha\big[\rho\norm m^2-\tfrac{c^2}{2}m^\top D^{-1}m\big]\ge0.
+\end{equation}
+
+\begin{theorem}[Exact frozen-metric SDE certificate]\label{thm:generator}
+The generator $\cL^{D,\alpha}$ of \eqref{eq:sde} obeys
+\begin{equation}\label{eq:generator}
+ \boxed{\cL^{D,\alpha}W_{D,\alpha}
+   =-\underbrace{p^\top q(x)}_{\Phi(x)}+\alpha\,\mathcal R_\rho(x,m,D)},
+\end{equation}
+where
+\begin{equation}\label{eq:rem}
+ \mathcal R_\rho
+ =c\,m^\top D^{-1}[\theta m+(1-\theta)q(x)]
+   +2\rho\omega m^\top[q(x)-m]
+   +\rho\nu^2\tr\Sigma(x).
+\end{equation}
+The residual is uniformly bounded above in $x,m,D$ by the explicit finite constant
+\begin{equation}\label{eq:C0}
+ \kappa:=\omega\op{2\rho-c^2/\delta}>0,
+ \quad b:=\op{\frac{c(1-\theta)}\delta+2\rho\omega}G_0,
+ \quad C_0:=\frac{b^2}{4\kappa}+\rho\nu^2S_0.
+\end{equation}
+Consequently $\cL^{D,\alpha}W\le-\Phi+C_0\alpha$ and, for all starts $(x,m)$,
+\begin{equation}\label{eq:envelope}
+ \boxed{\cP_1^{D,\alpha}W(x,m)
+       +\int_0^1\cP_s^{D,\alpha}\Phi(x,m)\dd s
+       \le W_{D,\alpha}(x,m)+C_0\alpha.}
+\end{equation}
+For convex $f$ with global minimizer $x^*$, $\Phi\ge f(x)-f(x^*)\ge0$.
+\end{theorem}
+\begin{proof}
+The generator is
+\[
+ \cL^{D,\alpha}v=-\alpha D^{-1}[\theta m+(1-\theta)q]\cdot\nabla_xv
+  +\omega(q-m)\cdot\nabla_mv+\tfrac{\nu^2}2\Sigma:\nabla^2_{mm}v.
+\]
+For \eqref{eq:W}, $\nabla_xW=Dp/\alpha-cm$, $\nabla_mW=-cp+2\rho\alpha m$, and $\nabla_{mm}^2W=2\rho\alpha I$. The coefficient of $p^\top m$ in $\cL W$ vanishes because $\theta=c\omega$, and that of $p^\top q$ is $-1$. This proves \eqref{eq:generator}--\eqref{eq:rem}. Since $D^{-1}\preceq\delta^{-1}I$ and $\theta\ge0$,
+\[
+ \mathcal R_\rho\le-\kappa\norm m^2+b\norm m+\rho\nu^2S_0
+ \le C_0.
+\]
+The SDE has all finite moments on finite horizons, and its Ito martingale for the quadratic $W$ is integrable after localization. Taking expectations and applying Dynkin's formula yields \eqref{eq:envelope}. The nonnegative objective dissipation is supplied by the SDE generator, not by a discrete regret estimate.
+\end{proof}
+
+\section{Stage 2: general stable-filter resolvent and coboundary calculus}\label{sec:stage2}
+The momentum cancellation is not peculiar to AMSGrad. A fixed linear filter has an exact \emph{resolvent} corrector.
+\begin{theorem}[Linear-filter coboundary identity]\label{thm:filter}
+Let $A\in\R^{d\times d}$ satisfy $\rho(A)<1$ and let $I-A$ be invertible. Consider arbitrary (possibly dependent) vectors $g,m,m^+$ with
+\[
+ m^+=A m+(I-A)g,\qquad
+ T:=A(I-A)^{-1}=\sum_{j=1}^\infty A^j.
+\]
+For arbitrary vectors $p,p^+$ put $C=\ip{Tm}{p}$ and $C^+=\ip{Tm^+}{p^+}$. Then the \emph{pathwise exact identity} is
+\begin{equation}\label{eq:coboundary}
+ \boxed{\ip gp=\ip{m^+}p+(C^+-C)-\ip{Tm^+}{p^+-p}.}
+\end{equation}
+If $g$ is drawn from a distribution of mean $q$ while $p$ is frozen, the corresponding filter Markov operator $K_q$ solves the vector Poisson equation
+\begin{equation}\label{eq:Poisson}
+ (I-K_q)\chi_q(m)=m-q,\qquad
+ \chi_q(m)=(I-A)^{-1}(m-q).
+\end{equation}
+The two identities are distinct: \eqref{eq:coboundary} is pathwise and needs no Markov assumption, whereas \eqref{eq:Poisson} requires the frozen conditional mean $q$.
+\end{theorem}
+\begin{proof}
+From $m^+-m=(I-A)(g-m)$, one obtains $g-m^+=A(g-m)=T(m^+-m)$, because $A$ commutes with $(I-A)^{-1}$. Multiply by $p$ and use
+$\ip{T(m^+-m)}p=(C^+-C)-\ip{Tm^+}{p^+-p}$.
+For the Poisson assertion, $K_q\chi_q(m)=(I-A)^{-1}(Am+(I-A)q-q)= (I-A)^{-1}A(m-q)$; subtract. The geometric series holds in finite dimension because $\rho(A)<1$.
+\end{proof}
+\begin{remark}[Interpretation and limitations]
+For AMSGrad, $A=\beta I$ and $T=cI$. Its correction is the $-c\,m^\top p$ term in \eqref{eq:W}. A time-varying filter $A_k$ introduces additional switching terms involving $T_k-T_{k-1}$, which would need charging. A nonlinear filter or projected momentum state does not automatically inherit this exact formula. Calling \eqref{eq:coboundary} a Poisson identity without distinguishing the frozen Markov operator would be imprecise.
+\end{remark}
+
+\section{Stage 3: monotone metric and clock switching}\label{sec:stage3}
+We now prove a switching rule \emph{independent of the algorithm that constructs $D$}. It therefore applies to running maxima, other monotone diagonal metrics, and any random metric increments correlated with the sampled gradient.
+\begin{lemma}[Exact monotone metric-switch rule]\label{lem:metric}
+Fix $x,m$, a step $\alpha>0$, and positive diagonal metrics $D^+\succeq D$; define the post-update points $x_D=x-\alpha D^{-1}m$ and $x_{D^+}=x-\alpha(D^+)^{-1}m$. Then
+\begin{align}\label{eq:post}
+ W_{D,\alpha}(x_D,m)
+ &=\frac1{2\alpha}p^\top Dp-(1+c)\ip mp
+     +\alpha\op{\tfrac12+c}m^\top D^{-1}m+\rho\alpha\norm m^2,\\
+ \Delta_{\mathrm{met}}W
+ &:=W_{D^+,\alpha}(x_{D^+},m)-W_{D,\alpha}(x_D,m)\notag\\
+ &=\frac1{2\alpha}p^\top(D^+-D)p\notag\\
+ &\quad+\alpha(\tfrac12+c)m^\top[(D^+)^{-1}-D^{-1}]m\notag\\
+ &\le \frac1{2\alpha}p^\top(D^+-D)p.\label{eq:switch}
+\end{align}
+The inequality is pathwise, including when $D^+$ is determined by the same random sample as $m$.
+\end{lemma}
+\begin{proof}
+Insert $x_D-x^*=p-\alpha D^{-1}m$ in the quadratic expression \eqref{eq:W}; collect the cross terms to get \eqref{eq:post}. Since $D^+\succeq D>0$ are diagonal, $(D^+)^{-1}\preceq D^{-1}$. Subtract the two \eqref{eq:post} identities to obtain \eqref{eq:switch}.
+\end{proof}
+\begin{lemma}[Deterministic clock-switch rule]\label{lem:clock}
+For $0<\alpha^+\le\alpha$ and fixed $D,x,m$,
+\begin{equation}\label{eq:clock}
+ W_{D,\alpha^+}(x,m)-W_{D,\alpha}(x,m)
+ =\frac12\norm p_D^2\op{\frac1{\alpha^+}-\frac1\alpha}
+ +\rho(\alpha^+-\alpha)\norm m^2
+ \le\frac12\norm p_D^2\op{\frac1{\alpha^+}-\frac1\alpha},
+\end{equation}
+where $\norm p_D^2=p^\top Dp$.
+\end{lemma}
+\begin{proof}Subtract the definitions of $W$; the cross term cancels, and $\alpha^+-\alpha\le0$.\end{proof}
+
+\begin{corollary}[A universal increasing terminal metric budget]\label{cor:metricbudget}
+Suppose $|p_i|\le R_i$, $|p_i^+|\le R_i$, $D^+\succeq D$, and $\alpha^+\le\alpha$. Then
+\begin{equation}\label{eq:combinedswitch}
+ W_{D^+,\alpha^+}(x_{D^+},m)-W_{D,\alpha}(x_D,m)
+ \le \frac12\sum_iR_i^2\op{\frac{D^+_{ii}}{\alpha^+}-\frac{D_{ii}}\alpha}.
+\end{equation}
+Thus $\mathcal B(D,\alpha)=\frac12\sum_iR_i^2D_{ii}/\alpha$ is nondecreasing under metric increases and clock decreases.
+\end{corollary}
+\begin{proof}
+Apply Lemma~\ref{lem:metric} to the metric change, and Lemma~\ref{lem:clock} at the resulting $x_{D^+}$. The two nonnegative upper bounds telescope:
+$\Delta D_i/\alpha+D^+_{ii}(1/\alpha^+-1/\alpha)=D^+_{ii}/\alpha^+-D_{ii}/\alpha$.
+\end{proof}
+\begin{remark}[Metric-switching and projectors]
+The metric rule \eqref{eq:switch} uses the \emph{unprojected} map. For projection, the weighted projection inequality gives an analogous upper bound on an energy increment, but proving that the \emph{same SDE comparison} respects projection boundaries would require a projected or reflected semigroup. We do not claim that extension here.
+\end{remark}
+
+\section{Stage 4: a proved mixed semigroup comparison for AMSGrad}\label{sec:stage4}
+This is the substantive stochastic step. The strong order-one momentum increment prevents an ordinary V8 small-augmented-increment Taylor comparison. Nevertheless, the quadratic corrected energy is insensitive to all but the first two moments of the fast filter, which can be reproduced by the OU model. The following theorem makes this precise.
+
+\begin{lemma}[Uniform coupling of the nonlinear and frozen fast SDEs]\label{lem:couple}
+Under (H2), start the nonlinear SDE \eqref{eq:sde} and its frozen-coefficient version from the same $(x,m)$, with the same Brownian motion. Suppose $|x_i-x_i^*|\le R_i$, $\norm m\le L$, $\delta_i\le D_{ii}\le M_i$, and $0<\alpha\le\eta$. There is a constant $K<\infty$ depending only on these fixed bounds, $\beta$, $\eta$, and the Lipschitz/boundedness constants of $q,\sigma$, such that for $0\le s\le1$,
+\begin{equation}\label{eq:couple}
+ \norm{X_s-x}_{L^2}\le K\alpha,\quad
+ \norm{M_s-\bar M_s}_{L^2}\le K\alpha,\quad
+ \norm{X_s-\bar X_s}_{L^2}\le K\alpha^2.
+\end{equation}
+All four momentum and position processes have uniformly bounded second moments on $[0,1]$ (the momenta have bounds independent of $\alpha$).
+\end{lemma}
+\begin{proof}
+Because $q,\sigma$ are bounded, the variation-of-constants formula for $M$ and BDG/It\^o isometry yield $\sup_{s\le1}\E\norm{M_s}^2\le K_0$; the same holds for $\bar M$. The $X$ equation then gives $\sup_s\E\norm{X_s-x}^2\le K_1\alpha^2$.
+For the differences, stochastic Fubini or direct variation of constants gives
+\[
+ M_s-\bar M_s=\omega\int_0^se^{-\omega(s-r)}[q(X_r)-q(x)]\dd r
+  +\nu\int_0^se^{-\omega(s-r)}[\sigma(X_r)-\sigma(x)]\dd W_r.
+\]
+Lipschitz continuity, Cauchy--Schwarz, and It\^o isometry imply $\sup_s\E\norm{M_s-\bar M_s}^2\le K_2\alpha^2$. Finally
+\[
+ X_s-\bar X_s=-\alpha D^{-1}\int_0^s
+ \{\theta(M_r-\bar M_r)+(1-\theta)[q(X_r)-q(x)]\}\dd r,
+\]
+so $\sup_s\E\norm{X_s-\bar X_s}^2\le K_3\alpha^4$. All constants are uniform in the initial metric within the stated compact positive range and in $\alpha\in(0,\eta]$.
+\end{proof}
+
+\begin{theorem}[Uniform local mixed weak semigroup comparison]\label{thm:comparison}
+Under (H1)--(H3), fix a reachable starting state $(x,m)$, a pre-update metric $D$ and a step $\alpha$, as in Lemma~\ref{lem:couple}. Let $G$ be the conditionally sampled gradient at this state and put $m^+=\beta m+(1-\beta)G$. Then there exists $C_{\rm weak}<\infty$, independent of the iteration, the realized current metric, and $\alpha\in(0,\eta]$, such that
+\begin{equation}\label{eq:mixed}
+ \boxed{\begin{aligned}
+ &\Bigl|\E\left[W_{D,\alpha}(x-\alpha D^{-1}m^+,m^+)\right]
+       +\Phi(x)\\
+ &\qquad-\cP_1^{D,\alpha}W_{D,\alpha}(x,m)
+       -\int_0^1\cP_s^{D,\alpha}\Phi(x,m)\dd s\Bigr|
+       \le C_{\rm weak}\alpha.
+ \end{aligned}}
+\end{equation}
+The expectation on the first line is conditional on the starting filtration. The comparison uses only the first two conditional oracle moments. No discrete objective/energy recurrence is assumed in proving it.
+\end{theorem}
+\begin{proof}
+\textbf{Step 1: transfer only a quadratic test.}
+Let $q_0=q(x)$ and $(\bar X_s,\bar M_s)$ be the frozen OU pair, driven as in Lemma~\ref{lem:OU}. The function
+\[
+ a\longmapsto W_{D,\alpha}(x-\alpha D^{-1}a,a)
+ =\frac1{2\alpha}p^\top Dp-(1+c)p^\top a
+   +\alpha\op{\tfrac12+c}a^\top D^{-1}a+\rho\alpha\norm a^2
+\]
+is quadratic in $a$. Lemma~\ref{lem:OU} therefore yields the \emph{exact} equality
+\begin{equation}\label{eq:momentpoly}
+ \E W_{D,\alpha}(x-\alpha D^{-1}m^+,m^+)
+ =\E W_{D,\alpha}(x-\alpha D^{-1}\bar M_1,\bar M_1).
+\end{equation}
+No equality of the underlying probability laws is needed.
+
+\textbf{Step 2: the OU integrated displacement mismatch costs only $O(\alpha)$.}
+Put $J=\theta\int_0^1\bar M_s\dd s+(1-\theta)q_0$, so $\bar X_1=x-\alpha D^{-1}J$ and $\E J=\E\bar M_1$. Inserting both post-update points into the quadratic $W$ and cancelling the identical terms gives
+\begin{align}\label{eq:Jerror}
+ &\E W_{D,\alpha}(x-\alpha D^{-1}\bar M_1,\bar M_1)
+ -\E W_{D,\alpha}(\bar X_1,\bar M_1)\notag\\
+ &\quad=\alpha\E\left[
+ \op{\tfrac12+c}\bar M_1^\top D^{-1}\bar M_1
+ -\tfrac12 J^\top D^{-1}J-c\bar M_1^\top D^{-1}J\right].
+\end{align}
+The moment bounds of Lemma~\ref{lem:couple} and $D^{-1}\preceq\delta^{-1}I$ bound the right side in absolute value by $K\alpha$.
+
+\textbf{Step 3: move from the frozen to the nonlinear SDE.}
+The $L^2$ bounds \eqref{eq:couple} and Cauchy--Schwarz, applied to the quadratic expression \eqref{eq:W}, give
+\begin{equation}\label{eq:Wcoupling}
+ \left|\E W_{D,\alpha}(X_1,M_1)-\E W_{D,\alpha}(\bar X_1,\bar M_1)\right|\le K\alpha.
+\end{equation}
+Indeed the coefficient $D/\alpha$ of the position-quadratic difference is multiplied by the $O(\alpha^2)$ position coupling, and the unscaled $m^\top p$ corrector difference by the $O(\alpha)$ momentum coupling; the kinetic term is even smaller. The position norms are uniformly bounded in $L^2$ because the starting $p$ is bounded.
+
+\textbf{Step 4: running-cost quadrature.}
+Since $q$ is globally bounded and Lipschitz, the observable $\Phi(z)=(z-x^*)^\top q(z)$ is locally Lipschitz with growth controlled by the starting $p$. By $\E\norm{X_s-x}^2\le K\alpha^2$,
+\begin{equation}\label{eq:phiquad}
+ \left|\Phi(x)-\int_0^1\E\Phi(X_s)\dd s\right|\le K\alpha.
+\end{equation}
+Combine \eqref{eq:momentpoly}, \eqref{eq:Jerror}, \eqref{eq:Wcoupling}, and \eqref{eq:phiquad}; enlarge $K$ to obtain $C_{\rm weak}$. The estimate compares to an actual \emph{SDE semigroup} and its integrated running cost; no telescoped discrete regret bound appears in the argument.
+\end{proof}
+
+\subsection{A reusable parameter-switching rate-transfer lemma}
+The original budgeted V8 theorem has a single state test $V$ between steps. A filtered adaptive method instead uses $W_{a_k}$, where the parameter $a_k=(D_{k-1},\alpha_k)$ changes at a random metric switch. The following is the needed minimal extension.
+\begin{proposition}[Switching-semigroup budgeted rate transfer]\label{prop:switchtransfer}
+Let $U_k$ be adapted before the $k$th observation, $a_k$ an $\cF_{k-1}$-measurable parameter, and $W_{a_k}(U_k)\ge0$, $\Phi(U_k)\ge0$. Suppose for each $k$ there is a restarted SDE semigroup $\cP^{a_k}$ satisfying
+\[
+ \cP_1^{a_k}W_{a_k}(U_k)+\int_0^1\cP_s^{a_k}\Phi(U_k)\dd s
+ \le W_{a_k}(U_k)+g_k,
+\]
+where $g_k\ge0$ is predictable, and a virtual post-step state $\widetilde U_{k+1}$ with
+\begin{align*}
+ \Ek W_{a_k}(\widetilde U_{k+1})+\Phi(U_k)
+  &\le\cP_1^{a_k}W_{a_k}(U_k)
+    +\int_0^1\cP_s^{a_k}\Phi(U_k)\dd s+e_k,\\
+ W_{a_{k+1}}(U_{k+1})-W_{a_k}(\widetilde U_{k+1})
+  &\le B_{k+1}-B_k\quad\text{a.s.},
+\end{align*}
+where $e_k\ge0$ is predictable and $B_k$ is an adapted nondecreasing budget. Assume integrability of the displayed terms. Then
+\begin{equation}\label{eq:switchedconclusion}
+ \boxed{\E W_{a_{N+1}}(U_{N+1})+
+  \sum_{k=1}^N\E\Phi(U_k)
+ \le\E W_{a_1}(U_1)+\sum_{k=1}^N\E(g_k+e_k)
+      +\E(B_{N+1}-B_1).}
+\end{equation}
+The lemma is independent of the construction of $a_k$, the SDE coefficients, and the algorithm generating $U_k$.
+\end{proposition}
+\begin{proof}
+Combine the SDE envelope and mixed comparison, add the pathwise switching budget, condition on $\cF_{k-1}$, and sum. No separate convergence-rate induction is used. This is the local semigroup route through the budgeted V8 architecture; it does not claim a nontrivial window-only comparison.
+\end{proof}
+
+\section{An actual SDE rate-transfer theorem for AMSGrad}\label{sec:rate}
+Define the pre-step energy and the increasing terminal metric budget by
+\begin{equation}\label{eq:EFB}
+ F_k:=W_{D_{k-1},\alpha_k}(x_k,m_{k-1}),\qquad
+ B_k:=\frac12\sum_{i=1}^dR_i^2\frac{d_{k-1,i}}{\alpha_k}.
+\end{equation}
+Both are nonnegative and $B_{k+1}\ge B_k$ almost surely.
+
+\begin{theorem}[Convex AMSGrad rate obtained through SDE semigroup transfer]\label{thm:amsrate}
+Under (H1)--(H3) and the nonprojected AMSGrad recursion \eqref{eq:amsgrad}, let $\rho>c^2/(2\delta)$ and take $C=C_0+C_{\rm weak}$ from Theorems~\ref{thm:generator} and \ref{thm:comparison}. Then, for every $N\ge1$,
+\begin{equation}\label{eq:bound}
+ \boxed{\E\big[f(\bar x_N)-f(x^*)\big]
+ \le \frac1{2N\alpha_{N+1}}\sum_{i=1}^d R_i^2\E d_{N,i}
+       +\frac C N\sum_{k=1}^N\alpha_k,
+ \qquad \bar x_N=\frac1N\sum_{k=1}^Nx_k.}
+\end{equation}
+In particular, with $\alpha_k=\eta/\sqrt{k}$ and $d_{N,i}\le M_i$,
+\begin{equation}\label{eq:order}
+ \E[f(\bar x_N)-f(x^*)]
+ \le\frac{\sqrt{N+1}}{2\eta N}\sum_iR_i^2 M_i
+  +\frac{2C\eta}{\sqrt N}=O(N^{-1/2}).
+\end{equation}
+The first term in \eqref{eq:bound} retains the \emph{actual terminal AMSGrad running-max metric} under expectation. No relation $\beta_1<\sqrt{\beta_2}$ and no positive activity floor is assumed. The constants are not claimed to match the sharp data-dependent online regret results of the existing AMSGrad literature.
+\end{theorem}
+\begin{proof}
+At step $k$ the \emph{virtual frozen-metric update} is
+$\widetilde x_{k+1}=x_k-\alpha_kD_{k-1}^{-1}m_k$;
+the actual update is $x_{k+1}=x_k-\alpha_kD_k^{-1}m_k$. Theorems~\ref{thm:generator} and \ref{thm:comparison} give, conditionally on $\cF_{k-1}$,
+\[
+ \Ek W_{D_{k-1},\alpha_k}(\widetilde x_{k+1},m_k)
+       +\Phi(x_k)
+ \le F_k+C\alpha_k.
+\]
+Since $D_k\succeq D_{k-1}$ and $\alpha_{k+1}\le\alpha_k$, the two \emph{general calculus rules} \eqref{eq:switch} and \eqref{eq:clock}, using $|x_{k,i}-x_i^*|,|x_{k+1,i}-x_i^*|\le R_i$, give the pathwise inequality
+\[
+ F_{k+1}-W_{D_{k-1},\alpha_k}(\widetilde x_{k+1},m_k)
+ \le\frac12\sum_iR_i^2
+ \op{\frac{d_{k,i}}{\alpha_{k+1}}-\frac{d_{k-1,i}}{\alpha_k}}
+ =B_{k+1}-B_k.
+\]
+Thus \emph{all} assumptions of the universal switching-semigroup rate-transfer Proposition~\ref{prop:switchtransfer} hold with $g_k=C_0\alpha_k$ and $e_k=C_{\rm weak}\alpha_k$. It follows that
+\[
+ \E F_{N+1}+\sum_{k=1}^N\E\Phi(x_k)
+ \le F_1+\E(B_{N+1}-B_1)+C\sum_{k=1}^N\alpha_k.
+\]
+Because $m_0=0$ and $d_{0,i}=\delta_i$, $F_1=\sum_i\delta_i(x_{1,i}-x_i^*)^2/(2\alpha_1)\le B_1$. Discard $F_{N+1}\ge0$ and apply convexity $f(x_k)-f(x^*)\le\Phi(x_k)$ and Jensen's inequality to get \eqref{eq:bound}. Finally, $\sum_{k=1}^N\alpha_k\le2\eta\sqrt N$ and $\alpha_{N+1}=\eta/\sqrt{N+1}$ give \eqref{eq:order}.
+\end{proof}
+
+\section{A fully admissible, coupled, non-strongly-convex example}\label{sec:example}
+The bounded-position assumption (H3) is not automatic for unprojected momentum. It is nevertheless satisfied by a natural class of smooth, noisy, \emph{coupled} convex problems.
+\begin{proposition}[Bounded unprojected AMSGrad for a coupled $\log\cosh$ objective]\label{prop:example}
+Let $d\ge2$ and
+\begin{equation}\label{eq:example}
+ f(x)=\sum_{i=1}^d\log\cosh x_i+\tau\log\cosh\op{\sum_{j=1}^d x_j},\qquad
+ G_{k,i}=\partial_i f(x_k)+\sigma_i\xi_{k,i},
+\end{equation}
+where $\xi_{k,i}$ are conditionally independent symmetric signs and
+$\tau\ge0$, $0<\sigma_i$, $\tau+\sigma_i<\tanh 1$. Start at $x_1=0$. Then (H1)--(H3) hold for every $0<\beta<1$, $0\le\beta_2<1$, $\eta>0$, and $\delta_i>0$.
+Indeed, put $L_i=1+\tau+\sigma_i$, $a_i=\tanh1-\tau-\sigma_i>0$ and choose a positive integer $J_i$ with
+\begin{equation}\label{eq:J}
+ \beta^{J_i}\le\frac{a_i}{L_i+a_i}.
+\end{equation}
+One may take the deterministic position bounds
+\begin{equation}\label{eq:Ri}
+ |x_{k,i}|\le R_i:=1+\frac{(J_i+1)\eta L_i}{\delta_i}\qquad(k\ge1).
+\end{equation}
+Thus Theorem~\ref{thm:amsrate} applies to a genuinely stochastic, nonseparable ($\tau>0$), non-strongly-convex model. In this example there is also a positive activity floor, but it is \emph{not} used in the AMSGrad transfer theorem.
+\end{proposition}
+\begin{proof}
+The gradient is $q_i(x)=\tanh x_i+\tau\tanh(\sum_jx_j)$; it and its derivatives are globally bounded, and $\Sigma=\diag(\sigma_i^2)$ is constant. The objective is convex, smooth, and minimized globally at zero; along the all-ones positive ray the Hessian tends to zero, so it has no positive global strong-convexity modulus.
+
+For each coordinate, $|m_{k,i}|\le L_i$ and $d_{k,i}\ge\delta_i$, so the magnitude of a single position step is at most $\eta L_i/\delta_i$. If $x_{k,i}>1$, then $G_{k,i}\ge a_i>0$, regardless of the other coordinates. If this coordinate remains above $1$ for $J_i$ successive gradient observations, the filter relation gives
+$ m_{k+J_i-1,i}\ge-\beta^{J_i}L_i+(1-\beta^{J_i})a_i\ge0$.
+Thereafter, as long as the coordinate remains above $1$, the momentum is nonnegative and its position cannot increase. During the preceding at most $J_i$ steps, its total upward movement is bounded by $J_i\eta L_i/\delta_i$. On entering $(1,\infty)$ from $(-\infty,1]$, the overshoot is at most $\eta L_i/\delta_i$. Thus $x_{k,i}\le1+(J_i+1)\eta L_i/\delta_i$. The same argument for $x_{k,i}<-1$, when the noisy gradient is negative, gives the lower bound. Since $x_1=0$, these two excursion estimates prove \eqref{eq:Ri} for all $k$.
+\end{proof}
+
+\section{Stage 4 beyond the local route: the genuine-window problem}\label{sec:window}
+Theorem~\ref{thm:amsrate} is a \emph{real SDE--SA transfer theorem}: its key estimate \eqref{eq:mixed} compares the actual momentum update with a restarted SDE semigroup and integrated objective dissipation. The generator provides $-\Phi$; the semigroup defect is independently bounded by $C\alpha_k$; and the running-max switch is charged to a monotone budget. Its global propagation is local telescoping, however. This result is \emph{not} a theorem saying that a fixed diffusion-time restart is indispensable.
+
+Here is the exact next mathematical target. On an interval $[m,n]$ containing many fast momentum updates, construct a backward value function $H_{k,n}$ for a \emph{hybrid fast--slow evolution} that includes the momentum OU component and the metric switching dynamics, and aim for the direct comparison
+\begin{equation}\label{eq:openwindow}
+ \begin{split}
+ \E_m\left[W_{a_n}(U_n)+\sum_{k=m}^{n-1}\Phi(x_k)\right]
+ -H_{m,n}(U_m)
+ \ \le\ \E_m\op{B_n-B_m}+\E_m\sum_{k=m}^{n-1}C\alpha_k.
+ \end{split}
+\end{equation}
+For a \emph{prescribed deterministic metric path}, ordinary backward Duhamel telescoping gives an exact defect identity. But the AMSGrad path $D_k$ is \emph{random and determined by the current gradient}; conditioning on future realized metrics would be anticipative. A direct genuine-window proof must either: (a) augment the Markov state with $(v,\widehat v)$ and retain its nonsmooth jump operator; or (b) prove conditional homogenization of the fast filter with a predictable metric-variation compensator. Neither estimate is established by the local theorem alone.
+
+\paragraph{A clear conditional conjecture.}
+Under a Markov oracle with sufficiently regular parameter-dependent transition kernels, a spectral gap for the fast filter, and an integrable metric-switch compensator, the backward hybrid semigroup should admit a window-length-uniform weak-defect estimate with cost $O(\sum_{k=m}^{n-1}\alpha_k)$ plus $\Delta B$. This would supply a genuinely window-only alternative when local weak comparisons cannot be controlled. The precise boundary regularity at the max operator, time-inhomogeneous filter resolvents, and the admissible duration of fast windows remain open verification tasks. We state this as a \emph{research target}, not as a theorem.
+
+\section{Proof audit and next steps}\label{sec:audit}
+\begin{enumerate}[label=\textbf{Audit \arabic*.},leftmargin=16mm,itemsep=4pt]
+\item \textbf{Stage 1, proved.} The auxiliary OU covariance is matched only for the fast momentum marginal under frozen gradient coefficients. The expected integrated displacement is matched by $\theta=c\omega$. The joint distribution and exact slow-position covariance are \emph{not} matched. The generator cancellation and positive energy \eqref{eq:W} are exact.
+\item \textbf{Stage 2, proved.} The linear-filter resolvent and coboundary \eqref{eq:coboundary} are pathwise. No stochastic assumptions are hidden in them; the separate Markov Poisson equation is stated with its proper frozen-mean premise.
+\item \textbf{Stage 3, proved.} The metric and step-size switch bounds are pathwise and remain valid when the metric depends on the same gradient used in momentum. They do not require differentiability of $\max$ or a positive second-moment activity floor.
+\item \textbf{Stage 4, local version proved.} The mixed semigroup error for $W$ is at most $C_{\rm weak}\alpha_k$, not $o(\alpha_k)$, and this is sufficient because $\sum_{k\le N}\alpha_k=O(\sqrt N)$. Exact second-moment matching works \emph{only because} the composed test is quadratic in the fast filter.
+\item \textbf{Stage 4, genuine-window version not proved.} No anticipative or conditional-on-future-metrics semigroup argument is used. This remains the central theory-level problem if the aim is an application where the fixed finite-window machinery does indispensable work.
+\item \textbf{Theorem scope.} The transfer rate applies to unprojected smooth convex AMSGrad with actual iterates bounded, and to an explicitly verified coupled example. It is not a general projected/adversarial regret theorem, a sharp sparse-data bound, or an application of the unchanged original V8 primitive theorem.
+\item \textbf{What should be made into the general V8 calculus.} The reusable outputs are: the stable-filter resolvent, the OU quadratic moment-match lemma, the $O(\alpha)$ fast--slow mixed comparison, the monotone metric switching inequality, and the switching-semigroup budgeted transfer proposition. The specific $\log\cosh$ example should not be elevated to a general assumption.
+\end{enumerate}
+
+\paragraph{Research sequence after this note.}
+A first extension should handle constrained projection by a reflected or proximal SDE semigroup; a second should establish direct backward hybrid-window comparison without conditioning on the future running maximum; a third should seek sharper data-dependent quantities than the terminal maximum $d_{N,i}$, while retaining constant $\beta_1$. Any extension should preserve the certificate--weak defect--budget--transfer separation.
+
+\appendix
+\section{Additional algebraic checks}\label{app:algebra}
+For a frozen $D,\alpha$ and $\widetilde m$, the post-update quadratic identity
+\[
+ W_{D,\alpha}(x-\alpha D^{-1}\widetilde m,\widetilde m)
+ =\frac1{2\alpha}p^\top Dp-(1+c)p^\top\widetilde m
+  +\alpha\op{\tfrac12+c}\widetilde m^\top D^{-1}\widetilde m
+  +\rho\alpha\norm{\widetilde m}^2
+\]
+shows exactly why a non-Gaussian bounded oracle and a Gaussian OU filter give the same conditional expectation for the frozen-composite test. This is \emph{not} true for arbitrary nonlinear $\psi(W)$ without higher-moment information.
+
+For the metric switch $D^+\succeq D$, the first term costs
+$(2\alpha)^{-1}p^\top(D^+-D)p$. The inverse-metric term is \emph{nonpositive}; dropping it is a one-sided estimate, not an identity. The clock switch produces a \emph{negative} kinetic correction $\rho(\alpha^+-\alpha)\norm m^2$. Both signs matter: reversing either inequality would invalidate the terminal budget.
+
+
+\section{Projection remains compatible with the \emph{discrete} calculus}
+The projected case has a clean algebraic metric rule, even though a compatible SDE boundary comparison is still open. Let $\mathcal X$ be closed convex, $x,x^*\in\mathcal X$, and
+$x^+=\Proj_{\mathcal X}^{D}(x-\alpha D^{-1}m^+)$ for $D\succ0$ diagonal.
+Nonexpansivity of weighted projection gives
+\begin{align*}
+ \norm{x^+-x^*}_D^2&\le\norm{x-x^*-\alpha D^{-1}m^+}_D^2,\\
+ \norm{x^+-x}_D&\le\alpha\norm{m^+}_{D^{-1}}.
+\end{align*}
+Combining these inequalities with the exact coboundary \eqref{eq:coboundary} for $T=cI$ gives the pathwise identity-and-inequality
+\begin{equation}\label{eq:projcalculus}
+ \boxed{\begin{aligned}
+ &\frac1{2\alpha}\norm{x^+-x^*}_D^2-c\ip{m^+}{x^+-x^*}
+  +\ip{g}{x-x^*}\\
+ &\quad\le\frac1{2\alpha}\norm{x-x^*}_D^2
+  -c\ip{m}{x-x^*}
+  +\alpha(\tfrac12+c)\norm{m^+}_{D^{-1}}^2.
+ \end{aligned}}
+\end{equation}
+This is useful as a consistency benchmark for a projected extension of the semigroup framework. It is \emph{not} substituted for a projected SDE certificate in Theorem~\ref{thm:amsrate}; doing so would return to a purely discrete optimization proof.
+
+\section{Relationship to classical AMSGrad analyses}\label{app:literature}
+Reddi, Kale and Kumar (ICLR 2018), \emph{On the Convergence of Adam and Beyond}, identify a failure mode of Adam and introduce AMSGrad as a long-memory correction. Alacaoglu, Malitsky, Mertikopoulos and Cevher (ICML 2020), \emph{A New Regret Analysis for Adam-Type Algorithms}, establish optimal data-dependent regret for AMSGrad with constant first-order momentum. Their results concern broader online settings and generally provide sharper data dependence than \eqref{eq:bound}. The filter coboundary and metric variation in this note have familiar counterparts in classical optimization analyses. The distinction pursued here is a \emph{verified SDE generator and mixed semigroup comparison} leading to a rate through a reusable budgeted transfer theorem.
+
+\begin{thebibliography}{9}
+\bibitem{Reddi2018} S. J. Reddi, S. Kale and S. Kumar (2018), \emph{On the Convergence of Adam and Beyond}, International Conference on Learning Representations. \url{https://openreview.net/pdf?id=ryQu7f-RZ}.
+\bibitem{Alacaoglu2020} A. Alacaoglu, Y. Malitsky, P. Mertikopoulos and V. Cevher (2020), \emph{A New Regret Analysis for Adam-Type Algorithms}, Proceedings of Machine Learning Research \textbf{119}, 202--210. \url{https://proceedings.mlr.press/v119/alacaoglu20b.html}.
+\bibitem{V8} SDE--SGD project, \emph{V8/main.tex}, main rate transfer and finite-window mixed comparison. \url{https://github.com/neilwalton/SGD_SDE/blob/main/V8/main.tex}.
+\bibitem{Budget} SDE--SGD project, \emph{A Calculus of Budgeted Rate Transfer}, manuscript \texttt{V8/V8\_Budgeted\_Rate\_Transfer\_AdaGrad.tex}. \url{https://github.com/neilwalton/SGD_SDE/blob/main/V8/V8_Budgeted_Rate_Transfer_AdaGrad.tex}.
+\end{thebibliography}
+\end{document}

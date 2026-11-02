@@ -1,0 +1,48 @@
+% Consolidated V9 candidate proof inputs. Original research sources remain immutable.
+% Every input is explicitly marked as source-level candidate mathematics.
+\providecommand{\cF}{\mathcal F}
+\providecommand{\cL}{\mathcal L}
+\providecommand{\dd}{\mathrm d}
+\providecommand{\diag}{\operatorname{diag}}
+\providecommand{\wt}[1]{\langle #1\rangle}
+\providecommand{\pp}[1]{\left[#1\right]_+}
+\section{Adaptive-gradient candidate proofs and their status}
+\label{sec:v9-adaptive-candidate-proofs}
+The following appendix inputs consolidate the available V9 adaptive-gradient
+proof sources. They are included for review, not as independent certification.
+The theorem statements retain their source assumptions, and the source-level
+status of each family is recorded in the surrounding text and in the V9
+research ledger.
+
+\subsection{Compensated transfer and dual-averaging AdaGrad}
+\label{sec:v9-candidate-compensated}
+The first input contains the compensated signed-potential theorem and its
+restricted diagonal dual-averaging AdaGrad verification. It is the candidate
+source that passed the available Stage 1 source-level audit; it remains
+conditional on its displayed hypotheses and is not formal Lean verification.
+\input{appendix/candidate_compensated}
+
+\subsection{Frozen geometry and exact resets}
+\label{sec:v9-candidate-split}
+The next input records the flow--then--reset comparison, exact same-sample
+metric corrections, and restricted no-momentum calibrations. It is an interim
+source-level candidate and is not a two-sided whole-window weak-semigroup
+comparison for a nonsmooth augmented state.
+\input{appendix/candidate_split}
+
+\subsection{Finite-variation, AMSGrad, and primal AdaGrad candidates}
+\label{sec:v9-candidate-rateclosure}
+This input records the bounded-metric finite-variation theorem, AMSGrad
+without momentum, fixed-momentum AMSGrad, restricted unprojected primal
+AdaGrad, and projected primal AdaGrad. These results remain candidate proofs
+pending independent audit; the projected result concerns a modified
+algorithm.
+\input{appendix/candidate_rateclosure}
+
+\subsection{Bias correction and coupled-convex AdaGrad}
+\label{sec:v9-candidate-obstruction}
+The final input records the specified bias-corrected fixed-momentum AMSGrad
+variant, the coupled-convex primal AdaGrad result under objective growth, and
+the flat-objective obstruction to assuming bounded unprojected iterates.
+These results remain source-level candidates pending independent audit.
+\input{appendix/candidate_obstruction}

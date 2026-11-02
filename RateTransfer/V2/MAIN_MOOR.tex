@@ -1,0 +1,1591 @@
+\documentclass[moor,sglanonrev]{informs4}
+
+\usepackage{xcolor}
+\usepackage[normalem]{ulem}
+\usepackage{eqndefns-left} 
+\RequirePackage{tgtermes}
+\RequirePackage{newtxtext}
+\RequirePackage{newtxmath}
+\RequirePackage{bm}
+\RequirePackage{endnotes}
+\usepackage[colorlinks,linkcolor=black,citecolor=blue,urlcolor=blue]{hyperref}
+\usepackage{graphicx}
+\usepackage{todonotes}
+\newcommand{\NSW}[1]{\textcolor{red}{ #1}}
+\newcommand{\Neil}[1]{{\footnotesize \textcolor{red}{\texttt{ #1}}}}
+
+
+\OneAndAHalfSpacedXII 
+
+
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usepackage[sort&compress]{natbib}
+ \bibpunct[, ]{[}{]}{,}{n}{}{,}%
+ \def\bibfont{\small}%
+ \def\bibsep{\smallskipamount}%
+ \def\bibhang{24pt}%
+ \def\newblock{\ }%
+ \def\BIBand{and}%
+
+\input{../writing-guidance/latex-support/review.tex}
+
+
+\EquationsNumberedThrough    
+
+\TheoremsNumberedThrough     
+\ECRepeatTheorems  
+\MANUSCRIPTNO{MOOR-0001-2024.00}
+
+%%%%%%%%%%%%%%%%
+\begin{document}
+%%%%%%%%%%%%%%%%
+
+\RUNAUTHOR{Walton}
+
+
+\RUNTITLE{Stochastic Approximation Convergence Rates with Stochastic Calculus}
+
+\TITLE{Stochastic Approximation Convergence Rates with Stochastic Calculus}
+
+\ARTICLEAUTHORS{
+\AUTHOR{Neil Walton}
+\AFF{Durham University Business School, \EMAIL{neil.walton@durham.ac.uk}}
+}
+
+\ABSTRACT{%
+We develop settings in which the analysis error of a Stochastic Differential equation leads directly to finite-time error bounds on a Stochastic Approximation algorithm.
+}%
+
+\FUNDING{This research was supported by [grant number, funding agency].}
+
+\KEYWORDS{Stochastic Approximation, Stochastic Calculus} 
+%\HISTORY{Received: Month DD, YYYY; Accepted: Month DD, YYYY; Published Online: Month DD, YYYY}
+
+\maketitle
+
+
+\section{Introduction}\label{sec:Intro}
+
+\section{Literature Review}\label{sec:LitRev}
+
+\cite{jones2010}
+
+\section{Problem Setting and Notation.}\label{sec:Method}
+ We describe a general Stochastic Approximation procedure, its specialization to Gaussian noise, and an analogous differential equation.  
+ \Neil{Include the Euler Maruyama scheme?}
+\smallskip\\
+\noindent  
+%
+\subsection{Basic Notation.}
+We apply the convention that $\mathbb Z_+=\{ n : n =0,1,2,... \}$ and $\mathbb R_+ = \{ x : x\geq 0\}$. Implied multiplication has precedence over division, that is, $2a/3bc = (2\times a)/(3\times b \times c)$. Unless stated otherwise,  $\| \bm x \|$ denotes the Euclidean norm of $\bm x \in \mathbb R^d$. We use $\mathbb E [X]$ to denote the expectation of a random vector and $\mathbb V [ X]$ to denote its covariance matrix. For a stochastic process $X(t)$, we let $[X](t)$ denote its quadratic variation.  
+\smallskip\\
+\noindent  
+%
+\subsection{Stochastic Approximation.}
+A stochastic approximation proceedure a random sequence $\{\bm x_n\}_{n \in \mathbb Z_+}$ in $\mathbb R^d$ which given $\bm x_0 \in \mathbb R^d$ obeys the recursion
+\begin{equation}\label{eq:SAdef
+}
+    \bm x_{n+1} = \bm x_n + \alpha_n \left[ \mu(\bm x_n) + \nu (\bm x_n , \xi_n) \right], 
+\end{equation}
+for $n \in \mathbb N$. 
+%
+Here $\{ \xi_n \}_{n \in \mathbb Z_+} $ are independent identically distributed random variables. 
+%
+The function $\mu(\bm x)$ represents the mean drift and noise $\nu (\bm x, \eta )$ of the above recursion. So for $\bm x \in \mathbb R^d$, we let 
+\[
+\mathbb E [\nu(\bm x, \xi_0 )] = 0  , \qquad \mathbb V [   \nu(\bm x, \xi_0 ) ] = \sigma ( \bm x)^\top  \sigma ( \bm x)\, .
+\]
+%
+We assume the mean and standard deviation functions $\mu$ and $\sigma$ are Lipschitz continuous.
+\Neil{Matrix norm?}
+\begin{equation} \label{A:Lipschitz} 
+    \| \bm \mu (\bm x) - \bm \mu(\bm y) \| + \|\sigma(\bm x) + \sigma(\bm y)\| \leq L \| \bm x - \bm y \|\, .%\tag{A1}
+\end{equation}
+%
+The sequence $\{ \alpha_n \}_{n \in \mathbb Z_+}$ is positive. Unless stated otherwise, we assume the sequence is deterministic. In general, 
+ $\{\bm x_n\}_{n \in \mathbb Z_+}$ and $\{ \alpha_n\}_{n \in \mathbb Z_+}$ are both adapted to filtration $\mathcal F = \{ \mathcal F_n\}_{n \in \mathbb Z_+}$.
+%
+\Neil{Bounded noise and drift assumption.}
+%
+\subsection{Stochastic Approximation with Gaussian Noise.}
+We let $\{\bm y_n \}_{n \in \mathbb Z_+}$ to be the variant of the stochastic approximation \eqref{eq:SAdef} where the noise is Gaussian.
+Specifically,
+$\{\bm y_n \}_{n \in \mathbb Z_+}$ obeys the recursion
+\begin{equation}\label{eq:SA_gaussian}
+    \bm y_{n+1} 
+    = 
+    \bm y_n 
+    + 
+    \alpha_n 
+    \left[ 
+        \bm \mu(\bm y_n) + \sigma (\bm y_n) \bm G_n 
+    \right], 
+\end{equation}
+for $n \in \mathbb N$. Here $\{\bm G_n \}_{n \in \mathbb Z_+}$ are i.i.d. Gaussian random vectors with distribution $\bm G \sim \mathcal N(\bm 0, I_d)$.
+\smallskip\\
+\noindent  
+%
+\subsection{A Time Change.} To better analyse our algorithms in continuous time, we make the following time change, which is commonplace in stochastic approximation \Neil{Ref ?}. We define 
+\begin{equation} \label{eq:tdef}
+t_n = \sum_{k = 1}^n \alpha_n 
+\qquad\text{and}\qquad
+\lfloor t \rfloor_\alpha = t_n \qquad\text{for }\quad t_{n} \leq t < t_{n+1}\, .    
+\end{equation}
+
+We define the continuous time process $(\bm x(t) : t \in \mathbb R_+)$ from $\{\bm x_n \}_{n \in \mathbb Z_+}$ by 
+\begin{equation}\label{eq:x_t}
+    \bm x(t) = \bm x_n\, , \qquad \text{for }\quad t_{n} \leq t < t_{n+1} \, .
+\end{equation}
+We analogously to \eqref{eq:x_t} we define the process $(\bm y(t) : t \in \mathbb R_+)$ in terms of the sequence $\{ \bm y_n \}_{n \in \mathbb Z_+}
+$ and $( \alpha(t) : t \in \mathbb R_+)$ in terms of the sequence $\{ \alpha_n \}_{n \in \mathbb Z_+}$.
+
+%
+\subsection{Stochastic Differential Equation.}
+We let $(\bm z(t) : t \in \mathbb R_+)$ be the solution to the stochastic differential equation
+\begin{equation}\label{eq:sde}
+    d \bm z(t) =  \mu(\bm z(t)) dt + {\alpha(t)}^{\frac{1}{2}} \sigma (\bm z(t)) d\bm B(t)
+\end{equation}
+where $(B(t): t \in \mathbb R_+)$ is a $d$ dimensional standard Brownian motion. 
+\Neil{Exist strong solns because Lipschitz. Maybe mention Euler-Mayurama approx}\\
+\Neil{Do you want $\alpha(t)$ continous or not.}
+\smallskip\\
+\noindent  
+
+Notice we can easily couple the above stochastic differential equation \eqref{eq:sde} with the stochastic approximation \eqref{eq:SA_gaussian} by taking 
+\begin{equation}\label{eq:Gdef}
+\bm G_n = \alpha_n^{-\frac{1}{2}} \left( \bm B({t_{n+1}}) - \bm B(t_{n}) \right)  \,.     
+\end{equation}
+
+
+\section{Main Results}
+
+\subsection{High-level Discussion.}
+
+When we design a stochastic approximation proceedure, we wish to understand the rate that iterates $\bm x_n$ converge towards the optimal point $\bm x^\star$. \footnote{There could be a set of points, however for now we assume a single point.} We let $r^{SA}_n$ denote this error, for instance, we let 
+\[
+    r^{SA}_n = \sqrt{\mathbb E \left[ \|\bm x_n - \bm x^\star \|^2\right]}
+\]
+Similarly, we let $r^{SDE}(t)$ denote the rate or error that the SDE has, e.g. we take
+\[
+    r_m^{SDE}(t) = \sqrt{\mathbb E \left[ \|\bm z_m(t) - \bm x^\star \|^2\right]}
+\]
+where $\bm z_m(t)$ is  the SDE ??, which agrees with the $\bm x_m$ at time $m$. Notice that $r_m^{SDE}(t)$ can be analysed purely with (stochastic) calculus arguments. 
+
+An aim is to understand how the stochastic differential equation rates $r^{SDE}(t)$ and stochastic approximation rates $r^{SA}_n$ relate. I.e. if we prove something about the rate of convergence of the SDE ?? using a calculus argument, does it immediately imply something about the stochastic approximation procedure? To understand this we need to analyse the error introduced by the stochastic differential equation approximation, we denote this by $e^{SDE}(t)$. In this paper we typically let 
+\[
+e^{SDE}_m(t) = 
+\sqrt{\mathbb E \left[ 
+    \|
+        \bm x_n - \bm z_m(t_n)
+    \|^2
+\right] } 
+\] 
+Thus we have
+\[
+    r^{SD}_n \leq r^{SDE}(t_n) + e^{SDE}(t_n)
+\]
+Thus if the approximation error of the SDE to the SA is smaller or matches the rate of convergence of the stochastic different equation then we can determine the rate of convergence of the Stochastic Approximation algorithm through stochastic calculus argumnents.
+
+In this paper we analyse $e^{SDE}(t)$. It is useful to split this error into two terms. The first error we consider is the error of the Euler-Maruyama scheme. We denote this by $e^{EM}(t)$ this error between the SDE?? and Stochastic Approximation process with Gaussian noise. Specifically
+\[
+    e^{EM}(t_n) = 
+\sqrt{\mathbb E \left[ 
+    \|
+        \bm y_n - \bm z_m(t_n)
+    \|^2
+\right] } 
+\]
+where $\bm y_n$ is the stochastic approximation algorithm with Gaussian noise ??. The other term is the error Stochastic approximation algorithm with Gassian and non-Gaussian noise. This error due to the noise process, we denote by $e^N_n$
+\[
+    e^N_n = \sqrt{\mathbb E \left[ 
+    \|
+        \bm y_n - \bm z_m(t_n)
+    \|^2
+\right] } 
+\] 
+Since $e^{SDE}(t_n) \leq e^{EM}(t) + e^N_n$, we have
+\[
+    r^{SA}_n \leq r^{SDE}(t_n) + e^{EM}(t_n) + e^N_n \, .
+\]
+There is a well developed field to study the numerical error of schemes like the Euler-Maruyama scheme we give two results in our context.
+
+We discuss how the error in Gaussian noise can be understood in terms of the perturbation of the  initial condition of a stochastic approximation scheme. Through this we see that dissaptive and contractive drift condition tend lead to low error from noise. We also give some discussion on coupling and the martingale central limit theorem. 
+\Neil{Add these discussions.}
+
+We give several examples where we can analyse the Stochastic Differential Equation to gain the convergence rates. 
+
+
+\subsection{Convex Optimization and Convergence under Gaussian Noise}
+We prove convergence of stochastic approximation under Gaussian noise \eqref{eq:SA_gaussian} to the stochastic differential equation \eqref{eq:sde}. This result is well-known as the Euler-Maruyama approximation to the SDE \Neil{Reference}. 
+As discussed in the literature review, this connection is well-understood.
+
+We will directly apply our continuous time analysis to establish a finite time bound for stochastic gradient descent on a convex function. 
+This connection is poorly understood. Results in the literature make arguments by analogy rather than directly using the continuous-time consequence to establish the discrete-time convergence rate. The convergence rates of the continuous system are applied to establish the convergence of the discrete system. 
+
+The advantages of this approach are clear a relatively simple calculus argument below (in proposition ??) implies a finite time bound ?? which matchs the rates in the standard literature. The key component is the Euler-Maruyama analysis given in Proposition ??. Through this we can, we can also see the weakness of the approach. The standart Euler-Maruyama analysis relatively poor time-dependence. 
+As pointed out in the literature, this is a stylistic difference between the machine learning community and the stochastic simulation community. The former puts emphasis on bounds for large time intervals with little focus on initial errors, while the latter prefers to have tight bounds over short time intervals. 
+
+
+\Neil{We let $z_m(t)$ be the solution to the SDE ?? with $z_m(t_m)= y_m$.}
+
+\begin{lemma}\label{lem:error}
+\begin{align*}
+    \bm z_m(t) - \bm y(t) 
+&
+=
+    (
+        t-\lfloor t \rfloor_\alpha
+    ) 
+    \bm \mu(\bm y(t))
++
+    {\alpha(t)}^{\frac{1}{2}}
+    \sigma(\bm y(t))
+    [B(t)-B(\lfloor t \rfloor_\alpha)]
+\\
+&
+\quad  
++
+    \int_{t_m}^{t  } 
+        \bm \mu(\bm z_m(t))
+        -
+         \bm \mu(\bm y(t)) 
+     dt
+        +
+    \int_{t_m}^{ t } 
+        {\alpha(t)}^{\frac{1}{2}}
+        [
+            \sigma(\bm z_m(t))
+        -
+            \sigma(\bm y(t)) 
+        ] 
+     d\bm B(t)
+\end{align*}
+\end{lemma}
+\begin{proof}{Proof.}
+    Notice that under this coupling $(\bm y(t): t \in \mathbb R_+)$ can be expressed in terms of  a stochastic differential equation:
+\begin{align*}
+     \bm y(t_{n+1}) - \bm y(t_n) 
+& 
+=   
+    \alpha_n 
+    \left[ 
+        \bm \mu(\bm y_n) + \sigma (\bm y_n) \bm G_n 
+    \right]
+ \\
+ &
+ = 
+(t_{n+1} - t_n) \bm \mu(\bm y_n)
++
+(\bm B(t_{n+1}) - \bm B(t_n)){\alpha(t)}^{\frac{1}{2}}
+        \sigma(\bm y_n) 
+ \\
+ &
+ =
+     \int_{t_n}^{t_{n+1}} 
+         \bm \mu(\bm y_n) 
+     dt
+        +
+    \int_{t_n}^{t_{n+1}} 
+        {\alpha(t)}^{\frac{1}{2}}
+        \sigma(\bm y_n) 
+     d\bm B(t)
+\\
+&
+= 
+    \int_{t_n}^{t_{n+1}} 
+        \bm \mu(\bm y(t)) 
+    dt
++
+    \int_{t_n}^{t_{n+1}} 
+        {\alpha(t)}^{\frac{1}{2}}\sigma(\bm y(t)) 
+     d\bm B(t)
+\end{align*}
+In the second inequality, we apply the definition of $\alpha_n$ and $\bm G_n$ in \eqref{eq:tdef} and \eqref{eq:Gdef}. We then rewrite this as a stochastic integral and note that $\bm y(t)$ is constant over the interval $[t_n,t_{n+1})$.
+
+The above expression holds only for times $t_n$. We can account for the error at other times as follows:
+\begin{align}
+    \bm y(t)
+    -
+    \bm y(t_m)
+&
+= 
+    \int_{t_m}^{\lfloor t \rfloor_\alpha } 
+        \bm \mu(\bm y(t)) 
+     dt
++
+    \int_{t_m}^{\lfloor t \rfloor_\alpha} 
+        \sigma(\bm y(t)) 
+    dB(t)  
+\notag
+\\
+&
+=
+    -
+    (t-\lfloor t \rfloor_\alpha) \mu(\bm y(t))
+    -
+    {\alpha(t)}^{\frac{1}{2}}
+    \sigma(\bm y(t))
+    [\bm B(t)-\bm B(\lfloor t \rfloor_\alpha)]
+\notag
+\\
+& 
+\quad 
++
+\int_{t_m}^{t  } 
+     \bm \mu(\bm y(t)) dt
+        +
+        \int_{t_m}^{ t } 
+     {\alpha(t)}^{\frac{1}{2}}\sigma(\bm y(t)) d\bm B(t)
+\label{eq:yint}
+\end{align}
+Above, we note that $\bm y(t)$ is constant from time $\lfloor t \rfloor_\alpha$ and we account for the error for integrating from time $t$ rather than time $\lfloor t \rfloor_\alpha$. Recall that 
+\begin{align}
+\bm z_m(t) = \bm y(t_m) + \int_{t_m}^t \mu(\bm z(s)) ds + {\alpha(s)}^{\frac{1}{2}} \sigma (\bm z(s)) d\bm B(s)   \, .
+\label{eq:zint}
+\end{align}
+Thus, combining \eqref{eq:yint} and \eqref{eq:zint}, we have
+\begin{align*}
+\bm z_m(t) - \bm y(t)  
+&=
+(t-\lfloor t \rfloor_\alpha) \bm \mu(\bm y(t))
++
+{\alpha(t)}^{\frac{1}{2}}\sigma(\bm y(t))
+[B(t)-B(\lfloor t \rfloor_\alpha)]
+\\
+&\quad  +
+\int_{t_m}^{t  } 
+    \bm \mu(\bm z_m(t))
+    -
+     \bm \mu(\bm y(t)) dt
+        +
+        \int_{t_m}^{ t } 
+    {\alpha(t)}^{\frac{1}{2}}[\sigma(\bm z_m(t))
+    -
+     \sigma(\bm y(t)) ] d\bm B(t)
+\, ,
+\end{align*}
+as required \hfill \Halmos
+\end{proof}
+
+\begin{proposition}
+    For $\bm y_n$ the stochastic approximation with Gaussian noise \eqref{eq:SA_gaussian}
+    and for $\bm z_m(t)$ the solution the stochastic differential equation \eqref{eq:sde} with initial condition $\bm z_m(t_m) = \bm y_m $, we have
+    \[
+        \mathbb E 
+        \left[ 
+            \| \bm y_n - \bm z_{m+1}(t_n) \|^2
+        \right]
+        \leq 
+        4(\mu_{\max} + \sigma_{\max} ) \alpha_m^2 
+e^{4 (T-t_{m})^2 }
+    \]
+\end{proposition}
+
+\begin{proof}{Proof.}
+
+By Lemma \ref{lem:error},
+\Neil{check bold face}
+%Notice that under the coupling ?? we have for $t\leq T$
+\begin{align*}
+    & \mathbb E
+    \left[
+        \left\| 
+            \bm y(t) - \bm z_m(t)
+        \right\|^2
+    \right]
+    \\
+=\, &
+    4\mathbb E
+    \left[ 
+    \left\|
+        (t-\lfloor t \rfloor_\alpha) \bm \mu(\bm y(t))
+    \right\|^2
+    \right]
++
+    4\mathbb E
+        \left[
+        \left\| 
+            {\alpha(t)}^{\frac{1}{2}}\sigma(\bm y(t))
+            [\bm B(t)-\bm B(\lfloor t \rfloor_\alpha)]
+        \right\|^2
+        \right]
+\\
+&  
++
+    4\mathbb E 
+    \left[
+    \left\|
+        \int_{t_m}^{t  } 
+            \bm \mu(\bm z_m(t))
+            -
+             \bm \mu(\bm y(t)) dt
+    \right\|^2
+    \right] 
++
+    4 \mathbb E 
+    \left[
+    \left\|
+        \int_{t_m}^{ t } 
+    {\alpha(t)}^{\frac{1}{2}}[\sigma(\bm z_m(t))
+    -
+     \sigma(\bm y(t)) ] d\bm B(t)
+     \right\|^2
+    \right] 
+\\
+\leq\, & 
+4 \alpha(t)^2 \mu_{\max} 
++
+4 \alpha(t)^2 \sigma_{\max}
+\\
+&  
++
+    4\mathbb E 
+    \left[
+    (t-t_m)
+    \int_{t_m}^{t  } 
+    \left\|
+            \bm \mu(\bm z_m(t))
+            -
+             \bm \mu(\bm y(t)) 
+    \right\|^2 dt
+    \right] 
+% \\
+% &
++
+    4 \mathbb E 
+    \left[
+        \int_{t_m}^{ t } 
+    {\alpha(t)}
+    \|\sigma(\bm z_m(t))
+    -
+     \sigma(\bm y(t)) \|^2 dt 
+    \right] 
+    \\
+\leq \, 
+&
+4 (\mu_{\max} 
++
+\sigma_{\max} ) 
+ \alpha(t)^2 
+ +
+    4  (T-t_m + \alpha_m) L 
+    \int_{t_m}^{ t } 
+        \mathbb E 
+        \left[
+            \|
+                \bm z_m(t)
+            -
+                \bm y(t) 
+            \|^2 
+        \right]
+    dt
+\end{align*}
+Thus by Gronwall's Lemma
+\[
+\mathbb E [ 
+        \|
+        \bm y(T) - \bm z_m(T) 
+        \|
+    ]
+\leq 
+    4(\mu_{\max} + \sigma_{\max} ) \alpha_m^2 
+    e^{4 (T-t_{m-1})^2 }
+\]
+\Neil{Gronwall's Lemma write out.}
+\Neil{Clean up sigma max and what norm?}
+    
+    \Halmos
+\end{proof}
+
+\subsection{Convex Convergence}
+Suppose that 
+\[
+d \bm z(t) 
+=
+- \nabla f(z(t)) dt 
++
+\alpha(t)^{\frac{1}{2}}
+\sigma(z(t)) d B(t)
+\]
+where $f(z)$ is a convex function.
+
+We assume 
+
+\begin{assumption}
+    \[
+        D:=
+        \sup_{t \geq 0}
+        \mathbb E [
+            \| \bm z(t)\|^2
+        ]
+        \leq \infty
+    \]
+\end{assumption}    
+Notice this assumption will be satisfied if 
+$\bm z \nabla f(\bm z) > \epsilon $, $\forall \bm z$ such that $\| \|> D'$ for some $D'$.
+
+\begin{theorem}
+a
+\end{theorem}
+\begin{proof}{Proof.}
+By convexity 
+\[
+    f(\bm z) - f(\bm x)
+    \leq
+    (\bm z- \bm x)^\top \nabla f(\bm z)
+\]
+and by Ito's formula
+\begin{align*}
+d \| \bm z(s) - \bm x^\star\|
+&
+=
+2( \bm z(s) - \bm x^\star)^\top d \bm z(s) 
++
+d [\bm z](s)
+\\
+&
+=
+-2( \bm z(s) - \bm x^\star)^\top \nabla f(\bm z(s)) d s
++
+2 \alpha(s)^{\frac{1}{2}}
+(\bm z(s) - \bm z^\star )^\top \sigma (\bm z(s)) d B(s)
+\\
+&
++
+\alpha(s) \sigma (\bm z(s))^2 ds
+\end{align*}
+Thus
+\[
+\frac{d}{d s} \mathbb E [ \| 
+ \bm z(s) -\bm x^\star 
+\|^2]
+=
+-2 \mathbb E 
+\left[ 
+    (\bm z(s) - \bm x^\star)^\top \nabla f(\bm z(s)) 
+\right]
++
+\alpha(s)
+\mathbb E
+[
+\sigma(\bm z(s))^2
+]
+\]
+Now
+\begin{align*}
+    \int_0^t \mathbb E
+    \left[ 
+        f(\bm z(s)) - f(\bm x^\star)
+    \right]
+    \frac{1}{\alpha(s)} ds 
+&
+\leq 
+    \int_0^t 
+        \mathbb E 
+        \left[
+            (\bm z(s) - \bm x^\star)^\top
+            \nabla f(\bm z(s))
+        \right]
+        \frac{1}{\alpha(s)} 
+        ds
+\\
+&
+=
+    \int_0^t 
+        -\frac{1}{2\alpha(s)}
+        \frac{d}{ds}
+        \mathbb E[ \| 
+            \bm z(s) - \bm x^\star
+        \|^2] 
++
+    \int_0^t 
+        \mathbb E [ \sigma(z(s))^2 ]
+    ds
+\\
+&
+=
+\left[
+    - \frac{1}{2\alpha(s)}
+    \mathbb E
+    \Big[ 
+        \|
+            \bm z(s) - \bm x^\star
+        \|^2
+    \Big]
+\right]_0^t
+\\
+&+
+\int_0^t
+    \frac{1}{2}
+    \mathbb E
+    \left[ 
+        \|
+            \bm z(s) - \bm x^\star
+        \|^2
+    \right]
+    \frac{d \alpha(s)^{-1}}{ds} ds
++
+    t \sigma_{\max}^2
+\\
+\leq
+&
+\frac{1}{2\alpha(0)}
+    \mathbb E
+    \Big[ 
+        \|
+            \bm z(0) - \bm x^\star
+        \|^2
+    \Big]
++
+\frac{D}{2} 
+\int_0^t 
+    \frac{d \alpha(s)^{-1}}{ds} 
+ds
++
+t \sigma^2_{\max}
+\\
+&
+\leq 
+\frac{D}{2 \alpha(t)}
++
+t \sigma_{\max}^2 
+\end{align*}
+\end{proof}
+
+\subsection{Convergence under Dissapitive Drift.}
+
+\begin{assumption}[Dissapitive Drift]\label{A:Diss}
+    Suppose that 
+    \[
+        (\bm x - \bm y)^\top (\bm \mu (\bm x) - \bm \mu (\bm y)) \leq - \eta \| \bm x - \bm y \|^2
+    \]
+\end{assumption}
+We define 
+\begin{equation}
+\hat{\bm y}_m(t) := \bm y_m +
+\int_{t_m}^{t  } 
+     \bm \mu(\bm y(t)) dt
+        +
+        \int_{t_m}^{ t } 
+    {\alpha(t)}^{\frac{1}{2}}
+     \sigma(\bm y(t))  d\bm B(t)
+\end{equation}
+Thus 
+\begin{lemma}\label{lem:y_error}
+ i)   $$
+    \mathbb E [  
+        \|
+            \hat{\bm y}_m(t) - \bm y(t)
+        \|^2
+    ]
+    \leq 2(\mu_{\max}^2 + \sigma_{\max}^2) \alpha(t)^2\,.
+    $$
+
+ii)
+    \[
+        \mathbb E [\|\bm x_n - \bm y_n\|^2]
+        \leq 
+        \alpha_n C
+    \]
+\end{lemma}
+\begin{proof}{Proof.}
+i) Notice that
+\[
+\bm y(t) - \hat{\bm y}_m(t)
+=
+(t-\lfloor t \rfloor_\alpha) \bm \mu(\bm y(t))
++
+{\alpha(t)}^{\frac{1}{2}}\sigma(\bm y(t))
+[\bm B(t)-\bm B(\lfloor t \rfloor_\alpha)]
+\]
+Thus
+\begin{align*}
+    \mathbb E [  
+        \|
+            \hat{\bm y}_m(t) - \bm y(t)
+        \|^2
+    ]
+    & \leq 
+    2 \mathbb E [
+        (t-\lfloor t \rfloor_\alpha)^2 \|\bm \mu(\bm y(t))\|^2
+    ]
+    +
+    2 \mathbb E [
+        {\alpha(t)}\|\sigma(\bm y(t))\|^2
+\|\bm B(t)-\bm B(\lfloor t \rfloor_\alpha)\|^2
+    ]
+    \\
+    & \leq 
+    2(\mu_{\max}^2 + \sigma_{\max}^2) \alpha(t)^2 \, .
+\end{align*} 
+
+
+ii)
+
+    \begin{align*}
+        \|\bm x_{n+1} - \bm y_{n+1}\|^2
+    =\,
+    &
+        \|\bm x_{n} - \bm y_{n}\|^2
+    \\
+    &
+    +
+        2\alpha_n (\bm x_{n} - \bm y_{n})^\top 
+        (\bm \mu(\bm x_n) - \bm \mu (\bm y_n) )
+    \\
+    &
+    +
+        2 \alpha_n (\bm x_{n} - \bm y_{n})^\top 
+        (\bm \nu(\bm x_n,\xi_n) - \bm \sigma (\bm y_n) G)
+    \\
+    &
+    +
+        2 \alpha^2_n (\bm \mu(\bm x_n) - \bm \mu (\bm y_n) ) (\bm \nu(\bm x_n,\xi_n) - \bm \sigma (\bm y_n) G)
+    \\
+    &
+    +
+        \alpha_n^2 \|\bm \mu(\bm x_n) - \bm \mu (\bm y_n)\|^2 + \alpha_n^2\| \bm \nu(\bm x_n,\xi_n) - \bm \sigma (\bm y_n) G \|^2
+    \\
+    \leq 
+    \,
+    &
+        \|\bm x_{n} - \bm y_{n}\|^2
+    \\
+    &
+    -
+        2 \eta \alpha_n \| \bm x_n - \bm y_n \|^2
+    \\
+    &
+    +
+        2 \alpha_n (\bm x_{n} - \bm y_{n})^\top 
+        (\bm \nu(\bm x_n,\xi_n) - \bm \sigma (\bm y_n) G)
+    \\
+    &
+    +
+        2 \alpha_n (\bm \mu(\bm x_n) - \bm \mu (\bm y_m) ) (\bm \nu(\bm x_n,\xi_n) - \bm \sigma (\bm y_n) G)
+    \\
+    &
+    +
+        \alpha_n^2 L \| \bm x_n - \bm y_n \|^2
+    +
+    \alpha_n^2\| \bm \nu(\bm x_n,\xi_n) - \bm \sigma (\bm y_n) G \|^2
+    \end{align*}
+Thus, taking expectations, we 
+see that $e_n = \mathbb E [\| \bm x_n - \bm y_n \|^2]$ satisfies the recursion:
+\[
+    e_{n+1} 
+\leq 
+    (1 - 2 \eta \alpha_n + \alpha_n^2 L)  e_n  
+    +
+    \alpha_n^2 \sigma_{\max}
+\]
+Thus by Lemma ??
+\[
+    \limsup_{n \rightarrow \infty} \frac{e_{n}}{\alpha_n} \leq C
+\]
+\hfill\Halmos
+\end{proof}
+
+\begin{proposition}
+Given the Dissapitive Drift assumption (Assumption \ref{A:Diss}) holds, there is a constant $D$ such that for all sufficiently large values of $m$  and  for all $t \geq t_m$
+\begin{align*}
+    \mathbb E [  \|\bm x(t) - \bm z_m(t) \|^2 ]
+    \leq 
+    D \alpha(t) 
+ %     4
+ %     \alpha(t)^2 
+ %     (
+ %        \mu_{\max}^2 + \sigma_{\max}^2 
+ %    ) 
+ % +
+ %     2
+ %    \alpha (t_m)^2
+ %    L^2 
+ %    \left\{
+ %        \frac{1}{\eta} 
+ %        +
+ %        \alpha (t_m)  
+ %     \right\}
+ %      (\sigma^2_{\max} + \mu^2_{\max}) \, .
+\end{align*}
+\end{proposition}
+\Neil{This is not correct it should be $\alpha(t_m)$ not $\alpha(t)$}
+
+\begin{proof}{Proof.}
+    We define 
+    \[
+        \hat{\bm \epsilon}_1(t) = \hat{ \bm y}_m(t) - \bm z_m(t) \, \qquad \text{and} \qquad \hat{\bm \epsilon}_2(t) = \bm x(t) - \hat{ \bm y}_m(t) \, .
+    \]
+where
+\[
+\hat{\bm y}_m(t) = \bm x_m + \int_{t_m}^{t  } \bm \mu(\bm y(s)) ds + \int_{t_m}^{ t } {\alpha(t)}^{\frac{1}{2}} \sigma(\bm y(s)) d\bm B(s) \, .
+\]
+(Recall, that $\bm y(s)$ is the solution to the stochastic approximation algorithm with Gaussian noise \eqref{eq:SA_gaussian}.)
+We analyse the mean squared error of $\hat{\bm \epsilon}_1$ and $\hat{\bm \epsilon}_2$ separately in the two parts below.
+
+Part 1:    We bound the mean square error of \(\hat{\bm \epsilon}_1(t)\).
+We will suppress the subscript $m$, e.g. $\hat { \bm y}_m \equiv \hat{ \bm y}$.
+By Ito's formula:
+\begin{align}
+e^{\eta t} \|\hat{\bm \epsilon}_1 (t) \|^2
+=
+&
+\int_{t_m}^t \eta e^{\eta s} \| \hat{ \bm \epsilon}_1(s)\|^2 ds 
++
+\int_{t_m}^t 2 e^{\eta s} \hat{\bm \epsilon}_1(s)^\top d \hat{\bm \epsilon}_1(s) 
++
+\int_{t_m}^t e^{\eta s} d [\hat{\bm \epsilon}_1](s)
+\notag
+\\ 
+=
+&
+\int_{t_m}^t \eta e^{\eta s} \| \hat{ \bm y}(s) - \bm z(s)\|^2 ds 
++
+\int_{t_m}^t 2 e^{\eta s} 
+     \left[ (\hat{\bm y}(s) - \bm z(s))^\top (\bm \mu({\bm y}(s)) - \bm \mu( \bm z(s)))
+     \right] ds
+\notag
+\\ 
+& +
+\int_{t_m}^t 2 \alpha(s)^{\frac{1}{2}}e^{\eta s} (\hat{\bm y}(s) - \bm z(s))^\top (\bm \sigma(\hat{\bm y}(s)) - \bm \sigma( \bm z(s))) dB(s)
+\notag
+\\
+& +
+\int_{t_m}^t  \alpha(s) e^{\eta s} \left[ \| \bm \sigma({\bm y}(s)) - \bm \sigma( \bm z(s))\|^2 \right] ds \, .
+\label{eq:ItoSquare}
+\end{align}
+We will now perform calculations to upper-bound the two terms in square brackets above. Specifically,
+notice 
+\begin{align}
+     (\hat{\bm y} - \bm z)^\top (\bm \mu({\bm y}) - \bm \mu( \bm z)) 
+= 
+\,
+&
+     (\hat{\bm y} - \bm z)^\top (\bm \mu(\hat{\bm y}) - \bm \mu( \bm z))
++
+     (\hat{\bm y} - \bm z)^\top (\bm \mu({\bm y}) - \bm \mu(\hat{ \bm y}))
+\notag
+\\
+\leq 
+&
+\, 
+     -\eta \|\hat{\bm y} - \bm z \|^2
++
+     \|\hat{\bm y} - \bm z \| \| \bm \mu({\bm y}) - \bm \mu(\hat{ \bm y}\|
+\notag
+\\
+\leq 
+& 
+\, 
+     -\eta \|\hat{\bm y} - \bm z \|^2
++
+     \frac{\eta}{4}
+     \| \hat{\bm y} - \bm z\|^2 
+     +
+     \frac{1}{\eta} 
+     \|
+          \bm \mu(\bm y) 
+          - 
+          \bm \mu( \hat{\bm y}) 
+     \|^2
+\notag
+\\
+\leq 
+&
+\,
+-\frac{3}{4}\eta  \|\hat{\bm \epsilon}_1 \|^2 + \frac{L^2}{\eta} \|\bm y -\hat{\bm y}  \| \, .\label{eq:asdfdafs}
+\end{align}
+In the first inequality above, we apply the Dissaptive Drift Assumption (Assumption \ref{A:Diss}) and Cauchy-Schwartz Inequality. We then apply Young's Inequality: $a b \leq \frac{a^2}{2} + \frac{b^2}{2} $. And finally, we apply the Lipschitz continuity of $\bm \mu(\cdot)$.
+Also, by Lipschitz continuity,
+\begin{align}
+     \| \bm \sigma({\bm y}) - \bm \sigma( \bm z)\|^2
+&
+= 
+     2 \| 
+          \bm \sigma({\bm y}) - \bm \sigma( \hat{\bm y})
+     \|^2 
++
+    2\|
+          \bm \sigma(\hat{\bm y}) - \bm \sigma( {\bm z})
+     \|^2
+\notag
+\\
+&
+\leq 
+2 L^2 \| \hat{\bm y} -\bm y \|^2
++
+2 L^2 \| \hat{\bm y} -\bm z\|^2
+= 
+2 L^2 \| \hat{\bm y} -\bm y \|^2
++
+2 L^2 \| \hat{\bm \epsilon}_1 \|^2
+. 
+\label{eq:sigL}
+\end{align}
+Thus, applying the last two expressions, \eqref{eq:asdfdafs} and \eqref{eq:sigL}, respectively to the two terms in square brackets in \eqref{eq:ItoSquare} gives:
+\begin{align*}
+     e^{\eta t} \|\hat{\bm \epsilon}_1 (t) \|^2
+\leq 
+\,
+&
+\int_{t_m}^t 
+     e^{\eta s} 
+     \left\{
+          \eta \| \hat{\bm \epsilon}_1(s) \|^2
+     -
+          \frac{3}{2} \eta \| \hat{\bm \epsilon}_1(s) \|^2
+     +
+          2\alpha(s) L^2  \| \hat{\bm \epsilon}_1(s) \|^{2}
+     \right\} ds
+\\
+&
++
+     \int_{t_m}^t 
+          e^{\eta s} 
+          \left(
+                \frac{2L^2}{\eta} \|\hat{\bm y}(s) -\bm y(s) \|^2 
+                +
+                2\alpha (s) L^2 \| \hat{ \bm y}(s) - \bm y(s) \|^2 
+            \right)
+      ds 
+\\
+&
++
+\int_{t_m}^t 2 \alpha(s)^{\frac{1}{2}}e^{\eta s} (\hat{\bm y}(s) - \bm z(s))^\top (\bm \sigma(\hat{\bm y}(s)) - \bm \sigma( \bm z(s))) dB(s)    \, .
+\end{align*}
+We can choose, $m$ sufficiently large so that $2\alpha(t_m) L^2 \leq \frac{\eta}{2}$. Given this, the term in the curly brackets above is less than zero. 
+Thus, with this observation and taking expectations abov  e, we have:
+\begin{align*}
+     \mathbb E
+     \left[
+          e^{\eta t} \|\hat{\bm \epsilon}_1 (t) \|^2
+     \right]
+\leq
+\,
+&
+      \int_{t_m}^t 
+          2L^2 e^{\eta s} 
+          \left\{
+                \frac{1}{\eta} 
+                +
+                \alpha (s)  
+            \right\}
+             \mathbb E [ \|\hat{\bm y}(s) -\bm y(s) \|^2 ]
+      ds  
+\\
+\leq
+\,
+&
+     \int_{t_m}^t 
+          2L^2
+          e^{\eta s} 
+          \left\{
+                \frac{1}{\eta} 
+                +
+                \alpha (t_m)  
+            \right\}
+            \alpha (t_m)^2
+             (\sigma^2_{\max} + \mu^2_{\max})
+      ds  
+\\
+=
+\,
+&
+     2
+     \alpha (t_m)^2
+     L^2 
+     \left\{
+          \frac{1}{\eta} 
+          +
+          \alpha (t_m)  
+      \right\}
+        (\sigma^2_{\max} + \mu^2_{\max}) 
+     \left[ 
+        e^{\eta t} - e^{\eta t_m}\right]\, .
+\end{align*}
+We apply Lemma \ref{lem:y_error} in the second inequality above. Thus, dividing by $e^{\eta t}$, we see:
+\begin{align}\label{eq:EL}
+     \mathbb E
+     \left[
+          \|\hat{\bm \epsilon}_1 (t) \|^2
+     \right]
+\leq
+     2
+     \alpha (t_m)^2
+     L^2 
+     \left\{
+          \frac{1}{\eta} 
+          +
+          \alpha (t_m)  
+      \right\}
+        (\sigma^2_{\max} + \mu^2_{\max}) \, .
+\end{align} 
+This completes the first part of the proof.
+
+Part 2: We now bound the mean square error of $\hat{\bm \epsilon}_2(t)$. 
+\[
+\| \hat{\bm \epsilon}_2(t_n) \|^2 = \|\bm x(t_n) - \hat{\bm y}_m(t_n) \|^2\, .
+\]
+
+
+\begin{align*}
+    \|\bm x(t_{n+1}) - \bm y(t_{n+1})\|^2
+=\,
+&
+    \|\bm x(t_{n}) - \bm y(t_{n})\|^2
+\\
+&
++
+    2\alpha_n (\bm x(t_{n}) - \bm y(t_{n}))^\top 
+    (\bm \mu(\bm x(t_n)) - \bm \mu (\bm y(t_n)) )
+\\
+&
++
+    2 \alpha_n (\bm x(t_{n}) - \bm y(t_{n}))^\top 
+    (\bm \nu(\bm x(t_n),\xi_n) - \bm \sigma (\bm y(t_n)) G)
+\\
+&
++
+    2 \alpha^2_n (\bm \mu(\bm x(t_n)) - \bm \mu (\bm y(t_n)) ) (\bm \nu(\bm x(t_n),\xi_n) - \bm \sigma (\bm y(t_n)) G)
+\\
+&
++
+    \alpha_n^2 \|\bm \mu(\bm x(t_n)) - \bm \mu (\bm y(t_n))\|^2 + \alpha_n^2\| \bm \nu(\bm x(t_n),\xi_n) - \bm \sigma (\bm y(t_n)) G \|^2
+\\
+\leq 
+\,
+&
+    \|\bm x(t_{n}) - \bm y(t_{n})\|^2
+\\
+&
+-
+    2 \eta \alpha_n \| \bm x(t_n) - \bm y(t_n) \|^2
+\\
+&
++
+    2 \alpha_n (\bm x(t_{n}) - \bm y(t_{n}))^\top 
+    (\bm \nu(\bm x(t_n),\xi_n) - \bm \sigma (\bm y(t_n)) G)
+\\
+&
++
+    2 \alpha_n (\bm \mu(\bm x(t_n)) - \bm \mu (\bm y(t_n)) ) (\bm \nu(\bm x(t_n),\xi_n) - \bm \sigma (\bm y(t_n)) G)
+\\
+&
++
+    \alpha_n^2 L \| \bm x(t_n) - \bm y(t_n) \|^2
++
+\alpha_n^2\| \bm \nu(\bm x(t_n),\xi_n) - \bm \sigma (\bm y(t_n)) G \|^2
+\end{align*}
+
+Thus taking expectations we see that $ e(t_n) = \mathbb E [\| \hat{ \bm \epsilon}_2(t_n) \|^2]$ satisfies the recursion:
+\[
+    e(t_{n+1}) \leq (1 - 2 \eta \alpha_n + \alpha_n^2 L)  e(t_n)  + \alpha_n^2 \sigma_{\max}  \, .
+    \]
+    \Neil{Do we need conditions?}
+Thus by Lemma ??, we have there exists $C$ such that $e(t_{n}) \leq C \alpha_n$.  
+\Neil{We don't account for the dependence on $m$ in the above.}
+Notice that
+\[
+\bm y(t) - \hat{\bm y}( \lfloor t \rfloor_\alpha ) 
+=
+(t-\lfloor t \rfloor_\alpha) \bm \mu(\bm y(t))
++
+{\alpha(t)}^{\frac{1}{2}}\sigma(\bm y(t))
+[\bm B(t)-\bm B(\lfloor t \rfloor_\alpha)]
+\]
+and by definition $\bm x(t) = \bm x( \lfloor t \rfloor_\alpha )$.
+Thus
+\begin{align*}
+&\mathbb E [  
+        \|
+            \hat{\bm y}_m(t) - \bm x (t)
+        \|^2
+    ]
+    \\
+    &
+\leq
+2\mathbb E [  
+        \|
+            \hat{\bm y}_m(t) - \bm y( \lfloor t \rfloor_\alpha )
+        \|^2
+    ]
+    +
+2\mathbb E [  
+        \|
+            \bm y( \lfloor t \rfloor_\alpha ) - \bm x (t)
+        \|^2
+    ]
+    \\
+    &
+     \leq    
+%
+    % \mathbb E [  
+    %     \|
+    %         \hat{\bm y}_m(t) - \bm y(t)
+    %     \|^2
+    % ]
+    % & \leq 
+    4 \mathbb E [
+        (t-\lfloor t \rfloor_\alpha)^2 \|\bm \mu(\bm y(t))\|^2
+    ]
+    +
+    4 \mathbb E [
+        {\alpha(t)}\|\sigma(\bm y(t))\|^2
+\|\bm B(t)-\bm B(\lfloor t \rfloor_\alpha)\|^2
+    ]
+    + e( \lfloor t \rfloor_\alpha ) 
+    \\
+    & \leq 
+    2(\mu_{\max}^2 + \sigma_{\max}^2) \alpha(t)^2  + C \alpha (t) \, .
+\end{align*} 
+
+Finally, applying Lemma  \ref{lem:y_error} again and the above Inequality \eqref{eq:EL},  we see that 
+\begin{align*}
+     \mathbb E [  \|\bm x(t) - \bm z(t) \|^2 ]^{\frac{1}{2}}
+     \leq
+        \mathbb E [  \|\bm x(t) - \hat{\bm y} (t) \|^2 ]^{\frac{1}{2}}
++
+        \mathbb E [  \|\hat{\bm y} (t) - \bm z(t) \|^2 ]^{\frac{1}{2}}
+     \leq 
+     \alpha(t) + D' \alpha(t) \, .
+\end{align*}
+
+\begin{align}
+     \mathbb E [  \|\bm y(t) - \bm z(t) \|^2 ]
+&
+\leq 
+     2
+     \mathbb E [
+     \| 
+         \bm y(t) - \hat{\bm y}(t) 
+     \|^2
+     ]
++
+     2
+     \mathbb E [
+     \| 
+          \hat{\bm \epsilon}_1 (t)
+     \|^2
+     ]\,
+\notag
+\\
+&
+\leq 
+      4
+      \alpha(t)^2 
+      (
+          \mu_{\max}^2 + \sigma_{\max}^2 
+     ) 
+ +
+      2
+     \alpha (t_m)^2
+     L^2 
+     \left\{
+          \frac{1}{\eta} 
+          +
+          \alpha (t_m)  
+      \right\}
+        (\sigma^2_{\max} + \mu^2_{\max}) \, 
+\\
+&
+        \leq D' \alpha(t)^2
+\end{align}
+Combining the above bound with Lemma ??ii) gives 
+\[
+\mathbb E [\| \bm x(t) - \bm z(t) \|^2] \leq 2 \mathbb E [\| \bm x(t) - \bm y(t) \|^2]
++
+2\mathbb E [\| \bm y(t) - \bm z(t) \|^2]
+\leq C \alpha(t) + D''\alpha(t) 
+\] 
+which gives ?? as required.
+\hfill
+\Halmos
+\end{proof}
+
+\begin{remark}
+    \Neil{Remark quadratic rate is faster than we'd usually expect.}
+\end{remark}
+
+\begin{remark}
+    \Neil{Remark on Giles and infinite time Euler-Maruyama Approx}
+\end{remark}
+\begin{lemma}
+Suppose that for $D>0$ and $\epsilon>0$, $\delta_m(t)$ is an absolutely continuous positive process such that 
+\[
+    \frac{d \delta_m}{dt}(t)  \leq -\epsilon \qquad \text{ if } \delta_m(t) \geq D
+\]
+and $\delta_m(t_m) = d(t_m)$. 
+Further suppose that for  $n(m) := \max \{ n : | d(t_n) - \delta_m(t_n) |  \leq D/3 \}$ it holds that 
+    $$
+    \lim_{m \rightarrow \infty } t_{n(m)} - t_m = \infty 
+    $$
+then there exists $n^\star$ such that for all $n\geq n^\star$
+\[
+d(t_n) \leq 5 D \, .
+\]
+\end{lemma}
+\begin{proof}{Proof.}
+By assumption there exists $m_0$ such that for all $m \geq m_0$ there exists $\tilde n(m) \leq n(m)$ with
+\begin{equation}
+    | d(t_{\tilde n(m)}) - \delta_m(t_{\tilde n(m)}) |\leq \frac{D}{3} \qquad \text{and} \qquad t_{\tilde n(m)}  -t_m \geq \frac{4 D}{3\epsilon}\, .
+    \label{eq:ddD}
+\end{equation}
+Thus given $m_0$, we define $m_{k+1} = \tilde n(m_k)$ for $k \geq 0$. Since $  e_m(t_n) \leq D/3$ 
+\[
+   | d(t_n) - \delta_{m_k}(t_n) |  \leq \frac{D}{3}\qquad \text{for } n = m_k,....,m_{k+1}
+\]
+Notice that by assumption on $\delta_m(t)$, for all $t \geq t_m$, 
+\begin{equation}
+\label{eq:inqddD}
+\delta_m(t) \leq ( d(t_m) - \epsilon (t-t_m)) \vee D \, .
+\end{equation} 
+
+
+
+Thus applying \eqref{eq:ddD} gives
+\begin{align}
+d(t_{m_{k+1}}) & \leq \frac{D}{3} + \Big(d(t_{m_{k}}) - \frac{4}{3}D \Big)\vee D 
+\label{eq:dDdDD}
+\\
+\max_{t \in [t_{m_k}, t_{m_{k+1}}]} \left\{ d(t) \right\} &   
+\leq d(t_{m_k})+ \frac{4}{3}D  
+\label{eq:malr}
+\end{align}
+ [For inequality \eqref{eq:malr}, we apply \eqref{eq:inqddD} and note that $(d-\epsilon)\vee D \leq d\vee D \leq d+D$.]
+
+We, now, bound $d(t_{m_{k+1}})$ considering the two cases where $d(t_{m_k}) \geq 7D/3$  or not. 
+ Notice if $d(t_{m_k}) \geq 7D/3$ then by \eqref{eq:dDdDD}
+ \begin{equation*}%\label{eq:dtdtD}
+     d(t_{m_{k+1}}) \leq d(t_{m_{k}}) - D 
+ \end{equation*}
+ Thus we see that there exists $k_0$ such that $d(t_{m_{k_0}}) \leq 7D/3$. 
+ If $d(t_{m_k}) < 7D/3$ then 
+ \[
+d(t_{m_{k+1}}) \leq \frac{11}{3} D \, .
+ \] 
+ 
+Thus, from these two cases, we see that $\forall k \geq k_0$
+\[
+d(t_{m_k}) \leq \frac{11}{3} {D} \, .
+\]
+Further by \eqref{eq:malr}, we see that
+\[
+\max_{t \in [t_{m_{k_0}}, \infty) } d(t) \leq 11D/ 3 + 4D/3 = 5D
+\]
+Taking $n^\star = m_{k_0}$, we see that, as required, there exists $n^\star$ such that $\forall n \geq n^\star$
+\[
+d_n(t) \leq 5D \, . 
+\]
+\hfill\Halmos
+% We consider the change in $d(t_{n})$ from $m_k$ to $m_{k+1}$. We consider two cases:  $d(t_{m_k}) > 4D/3$ and $d(t_{m_k}) \leq 4D/3$.
+% % \[
+% %    | d(t_n) - \delta_m(t_n) | \leq  e_m(t_n).
+% % \]
+% If $d(t_{m_k}) > 4D/3$ then 
+% $\delta_m(s) > D$ for $s \in [t_m,t_n]$,
+% \[
+%     d(t_{m_{k+1}}) 
+%     \leq \delta_{m_k}(t_m) + e_m(t_n) - \epsilon (t_n-t_m) = d(t_m) + e_m(t_n) - \epsilon (t_n-t_m)\, .
+% \] 
+
+% Thus given $m_0$, we define $m_{k+1} = n(m_k)$. And so
+% \[
+% d(t_{m_{k+1}})
+% \leq d(t_{m_k}) + e_{m_k}(t_{m_{k+1}}) - \epsilon (t_{m_{k+1}}-t_{m_k})
+% \leq  d(t_{m_k}) - D \leq ... \leq d(t_{m_0}) - (k+1) D \,. 
+% \]
+% From the above expression, we can see that there exists an integer $m_{k^\star}$ such that $d(t_{m_{k^\star}})\leq D$
+\end{proof}
+
+\begin{proposition}
+ Suppose that there exists $\bm x^\star$ such that $\bm \mu(\bm x^\star)=0$ and suppose $-{\dot{\alpha}(t)}/{\alpha(t) } \leq \eta$. If we take 
+ \[
+\delta(t) = \frac{1}{\sqrt{\alpha(t)}}\mathbb E\left[ \| \bm x(t) - \bm x^\star\|^2 \right]^{\frac{1}{2}} 
+ \]
+ then 
+\[
+\frac{{ d} \delta(t)}{{ d} t} \leq -\frac{\sigma_{\max}\sqrt{\eta}}{2}\, , \qquad \text{for }\quad \delta (t) \geq 2\sigma_{\max}/\sqrt{\eta}\, .
+\] 
+\end{proposition}
+\begin{proof}{Proof.}
+The process $(\bm z_m (t) : t \geq t_m)$ obeys the SDE:
+\begin{align*}
+    \bm z_m(t) - \bm x_m
+=
+    \int_{t_m}^t \bm \mu(\bm x(s)) ds 
++
+    \int_{t_m}^t \alpha(s)^{\frac{1}{2}} \sigma ( \bm x(s)) d\bm B(s)\, .
+\end{align*}
+(For the rest of the proof, we will suppress the subscript $m$, i.e. $ { \bm z}(s) \equiv { \bm z}_m(s)$.)
+
+By Ito's formula for any $t > t'\geq t_m $
+\begin{align*}
+   & \|\bm z(t) - \bm x^\star \|^2 - \|\bm z(t') - \bm x^\star\|^2
+\\
+=
+&
+    \int_{t'}^t 2 
+        (\bm z(s) - \bm x^\star)^\top 
+    d \bm z(s) 
++ 
+    \int_{t'}^t 
+    d [\bm z](s)
+\\
+=
+&
+    \int_{t'}^t 2 
+        (\bm z(s) - \bm x^\star)^\top 
+    \bm \mu(\bm z(s)) ds 
+    +
+    \int_{t'}^t
+        \alpha(s)\| \sigma(\bm z(s)) \|^2 ds  
+\\ & 
++ 
+    \int_{t'}^t 2 
+        \alpha(s)^{\frac{1}{2}} (\bm z(s) - \bm x^\star)^\top 
+         \sigma ( \bm x(s)) d\bm B(s)
+\\
+=
+&
+    \int_{t'}^t 2 
+        (\bm z(s) - \bm x^\star)^\top 
+    (\bm \mu(\bm z(s)) - \bm \mu(\bm x^\star)) ds 
+    +
+    \int_{t'}^t
+        \alpha(s)\| \sigma(\bm z(s)) \|^2 ds  
+\\ & 
++ 
+    \int_{t'}^t 2 
+        \alpha(s)^{\frac{1}{2}} (\bm z(s) - \bm x^\star)^\top 
+         \sigma ( \bm x(s)) d\bm B(s)
+\\
+\leq 
+&
+    \int_{t'}^t -2 \eta 
+        \| \bm z(s) - \bm x^\star\|^2 
+    ds 
+    +
+    \int_{t'}^t
+        \alpha(s) \sigma^2_{\max}  ds  
+\\ & 
++ 
+    \int_{t'
+    }^t 2 
+        \alpha(s)^{\frac{1}{2}} (\bm z(s) - \bm x^\star)^\top 
+         \sigma ( \bm x(s)) d\bm B(s)
+\end{align*}
+Thus taking expectations we see that $\epsilon (t) = \mathbb E [ \| \bm z(t)- \bm x^\star\|^2]$ satisfies the differential equation condition:
+\[
+\frac{{\rm d} \epsilon(t)}{{\rm d} t}
+\leq -2 \eta \epsilon(t) + \alpha(t) \sigma_{\max}^2\, .
+\] 
+Thus defining $\delta(t) := \sqrt{\epsilon(t) / \alpha(t)} $.
+\begin{align*}
+    \frac{{\rm d} \delta(t)^2}{{\rm d} t}
+=
+    \frac{1}{\alpha(t)} \frac{{\rm d} \epsilon(t)}{{\rm d} t}
+    - \frac{\dot{\alpha}(t)}{\alpha(t)^2
+    } \epsilon(t)
+\leq 
+&
+    \frac{1}{\alpha(t)} [-2 \eta \epsilon(t) + \alpha(t) \sigma_{\max}^2]
+     - \frac{\dot{\alpha}(t)}{\alpha(t)^2
+    } \epsilon(t)    
+\\
+\leq 
+&
+- \eta \delta(t)^2 + \sigma_{\max}^2\,.
+\end{align*}
+In the final inequality we use the assumption that
+\[
+-\frac{\dot{\alpha}(t)}{\alpha(t) } \leq \eta \, .
+\]
+So, we now have the expression
+\[
+\frac{{ d} \delta(t)^2}{{ d} t} \leq - \eta \delta(t)^2 + \sigma_{\max}^2 \, .
+\]
+and thus
+\[
+\frac{{ d} \delta(t)}{{ d} t} \leq - \frac{\eta}{2} \delta(t) + \frac{\sigma_{\max}^2}{\delta(t)} \, .
+\] 
+Thus for $\delta (t) \geq 2\sigma_{\max}/\sqrt{\eta}$ we have
+\[
+\frac{{ d} \delta(t)}{{ d} t} \leq -\frac{\sigma_{\max}\sqrt{\eta}}{2}\, , 
+\] 
+as required.
+% Notice that \[
+% \text{if } \delta(t') \leq \frac{2\sigma_{\max}^2}{\eta} \text{ for some $t'$ then }  \delta(t) \leq \frac{2\sigma_{\max}^2}{\eta} \text{ for all $t\geq t'$ .}
+% \]
+% And 
+% \begin{align}
+% & 
+% \text{if } \delta(t') > \frac{2\sigma_{\max}^2}{\eta} \text{ for some $t'$ } \notag 
+% \\
+% & 
+% \text{ then }  \delta(t)- \delta(t') \leq -\sigma_{\max}^2(t-t') \text{ for all $t\geq t'$ such that } \delta(t) > \frac{2\sigma_{\max}^2}{\eta}.\notag
+% \end{align}
+    \hfill \Halmos
+\end{proof}
+\Neil{Can we do the calculation for  $F(\bm z(t))$ with $F'(z) = \mu (z)$}
+\Neil{Can we calculate }
+
+
+\Neil{Clean up Lemmas below.}
+\begin{lemma}\label{KW:lem1}
+If $\xi_n$ is a positive sequence such that
+\begin{equation*}
+\xi_{n+1} \leq \xi_n \Big( 1- A \alpha_n\Big) + \alpha_n B 
+\end{equation*}
+and 
+\begin{equation*}
+\sum_{n=1}^\infty \alpha_n = \infty, \qquad \limsup_{n\rightarrow\infty} \alpha_n \leq 0
+\end{equation*}
+then 
+\begin{equation*}
+\limsup_{n\rightarrow\infty} \xi_n \leq \frac{B}{A}\, .
+\end{equation*}
+\end{lemma}
+\begin{proof}{Proof.}
+Rearranging gives
+\begin{equation*}
+\xi_{n+1} - \xi_n \leq -\alpha_n (A \xi_n - B).
+\end{equation*}
+If $\xi_n > B/A + \epsilon$ for some $\epsilon>0$ then \[
+\xi_{n+1} -\xi_n \leq  -\alpha_n ( A \xi_n -B)
+\leq -\alpha_n ( A [B/A + \epsilon] -B)
+= -\alpha_n A \epsilon\, . 
+\] 
+So $\xi_n$ is decreasing when $\xi_n > B/A + \epsilon$ holds
+ and, since $\sum_n \alpha_n = \infty$, there exists $N$ s.t. $\xi_N \leq B/A +\epsilon$. Let $N_0$ be the first value of $N$ where $\xi_N \leq B/A +\epsilon$ occurs. 
+ 
+Notice, $\xi_n$ can only increase when $\xi_n \leq B/A + \epsilon$, and
+since $\xi_n$ is a positive then 
+\[
+\xi_{n+1} \leq \xi_n + \alpha_n B\, .
+\]
+Thus, we see that 
+\[
+\xi_n \leq \frac{B}{A} + \epsilon + \alpha_n A \epsilon , \qquad \forall n \geq N_0 \, .
+\]
+Therefore
+\begin{equation*}
+\limsup_{n\rightarrow\infty} \xi_n \leq \frac{B}{A} + \epsilon + \limsup_{n\rightarrow\infty} \alpha_n B \leq \frac{B}{A} + \epsilon \, .
+\end{equation*}
+Since $\epsilon$ is arbitrary the results holds.
+\hfill \Halmos
+\end{proof}
+
+
+\begin{lemma}\label{KW:lem3}
+If $\xi_n$ is a positive sequence such that
+\begin{equation*}
+\xi_{n+1} \leq \xi_n \Big( 1-A\alpha_n\Big) + \alpha_n \beta_n B 
+\end{equation*}
+and 
+\begin{equation*}
+\sum_{n=1}^\infty \alpha_n = \infty, \qquad \lim_{n\rightarrow\infty} \alpha_n = 0, \quad \frac{\beta_n}{\beta_{n+1}} \leq \left(
+	1+C \alpha_n
+\right)
+\end{equation*}
+with $A>C$ then 
+\begin{equation*}
+\limsup_{n\rightarrow\infty} \frac{\xi_n}{\beta_n} \leq \frac{A-C}{B} .
+\end{equation*}
+\end{lemma}
+\begin{proof}{Proof.}
+Since $\lim_{n\rightarrow\infty} \alpha_n =0$, take $N$ such that $\alpha_n < \delta$ for all $n \geq N$. 
+
+Now defining $\xi'_n = \xi_n/\beta_n$ for $n\geq N$ gives 
+\begin{align*}
+\xi'_{n+1} = &
+\frac{\xi_{n+1}}{\beta_{n+1}}  
+\leq 
+\frac{\beta_n}{\beta_{n+1}}
+\Big( 1- A\alpha_n\Big) \xi_n'
++
+\alpha_n \frac{\beta_n}{\beta_{n+1}} B
+\notag 
+\\
+\leq \,
+&
+\left(
+	1+C\alpha_n 
+\right)
+\left(
+	1-A\alpha_n
+\right)\xi'_n + \alpha_n \left(
+	1+C\alpha_n
+\right)B\notag 
+\\
+\leq \,
+&
+\left(
+	1 -(A-C +\delta) \alpha_n 
+\right)\xi'_n + \alpha_n (1+C \delta) B
+\notag 
+\\
+=\,
+&
+(1-A'\alpha_n) \xi'_n + \alpha_n B'
+\end{align*}
+where we define $A' = A-C+\delta$ and $B'=(1+C\delta)B$. Applying Lemma \ref{KW:lem1} gives
+\[
+\limsup_{n\rightarrow\infty} \xi'_n \leq \frac{A'}{B'} \, ,
+\] 
+which recalling the definitions of $\xi_n'$, $A'$,$B'$ and recalling that $\delta$ is arbitrary gives the result.
+\hfill \Halmos
+%\todo[inline]{Add below to the statement.}
+%\begin{equation*}
+%\frac{\beta_n}{\beta_{n+1}} \leq \Big( 1+ C\alpha_n \Big)
+%\end{equation*}
+%then
+%\begin{equation*}
+%\xi'_{n+1} 
+%\leq 
+%\Big( 
+%1 - (A-C) \alpha_n
+%\Big)\xi_n' + \alpha_n \beta_n\, .
+%\end{equation*}
+%Thus
+%\begin{equation*}
+%\xi'_n \leq \frac{(A-C)}{B_{\max}}
+%\end{equation*}
+%\begin{equation*}
+%\limsup_{n\rightarrow\infty} \frac{\xi_n}{\beta_n} < \infty \,. 
+%\end{equation*}
+\end{proof}
+
+\subsection{Convergence under Contractive Drift.}
+
+\strut\Neil{Hurwitz Ax-b?}
+
+\subsection{Convergence of Function Values}
+
+\subsection{Averaging}
+
+\section{Proofs}
+
+\section{Conclusion}\label{sec:Conclusion}
+
+% \begingroup \parindent 0pt \parskip 4ex
+% \def\enotesize{\normalsize} 
+% \theendnotes
+% \endgroup
+
+\ACKNOWLEDGMENT{Thanks for reading!}
+
+\bibliographystyle{informs2014} 
+\bibliography{mybib}
+
+\begin{APPENDICES}
+\section{Notation List}
+
+\end{APPENDICES}
+
+%%%%%%%%%%%%%%%%%
+\end{document}
+%%%%%%%%%%%%%%%%%
+
+

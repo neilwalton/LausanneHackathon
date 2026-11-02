@@ -1,0 +1,3690 @@
+\documentclass[moor,sglanonrev]{informs4}
+\usepackage{xcolor}
+\usepackage[normalem]{ulem}
+\usepackage{eqndefns-left}
+\RequirePackage{tgtermes}
+\RequirePackage{newtxtext}
+\RequirePackage{newtxmath}
+\RequirePackage{bm}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[colorlinks,linkcolor=black,citecolor=blue,urlcolor=blue]{hyperref}
+\usepackage[sort&compress]{natbib}
+\def\newblock{\ }
+\providecommand{\BIBand}{and}
+\input{../writing-guidance/latex-support/review.tex}
+\input{../writing-guidance/latex-support/proof-informs.tex}
+\newcommand{\E}{\mathbb E}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\OneAndAHalfSpacedXII
+\EquationsNumberedThrough
+\TheoremsNumberedThrough
+\ECRepeatTheorems
+\MANUSCRIPTNO{MOOR-0001-2024.00}
+\begin{document}
+\RUNAUTHOR{Walton}
+\RUNTITLE{Experimental finite-window SDE rate transfer}
+\TITLE{Experimental finite-window SDE rate transfer}
+\ARTICLEAUTHORS{\AUTHOR{Neil Walton}\AFF{Durham University Business School, \EMAIL{neil.walton@durham.ac.uk}}}
+\ABSTRACT{\commentedit{Deferred pending the V3 mathematical and Pro-mode audits.}}
+\FUNDING{This research was supported by [grant number, funding agency].}
+\KEYWORDS{Stochastic Approximation, Stochastic Differential Equations}
+\maketitle
+
+\section{Introduction}
+\begin{reviewedit}{V3-PASS1-INTRO}
+\commentedit{The introduction is deferred until the V3 mathematical and literature audits are complete.}
+\end{reviewedit}
+
+\subsection{A proof template for the applications}\label{sec:application-template}
+
+The applications below follow the same proof pattern. The purpose of the
+transfer results is to separate the continuous-time convergence argument from
+the approximation of the stochastic algorithm.
+
+\[
+\boxed{\begin{array}{c}
+\text{1. Continuous model}\\[-1mm]
+\Downarrow\\[-1mm]
+\text{2. Finite-window approximation}\\[-1mm]
+\Downarrow\\[-1mm]
+\text{3. Transfer}
+\end{array}}
+\]
+
+\begin{enumerate}
+\item \emph{Continuous model.} Choose an associated SDE, or an order-two
+stochastic modified equation, together with a Lyapunov function $V$. This step
+has two possible routes. The endpoint/contraction route proves
+\[
+\mathcal L_tV\leq-\lambda(t)V+g(t),
+\]
+which gives
+\[
+P_{s,t}V\leq R(s,t)V+\int_s^tR(u,t)g(u)\,du.
+\]
+Finite-window approximation followed by the endpoint transfer theorem then
+gives a finite-time stochastic-algorithm rate. The dissipation route proves
+\[
+\mathcal L_tV\leq-\Phi+g(t),
+\]
+which controls $P_{s,t}V+\mathcal C_{s,t}\Phi$. The local running-cost
+comparison and the dissipation-transfer theorem then give an accumulated
+stochastic-algorithm estimate.
+
+\item \emph{Finite-window approximation.} Compare the stochastic algorithm
+with the continuous model over a fixed physical-time window. The paper uses a
+first-order weak comparison, where a local $O(\alpha_k^2)$ defect gives
+$O(\alpha_m)$ window tracking; an order-two SME comparison, where a local
+$O(\alpha_k^3)$ defect gives $O(\alpha_m^2)$ tracking; and problem-specific
+exact structure. Linear/quadratic examples such as S6 use the latter because
+quadratic polynomials are preserved. For accumulated quantities the comparison
+also includes the endpoint Lyapunov value and the running cost.
+
+\item \emph{Transfer.} Apply the appropriate transfer theorem. For an
+exponentially stable Lyapunov function this transfers the SDE convergence
+envelope to the stochastic algorithm. For an accumulated quantity it transfers
+the SDE dissipation estimate. Harmonic rates then follow from the continuous-
+time envelope and the size of the finite-window approximation error.
+\end{enumerate}
+
+Once the continuous estimate and finite-window comparison are available, the
+global stochastic-algorithm estimate follows from the corresponding transfer
+theorem. We therefore do not reproduce a separate global discrete stability
+argument in each application. Discrete estimates below are used when needed
+to control moments or local approximation errors; the finite-time convergence
+or dissipation mechanism itself is supplied by the continuous model.
+
+We use this structure explicitly below. Each main application identifies the
+continuous estimate first, then verifies or invokes a finite-window
+approximation, and finally applies the appropriate transfer theorem. The
+examples differ mainly in the Lyapunov or dissipation structure and in the work
+required to verify the finite-window comparison.
+
+The paper is organized around this separation between continuous-time
+behaviour and finite-window approximation. Part I defines the associated SDE,
+physical time, finite-time convergence envelope, restarted fixed-physical-time
+windows, and the endpoint SDE-to-stochastic-approximation transfer theorem.
+Part II develops the reusable approximation and dissipation machinery:
+local-to-window weak approximation, first-order and order-two SME comparisons,
+weighted and harmonic transfer, accumulated-dissipation transfer, and local
+running-cost verification. Part III applies these tools to strongly convex
+SGD, order-two strongly convex SGD, primitive nonlinear and PL cases, smooth
+convex and nonconvex SGD, and stochastic Heavy Ball. These examples use both
+branches: strong convexity, PL, and Heavy Ball use terminal convergence
+envelopes, while convex and nonconvex SGD use accumulated dissipation. Part IV
+then treats nonnormal Hurwitz linear stochastic approximation, strongly
+monotone Robbins--Monro, cocoercive residual dissipation, stochastic mirror
+descent, contractive fixed-point stochastic approximation, and linear SA with
+multiplicative noise. The progression is
+\[
+\text{gradient methods}\;\longrightarrow\;
+\text{monotone stochastic approximation}\;\longrightarrow\;
+\text{contractive fixed-point methods}\;\longrightarrow\;
+\text{state-dependent multiplicative noise}.
+\]
+No general RL or Q-learning result is claimed here.
+
+The two application-specific tasks are therefore to identify the right SDE
+Lyapunov or dissipation structure and to prove quantitative fixed-window
+tracking. Once these are available, global rate transfer is generic:
+\[
+\boxed{\text{continuous stochastic estimate}
+\;+\;\text{finite-window approximation}
+\;\Longrightarrow\;\text{stochastic-algorithm estimate}.}
+\]
+
+\section{Stochastic approximation and its associated SDE}\label{sec:v3-sa-sde}
+\begin{reviewedit}{V3-PASS2.1-SETUP}
+We first make the stochastic-approximation and continuous-time objects
+explicit. Let $(\Omega,\mathcal F,\{\mathcal F_n\}_{n\geq0},\mathbb P)$ be a
+filtered probability space, and let $\bm X_n\in\R^d$ be adapted. Consider
+\begin{equation}\label{eq:v3-sa-recursion}
+\bm X_{n+1}=\bm X_n+\alpha_n\bm H_{n+1}.
+\end{equation}
+The stepsizes $\alpha_n>0$ are deterministic, and $\bm H_{n+1}$ is
+$\mathcal F_{n+1}$-measurable. Thus $\alpha_n$ is the learning rate or
+stepsize. Define the conditional drift and covariance
+\[
+\bm m_n=\E[\bm H_{n+1}\mid\mathcal F_n],\qquad
+S_n=\Cov(\bm H_{n+1}\mid\mathcal F_n).
+\]
+In the state-matched setting used to associate a diffusion, these satisfy
+\[
+\bm m_n=\bm b(\bm X_n),\qquad
+S_n=A(\bm X_n),\qquad
+A(\bm x)=\sigma(\bm x)\sigma(\bm x)^\top,
+\qquad \sigma(\bm x)\in\R^{d\times q},
+\]
+where $q<\infty$. The covariance matrix need not have a square factor:
+$\sigma$ may be rectangular, and no Gaussian assumption on $\bm H_{n+1}$ is
+made. Exact state matching motivates the construction; the abstract transfer
+results below only use the assumptions stated with each result.
+
+Exact covariance matching $S_n=A(\bm X_n)$ is the natural
+associated-diffusion construction and is useful for tighter or higher-order
+approximation. The first-order fixed-window weak bound $O(\alpha_m)$ proved
+below does not require exact covariance matching: a second-moment bound is
+enough because both second-order one-step contributions are already
+$O(\alpha_k^2)$. Thus the canonical SDE construction and the assumptions
+strictly needed for first-order window approximation are distinct.
+
+Introduce physical time by
+\[
+t_0=0,\qquad t_n=\sum_{k=0}^{n-1}\alpha_k,
+\]
+and define the piecewise-constant stepsize $\alpha(t)=\alpha_n$ for
+$t\in[t_n,t_{n+1})$. The interval has length
+$t_{n+1}-t_n=\alpha_n$, so one algorithmic step is represented by one
+physical-time interval of that length.
+
+The associated SDE is
+\begin{equation}\label{eq:v3-associated-sde}
+d\bm Z_t=\bm b(\bm Z_t)\,dt+
+\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t,
+\end{equation}
+where $\bm B$ is a $q$-dimensional Brownian motion. We assume the regularity
+and integrability conditions needed for well-posedness and for the
+expectations below. The factor $\sqrt{\alpha(t)}$ gives the desired local
+scaling. Indeed, on $[t_n,t_{n+1})$ the drift increment has scale
+$\alpha_n\bm b(\bm x)$, while
+\[
+\Cov\!\left(\sqrt{\alpha_n}\,\sigma(\bm x)
+[\bm B_{t_{n+1}}-\bm B_{t_n}]\right)
+=\alpha_n^2\sigma(\bm x)\sigma(\bm x)^\top
+=\alpha_n^2A(\bm x),
+\]
+which is the covariance scale of $\alpha_n\bm H_{n+1}$.
+
+For $\phi\in C^2$, the time-dependent generator of \eqref{eq:v3-associated-sde}
+is
+\[
+\mathcal L_t\phi(\bm x)
+=\bm b(\bm x)^\top\nabla\phi(\bm x)
++\frac{\alpha(t)}2 A(\bm x):\nabla^2\phi(\bm x),
+\]
+where $C:D=\tr(C^\top D)$. The first term is the drift contribution and the
+second is the Itô correction from the diffusion covariance. This local
+moment matching defines the continuous model; the next section applies its
+finite-time SDE estimates over real-time windows and compares them with the
+stochastic approximation.
+\end{reviewedit}
+
+\section{Finite-window SDE rate transfer}\label{sec:v3-transfer}
+\begin{reviewedit}{V3-PASS2-CORE}
+We now transfer a finite-time SDE convergence bound to the stochastic
+approximation over fixed physical-time windows. In this section assume
+\[
+\alpha_n>0,\qquad \alpha_{n+1}\leq\alpha_n,\qquad
+\sum_{n=0}^{\infty}\alpha_n=\infty.
+\]
+For the restarted SDE, let $\bm Z_s^{s,\bm x}=\bm x$ and write
+\[
+P_{s,t}\phi(\bm x)=\E[\phi(\bm Z_t^{s,\bm x})],\qquad
+P_{s,s}=I,\qquad P_{s,t}=P_{s,u}P_{u,t},
+R(s,t)=\exp\left\{-\int_s^t\lambda(r)\,dr\right\}.
+\]
+The last identity is the SDE evolution composition, and
+$R(s,t)=R(s,u)R(u,t)$ is the corresponding scalar cocycle.
+
+\begin{lemma}[Finite-time SDE convergence envelope]\label{lem:sde-convergence-envelope}
+Let $V\geq0$ be $C^2$ and suppose that
+$\mathcal L_tV(\bm x)\leq-\lambda(t)V(\bm x)+g(t)$, where $\lambda$ and $g$
+are nonnegative and locally integrable. Suppose that the restarted SDE is
+nonexplosive on finite intervals and that Itô's formula applies locally.
+Then
+\begin{equation}\label{eq:sde-convergence-envelope}
+P_{s,t}V(\bm x)\leq R(s,t)V(\bm x)+\int_s^tR(u,t)g(u)\,du.
+\end{equation}
+This finite-time estimate, rather than the infinitesimal generator inequality,
+is the estimate transferred to the stochastic algorithm.
+\end{lemma}
+\Beginproof{}
+Let $\tau_R$ be the exit time of $\bm Z^{s,\bm x}$ from the ball of radius
+$R$. Apply Itô's formula to
+\[
+M_{r\wedge\tau_R}
+=\exp\left\{\int_s^{r\wedge\tau_R}\lambda(q)\,dq\right\}
+V(\bm Z_{r\wedge\tau_R}^{s,\bm x}).
+\]
+The stopped stochastic integral is a martingale, and the generator inequality
+bounds the stopped drift by
+$\exp\{\int_s^{r\wedge\tau_R}\lambda(q)\,dq\}g(r)\,dr$. Take expectations,
+integrate to $t$, and let $R\to\infty$. Nonexplosion and Fatou's lemma,
+together with $V\geq0$, give the stated envelope after multiplication by
+$R(s,t)$.
+\Endproof
+
+For fixed $T>0$, the divergence assumption makes
+\[
+N_T(m)=\min\{n>m:t_n-t_m\geq T\}
+\]
+finite. Monotonicity gives
+\[
+T\leq t_{N_T(m)}-t_m<T+\alpha_m.
+\]
+Set $m_{j+1}=N_T(m_j)$. Define a finite-window
+$(T,\epsilon,r)$-approximation by
+\begin{equation}\label{eq:finite-window-V-approximation}
+\E[V(\bm X_n)\mid\mathcal F_m]
+\leq P_{t_m,t_n}V(\bm X_m)+\epsilon_mV(\bm X_m)+r_m,\qquad
+m\leq n\leq N_T(m).
+\end{equation}
+A direct weak estimate for $V$ implies this one-sided condition. A coupling
+suffices when $\E|V(\bm X)-V(\bm Z)|$ is controlled; $W_1$ suffices for
+Lipschitz $V$, while $W_2$ together with second-moment control can be used
+for a function of quadratic growth. The transfer theorem needs no stronger
+comparison.
+
+\begin{proposition}[Conditional local-to-window weak approximation]\label{prop:local-to-window-weak}
+For a terminal index $n$, define
+\[
+u_{k,n}(\bm x)=P_{t_k,t_n}V(\bm x).
+\]
+Let $\mathcal W\geq1$. Suppose that, for $m\leq k<n$ in a fixed
+physical-time window and for some $\gamma>0$,
+\[
+\left|\E\!\left[
+u_{k+1,n}(\bm X_{k+1})\mid\mathcal F_k\right]
+-P_{t_k,t_{k+1}}u_{k+1,n}(\bm X_k)\right|
+\leq C_T\alpha_k^{1+\gamma}\mathcal W(\bm X_k),
+\]
+and
+\[
+\E[\mathcal W(\bm X_k)\mid\mathcal F_m]
+\leq C_T\mathcal W(\bm X_m).
+\]
+Then
+\begin{equation}\label{eq:v3-local-window-bound}
+\left|\E[V(\bm X_n)\mid\mathcal F_m]
+-P_{t_m,t_n}V(\bm X_m)\right|
+\leq C_T'\alpha_m^\gamma\mathcal W(\bm X_m).
+\end{equation}
+If $\mathcal W\leq c_0+c_1V$, this gives
+$\epsilon_m,r_m=O(\alpha_m^\gamma)$. In a Markov setting this reduces to
+the usual transition-kernel telescoping identity.
+\end{proposition}
+\Beginproof{}
+The exact telescoping identity is
+\[
+\begin{aligned}
+&\E[V(\bm X_n)\mid\mathcal F_m]-u_{m,n}(\bm X_m)\\
+&=\sum_{k=m}^{n-1}\E\!\left[
+u_{k+1,n}(\bm X_{k+1})-u_{k,n}(\bm X_k)
+\mid\mathcal F_m\right].
+\end{aligned}
+\]
+Since
+$u_{k,n}=P_{t_k,t_{k+1}}u_{k+1,n}$, the tower property and the local
+assumption bound the absolute value by
+\[
+C_T\sum_{k=m}^{n-1}\alpha_k^{1+\gamma}
+\E[\mathcal W(\bm X_k)\mid\mathcal F_m]
+\leq C_T\mathcal W(\bm X_m)
+\sum_{k=m}^{n-1}\alpha_k^{1+\gamma}.
+\]
+Monotonicity and the fixed physical-time window give
+\[
+\sum_{k=m}^{n-1}\alpha_k^{1+\gamma}
+\leq\alpha_m^\gamma\sum_{k=m}^{n-1}\alpha_k
+=O_T(\alpha_m^\gamma),
+\]
+which proves the claim.
+\Endproof
+
+\begin{proposition}[Conditional bounded-Hessian window verification]\label{prop:v3-primitive-window-verification}
+Let $\mathcal W(\bm x)=1+\norm{\bm x}_2^2$. Suppose
+\[
+\E[\bm H_{k+1}\mid\mathcal F_k]=\bm b(\bm X_k),\qquad
+\E[\norm{\bm H_{k+1}}_2^2\mid\mathcal F_k]
+\leq C\mathcal W(\bm X_k),
+\]
+and that $\bm b$ and $\sigma$ are globally Lipschitz with linear growth. For
+each fixed $T$, assume the finite-window backward-regularity condition
+\[
+\norm{\nabla P_{s,t}V(\bm x)}_2\leq C_T(1+\norm{\bm x}_2),\qquad
+\norm{\nabla^2P_{s,t}V(\bm x)}\leq C_T,
+\qquad 0\leq t-s\leq T+1.
+\]
+Then, on every fixed physical-time window,
+\[
+\E[\mathcal W(\bm X_k)\mid\mathcal F_m]\leq C_T\mathcal W(\bm X_m),
+\]
+and
+\[
+\left|\E[u_{k+1,n}(\bm X_{k+1})\mid\mathcal F_k]
+-P_{t_k,t_{k+1}}u_{k+1,n}(\bm X_k)\right|
+\leq C_T\alpha_k^2\mathcal W(\bm X_k).
+\]
+Consequently,
+\begin{equation}\label{eq:v3-primitive-window-bound}
+\left|\E[V(\bm X_n)\mid\mathcal F_m]
+-P_{t_m,t_n}V(\bm X_m)\right|
+\leq C_T\alpha_m\mathcal W(\bm X_m).
+\end{equation}
+No conditional third moment is needed under the bounded-Hessian
+backward-regularity assumption. This second-moment conclusion relies on the
+uniformly bounded backward Hessian.
+\end{proposition}
+\Beginproof{}
+The conditional second-moment bound and the recursion give
+\[
+\E[\mathcal W(\bm X_{k+1})\mid\mathcal F_k]
+\leq(1+C\alpha_k)\mathcal W(\bm X_k).
+\]
+Discrete Gronwall over a fixed physical-time window proves the displayed
+bound for $\mathcal W$. For the SA step, the exact second-order Taylor
+identity gives
+\[
+\begin{aligned}
+ \E[u(\bm X_{k+1})\mid\mathcal F_k]-u(\bm X_k)
+&=\alpha_k\bm b(\bm X_k)^\top\nabla u(\bm X_k)\\
+&\quad+\alpha_k^2\int_0^1(1-\theta)
+\E\!\left[\bm H_{k+1}^\top\nabla^2u(\bm X_k+\theta\alpha_k\bm H_{k+1})
+\bm H_{k+1}\mid\mathcal F_k\right]d\theta .
+\end{aligned}
+\]
+The Hessian bound and the conditional second moment therefore imply
+\[
+\left|\E[u(\bm X_{k+1})\mid\mathcal F_k]-u(\bm X_k)
+-\alpha_k\bm b(\bm X_k)^\top\nabla u(\bm X_k)\right|
+\leq C_T\alpha_k^2\mathcal W(\bm X_k).
+\]
+For the SDE, Dynkin's formula and the generator in
+\eqref{eq:v3-associated-sde}, together with
+\[
+\E\norm{\bm Z_s^{t_k,\bm X_k}-\bm X_k}_2^2
+\leq C_T\mathcal W(\bm X_k)\alpha_k^2,\qquad
+t_k\leq s\leq t_{k+1},
+\]
+give
+\[
+\left|P_{t_k,t_{k+1}}u(\bm X_k)-u(\bm X_k)
+-\alpha_k\bm b(\bm X_k)^\top\nabla u(\bm X_k)\right|
+\leq C_T\alpha_k^2\mathcal W(\bm X_k).
+\]
+Indeed, Lipschitzness and linear growth control the drift difference, while
+the Hessian term in the generator contributes
+$O(\alpha_k^2\mathcal W(\bm x))$. Subtracting the two expansions proves
+\[
+\left|\E[u_{k+1,n}(\bm X_{k+1})\mid\mathcal F_k]
+-P_{t_k,t_{k+1}}u_{k+1,n}(\bm X_k)\right|
+\leq C_T\alpha_k^2\mathcal W(\bm X_k).
+\]
+The telescoping identity in the preceding proposition and
+$\sum_{k=m}^{n-1}\alpha_k^2\leq\alpha_m\sum_{k=m}^{n-1}\alpha_k=O_T(\alpha_m)$
+now prove \eqref{eq:v3-primitive-window-bound}.
+\Endproof
+
+\begin{remark}[Finite-window backward regularity]
+The displayed backward-regularity condition is an assumption of the
+bounded-Hessian verification result. It does not follow in general merely
+from bounded coefficient derivatives. Identifying broad primitive conditions
+for this regularity, or replacing it with weighted derivative bounds, is a
+separate mathematical question.
+\end{remark}
+
+The conditional verification proposition does not require the stochastic
+approximation to be Markov. The main finite-window transfer theorem likewise
+does not require Markov structure.
+
+\subsection{Second-order stochastic modified equations}
+
+Stochastic modified equations provide higher-order continuous approximations
+to stochastic gradient algorithms. Li, Tai and E~\citep{li2019sme} derive the
+order-two weak SME for fixed-step SGD. We use the same local moment matching
+with a decreasing, piecewise-constant stepsize and combine it with the
+finite-window transfer argument above.
+
+For the general recursion
+\[
+\bm X_{k+1}=\bm X_k+\alpha_k\bm H_{k+1},
+\]
+assume state-matched first and second conditional moments
+\[
+\E[\bm H_{k+1}\mid\mathcal F_k]=\bm b(\bm X_k),\qquad
+\Cov(\bm H_{k+1}\mid\mathcal F_k)
+=A(\bm X_k)=\sigma(\bm X_k)\sigma(\bm X_k)^\top.
+\]
+Define
+\[
+\bm b_1(\bm x)=-\frac12D\bm b(\bm x)\,\bm b(\bm x).
+\]
+The order-two SME is
+\begin{equation}\label{eq:v3-order-two-sme}
+d\bm Z_t=\{\bm b(\bm Z_t)+\alpha(t)\bm b_1(\bm Z_t)\}\,dt
++\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t.
+\end{equation}
+Write $P^{(2)}_{s,t}$ for its evolution family. The correction
+$\bm b_1$ cancels the second-order Euler-versus-flow drift mismatch.
+
+\begin{lemma}[One-step moment matching for the order-two SME]\label{lem:v3-sme-moment-matching}
+Let $h=\alpha_k$ and freeze $\alpha(t)=h$ on
+$[t_k,t_{k+1})$. Suppose that $\bm b$ is $C^2$, and that $\bm b$, $D\bm b$,
+$D^2\bm b$, $\bm b_1$, and $A=\sigma\sigma^\top$ have the polynomial growth
+and local weighted Lipschitz bounds used in the short-time expansions. Suppose
+also that $\sigma$ is globally Lipschitz with at most linear growth. Let
+$W_p(\bm x)=1+\norm{\bm x}_2^p$ be chosen large enough to dominate all
+coefficient and moment terms below. Assume
+\[
+\E[\norm{\bm H_{k+1}}_2^{3+q}\mid\mathcal F_k]
+\leq C W_p(\bm X_k)
+\]
+for the relevant $q\geq0$, with the required conditional moments and
+finite-window SME moments up to that order bounded by $W_p$. These conditions
+are sufficient for the following estimates and are not asserted to be
+minimal. Then, uniformly on fixed physical-time windows,
+\[
+\left|\E[\widetilde{\bm\Delta}_k(\bm x)]-h\bm b(\bm x)\right|
+\leq C_T h^3W_p(\bm x).
+\]
+\[
+\left\|\E[\widetilde{\bm\Delta}_k(\bm x)
+\widetilde{\bm\Delta}_k(\bm x)^\top]
+-h^2\{\bm b(\bm x)\bm b(\bm x)^\top+A(\bm x)\}\right\|
+\leq C_T h^3W_p(\bm x).
+\]
+and
+\[
+\E\norm{\widetilde{\bm\Delta}_k(\bm x)}_2^3
+\leq C_T h^3W_p(\bm x).
+\]
+Here $\widetilde{\bm\Delta}_k(\bm x)$ is the SME increment from $\bm x$ at
+$t_k$. The SA increment $\bm\Delta_k=h\bm H_{k+1}$ satisfies, exactly,
+\[
+\E[\bm\Delta_k\mid\mathcal F_k]=h\bm b(\bm X_k),\quad
+\E[\bm\Delta_k\bm\Delta_k^\top\mid\mathcal F_k]
+=h^2\{\bm b(\bm X_k)\bm b(\bm X_k)^\top+A(\bm X_k)\},
+\]
+and
+\[
+\E[\norm{\bm\Delta_k}_2^3\mid\mathcal F_k]\leq Ch^3W_p(\bm X_k).
+\]
+\end{lemma}
+\Beginproof{}
+Let $\bm Z_{t_k+s}^{t_k,\bm x}$ be the SME and
+$\bm Y_s=\bm Z_{t_k+s}^{t_k,\bm x}-\bm x$. Hölder's inequality, the
+Burkholder--Davis--Gundy inequality, polynomial growth, and fixed-window
+moment bounds give, for $r=1,2,3$ and $0\leq s\leq h$,
+\[
+\E\norm{\bm Y_s}_2^r\leq C_T h^rW_p(\bm x).
+\]
+Indeed, use the integral representation
+\[
+\bm Y_s=\int_0^s\{\bm b(\bm Z_{t_k+r})+h\bm b_1(\bm Z_{t_k+r})\}\,dr
++\sqrt h\int_0^s\sigma(\bm Z_{t_k+r})\,d\bm B_r.
+\]
+For the mean, Dynkin's formula gives
+\[
+\E\bm b(\bm Z_{t_k+s})
+=\bm b(\bm x)+sD\bm b(\bm x)\bm b(\bm x)
++O_T(h^2W_p(\bm x)),
+\]
+and $\E\bm b_1(\bm Z_{t_k+s})=\bm b_1(\bm x)+O_T(hW_p(\bm x))$. Thus
+\[
+\E\widetilde{\bm\Delta}_k(\bm x)
+=h\bm b(\bm x)+\frac{h^2}{2}D\bm b(\bm x)\bm b(\bm x)
++h^2\bm b_1(\bm x)+O_T(h^3W_p(\bm x)),
+\]
+so (M1) follows from the definition of $\bm b_1$.
+
+For the second raw moment, Itô's formula gives
+\[
+\frac{d}{ds}\E[\bm Y_s\bm Y_s^\top]
+=\E[\bm Y_s\bm a_h(\bm Z_{t_k+s})^\top
++\bm a_h(\bm Z_{t_k+s})\bm Y_s^\top
++hA(\bm Z_{t_k+s})],
+\qquad \bm a_h=\bm b+h\bm b_1.
+\]
+Using (I), local Lipschitzness, and the mean expansion,
+\[
+\E[\bm Y_s\bm a_h(\bm Z_{t_k+s})^\top]
+=s\bm b(\bm x)\bm b(\bm x)^\top+O_T(h^2W_p(\bm x)),
+\]
+with the analogous transpose bound, while
+$\E A(\bm Z_{t_k+s})=A(\bm x)+O_T(hW_p(\bm x))$. Integration gives (M2),
+and (M3) is (I) with $r=3$. The SA identities follow from its conditional
+moments. Thus the two increments match their first two raw moments through
+order $h^2$, while both third absolute moments have order $h^3$.
+\Endproof
+
+\begin{proposition}[Second-order finite-window SME approximation]\label{prop:v3-second-order-window}
+For a terminal index $n$, let
+$u_{k,n}(\bm x)=P^{(2)}_{t_k,t_n}V(\bm x)$. For fixed $T$, assume that for
+some $q\geq0$,
+\[
+|D^ju_{k,n}(\bm x)|\leq C_T(1+\norm{\bm x}_2^q),
+\qquad j=1,2,3,
+\]
+uniformly when $t_n-t_k\leq T+1$. Assume that the polynomial weight $W_p$
+and the conditional moment assumptions are chosen so that
+\[
+\E[\norm{\bm H_{k+1}}_2^{3+q}\mid\mathcal F_k]
+\leq C W_p(\bm X_k),
+\]
+and the analogous fixed-window SME moments are controlled. Also assume
+\[
+\E[W_p(\bm X_k)\mid\mathcal F_m]\leq C_TW_p(\bm X_m)
+\]
+on fixed windows. Then, because
+\(1+\norm{\bm X_k+\theta\bm\Delta_k}_2^q
+\leq C\{1+\norm{\bm X_k}_2^q+\norm{\bm\Delta_k}_2^q\}\),
+the integral Taylor remainder satisfies
+\[
+\E[|R_k|\mid\mathcal F_k]\leq C_T\alpha_k^3W_p(\bm X_k).
+\]
+Consequently,
+\begin{equation}\label{eq:v3-second-order-window}
+\left|\E[V(\bm X_n)\mid\mathcal F_m]
+-P^{(2)}_{t_m,t_n}V(\bm X_m)\right|
+\leq C_T\alpha_m^2W_p(\bm X_m).
+\end{equation}
+\end{proposition}
+\Beginproof{}
+Apply a second-order Taylor expansion with integral third remainder to the
+common backward function $u=u_{k+1,n}$ and the SA increment
+$\bm\Delta_k$. The displayed $(3+q)$ conditional moment and the analogous
+SME moment bound give the displayed remainder estimate. When $q=0$, a third
+conditional moment is sufficient.
+The SME increment has the same remainder bound by (M3). The first two moment
+identities in the lemma therefore give the local defect
+\[
+\left|\E[u(\bm X_{k+1})\mid\mathcal F_k]
+-P^{(2)}_{t_k,t_{k+1}}u(\bm X_k)\right|
+\leq C_T\alpha_k^3W_p(\bm X_k).
+\]
+Use the conditional local-to-window telescoping identity with $P^{(2)}$.
+The moment bound gives
+\[
+\left|\E[V(\bm X_n)\mid\mathcal F_m]
+-P^{(2)}_{t_m,t_n}V(\bm X_m)\right|
+\leq C_TW_p(\bm X_m)\sum_{k=m}^{n-1}\alpha_k^3.
+\]
+Finally,
+\[
+\sum_{k=m}^{n-1}\alpha_k^3
+\leq\alpha_m^2\sum_{k=m}^{n-1}\alpha_k=O_T(\alpha_m^2),
+\]
+which proves the result. The extra power comes from matching both the mean
+and covariance through second order.
+\Endproof
+
+\begin{theorem}[Finite-window SDE rate transfer]\label{thm:finite-window-sde-rate-transfer}
+Assume the envelope and finite-window approximation with deterministic
+nonnegative $\epsilon_m$ and $r_m$, put
+$R_j=R(t_{m_j},t_{m_{j+1}})$, and suppose
+$\sum_{j\geq0}\epsilon_{m_j}/R_j<\infty$. With
+$C_\epsilon=\exp\{\sum_{j\geq0}\epsilon_{m_j}/R_j\}$,
+\begin{align}
+\E V(\bm X_{m_J})\leq C_\epsilon\Bigg[
+& R(t_{m_0},t_{m_J})\E V(\bm X_{m_0})
+ +\int_{t_{m_0}}^{t_{m_J}}R(s,t_{m_J})g(s)\,ds \notag\\
+&+\sum_{j=0}^{J-1}R(t_{m_{j+1}},t_{m_J})r_{m_j}\Bigg].
+\label{eq:finite-window-sde-rate-transfer}
+\end{align}
+\end{theorem}
+\Beginproof{}
+At endpoints $u_{j+1}\leq(R_j+\epsilon_{m_j})u_j+G_j+r_{m_j}$, where
+$G_j=\int_{t_{m_j}}^{t_{m_{j+1}}}R(s,t_{m_{j+1}})g(s)\,ds$. Iterating gives
+\[
+u_J\leq
+\left(\prod_{j=0}^{J-1}(R_j+\epsilon_{m_j})\right)u_0
+\;+\;
+\sum_{\ell=0}^{J-1}
+\left(\prod_{j=\ell+1}^{J-1}(R_j+\epsilon_{m_j})\right)
+(G_\ell+r_{m_\ell}).
+\]
+Use $R_j+\epsilon_{m_j}=R_j(1+\epsilon_{m_j}/R_j)$ and
+$1+x\leq e^x$. The cocycle identity gives the exact recombination
+\[
+R(t_{m_{j+1}},t_{m_J})G_j
+=\int_{t_{m_j}}^{t_{m_{j+1}}}R(s,t_{m_J})g(s)\,ds.
+\]
+\Endproof
+
+\begin{corollary}[Transfer with a uniformly bounded approximation weight]\label{cor:v3-weighted-transfer}
+Suppose the SDE envelope holds and
+\[
+\E[V(\bm X_n)\mid\mathcal F_m]
+\leq P_{t_m,t_n}V(\bm X_m)+\delta_mW(\bm X_m),
+\]
+with $\sup_n\E W(\bm X_n)\leq M_W$. Then, after taking expectations, the
+block recursion has the form
+$u_{j+1}\leq R_ju_j+G_j+M_W\delta_{m_j}$. Hence the existing transfer proof
+applies with $\epsilon_m=0$ and $r_m=M_W\delta_m$. For the second-order SME,
+$\delta_m=O(\alpha_m^2)$.
+\end{corollary}
+
+\begin{corollary}[Harmonic SDE rate inheritance]\label{cor:harmonic-rate-inheritance}
+If $\lambda(t)\equiv\lambda>0$, $\alpha_n=a/(n+n_0)$ with $a,n_0>0$,
+$g(t)\leq C_g\alpha(t)^\beta$,
+$\epsilon_m\leq C_e\alpha_m^\eta$, and $r_m\leq C_r\alpha_m^\gamma$ for positive
+$\beta,\eta,\gamma$, then with $\delta=\min\{\beta,\gamma\}$,
+\begin{equation}\label{eq:harmonic-rate-inheritance}
+\E V(\bm X_n)=\begin{cases}
+O(n^{-\delta}),&\lambda a>\delta,\\
+O(n^{-\delta}\log n),&\lambda a=\delta,\\
+O(n^{-\lambda a}),&\lambda a<\delta.
+\end{cases}
+\end{equation}
+If $\gamma\geq\beta$, the SA inherits the SDE rate. If
+$\gamma>\beta$ and $\lambda a\geq\beta$, the additive approximation
+contribution is strictly lower order. When $\lambda a<\beta<\gamma$, both
+contributions can have order $n^{-\lambda a}$.
+\end{corollary}
+\Beginproof{}
+Write $q_n=n+n_0$. Monotonicity of $x\mapsto1/(x+n_0)$ gives, for $m<N$,
+\[
+\log\frac{N+n_0}{m+n_0}
+\leq\sum_{k=m}^{N-1}\frac1{k+n_0}
+\leq\frac1{m+n_0}+\log\frac{N+n_0}{m+n_0}.
+\]
+Consequently $t_n=a\log(n+n_0)+O(1)$. For
+$N=N_T(m)$, the defining inequalities and the preceding bounds give
+constants $c_T,C_T>1$, for all sufficiently large $m$, such that
+\[
+c_T(m+n_0)\leq N_T(m)+n_0\leq C_T(m+n_0).
+\]
+In particular the block indices grow geometrically and
+$\alpha_{m_j}\asymp e^{-jT/a}$ up to constants. Hence
+\[
+\sum_j\alpha_{m_j}^{\eta}<\infty
+\qquad\text{for every }\eta>0.
+\]
+Moreover, since
+\[
+R_j=e^{-\lambda(t_{m_{j+1}}-t_{m_j})}
+\geq e^{-\lambda(T+\alpha_0)},
+\]
+the transfer theorem's summability condition
+$\sum_j\epsilon_{m_j}/R_j<\infty$ follows from
+$\epsilon_{m_j}=O(\alpha_{m_j}^{\eta})$. The SDE convolution and discounted
+block sum then give the three displayed regimes.
+
+For arbitrary $n$, choose $J$ with $m_J\leq n<m_{J+1}$. Applying the same
+harmonic-sum bounds to the last incomplete block gives
+\[
+m_J+n_0\asymp n+n_0,\qquad
+\alpha_{m_J}\asymp\alpha_n.
+\]
+The finite-window comparison from $m_J$ to $n$ therefore extends the endpoint
+estimates to every index without changing any of the three regimes.
+\Endproof
+\end{reviewedit}
+
+\begin{corollary}[Integrably perturbed contraction]\label{cor:integrable-perturbed-contraction}
+Suppose that, for a nonnegative $C^2$ Lyapunov function $V$,
+\begin{equation}
+\mathcal L_tV
+\leq-\{\lambda_0-c\alpha(t)^p\}V+g(t),
+\qquad \lambda_0>0,\quad c\geq0,\quad p>0,
+\label{eq:integrable-perturbed-contraction}
+\end{equation}
+and that
+\[
+\lambda_0-c\alpha(t)^p\geq0.
+\]
+The exact cocycle in
+the SDE envelope is
+\begin{equation}
+R(s,t)=\exp\left\{-\lambda_0(t-s)+c\int_s^t\alpha(r)^p\,dr\right\}.
+\label{eq:integrable-perturbed-cocycle}
+\end{equation}
+If $\alpha(t)=\alpha_n$ on an interval of length $\alpha_n$ and
+\[
+\sum_{n=0}^{\infty}\alpha_n^{p+1}<\infty,
+\]
+then
+\[
+\int_0^\infty\alpha(t)^p\,dt
+=\sum_{n=0}^{\infty}\alpha_n^{p+1}<\infty,
+\qquad
+R(s,t)\leq C_\alpha e^{-\lambda_0(t-s)}.
+\]
+Thus an integrable perturbation of contraction changes only the
+multiplicative constant in the continuous envelope, not the leading
+physical-time contraction exponent $\lambda_0$. The exact cocycle
+\eqref{eq:integrable-perturbed-cocycle} remains available when its
+time-dependent form is informative.
+\end{corollary}
+\Beginproof{}
+The identity for the integral follows by summing over the piecewise-constant
+stepsize intervals. Its tail is bounded by the full finite integral, so
+\[
+\int_s^t\alpha(r)^p\,dr
+\leq\sum_{n=0}^{\infty}\alpha_n^{p+1},
+\]
+which gives the stated cocycle bound.
+\Endproof
+
+\begin{corollary}[Optional power-law endpoint inheritance]\label{cor:power-law-endpoint-inheritance}
+Assume the endpoint transfer hypotheses and the constant-rate cocycle
+\[
+R(s,t)=e^{-\lambda(t-s)},
+\qquad \lambda>0.
+\]
+Let
+\[
+\alpha_n\sim a n^{-q},
+\qquad \frac12<q<1,
+\]
+and suppose, asymptotically, that
+\[
+g(t)=O(\alpha(t)^\beta),
+\qquad r_m=O(\alpha_m^\gamma),
+\qquad \epsilon_m=O(\alpha_m^\eta),
+\]
+for positive $\beta,\gamma,\eta$. If
+\begin{equation}
+\frac{q\eta}{1-q}>1,
+\label{eq:power-law-multiplicative-summability}
+\end{equation}
+then, with $\delta=\min\{\beta,\gamma\}$,
+\begin{equation}
+\E V(\bm X_n)
+=O\left(n^{-q\delta}\right)
++O\left(e^{-c n^{1-q}}\right)
+\label{eq:power-law-endpoint-rate}
+\end{equation}
+for some $c>0$. In particular, when $\eta=1$, condition
+\eqref{eq:power-law-multiplicative-summability} is exactly $q>1/2$.
+\end{corollary}
+\Beginproof{}
+The physical time satisfies
+\[
+t_n=\sum_{k<n}\alpha_k
+\sim\frac{a}{1-q}n^{1-q}.
+\]
+Consequently, fixed physical-time blocks satisfy
+\[
+m_j\asymp j^{1/(1-q)},
+\qquad
+\alpha_{m_j}^{\eta}\asymp j^{-q\eta/(1-q)}.
+\]
+The displayed condition therefore makes
+\[
+\sum_j\epsilon_{m_j}<\infty;
+\]
+Here
+\[
+R_j=e^{-\lambda(t_{m_{j+1}}-t_{m_j})}
+\geq e^{-\lambda(T+\alpha_0)},
+\]
+so it also gives the
+transfer theorem's condition $\sum_j\epsilon_{m_j}/R_j<\infty$. The same
+block recursion shows that the residual contribution is
+$O(\alpha_{m_J}^{\gamma})$ after exponential discounting.
+
+For completeness, the forcing convolution has the same localization. Since
+the stepsize is regularly varying, on the most recent $L_n=K\log n$ units of
+physical time one has $\alpha(s)\asymp\alpha_n$; hence that part is
+$O(\alpha_n^\beta)$. Before that window the exponential kernel contributes
+$O(e^{-\lambda L_n})$, and $K$ may be chosen large enough to make this no
+larger than the displayed polynomial orders. The discounted residual block
+sum is treated identically, with recent blocks contributing
+$O(\alpha_n^\gamma)$ and earlier blocks being exponentially small. Finally,
+the homogeneous term is $O(e^{-\lambda t_n})=O(e^{-c n^{1-q}})$, which proves
+\eqref{eq:power-law-endpoint-rate} at block endpoints. For an arbitrary index
+$n$, choose $J$ with $m_J\leq n<m_{J+1}$. Since a fixed physical-time block
+has $m_{J+1}-m_J=O(m_J^q)=o(m_J)$, one has $m_J\sim n$ and
+$\alpha_{m_J}\sim\alpha_n$. Applying the finite-window comparison once more
+from $m_J$ to $n$, together with the SDE envelope on this partial block, adds
+only $O(\alpha_{m_J}^{\beta})+O(\alpha_{m_J}^{\gamma})$ and the
+already-controlled multiplicative term. Thus the displayed estimate holds for
+every $n$, with no additional logarithmic factor.
+\Endproof
+
+\subsection{Transfer of accumulated dissipation}
+
+The preceding results transfer an SDE bound on the terminal Lyapunov
+function. Some applications instead control an accumulated quantity. We now
+give the corresponding transfer result. The argument is additive rather than
+multiplicative, so no contraction factor is required.
+
+For a nonnegative function $\Phi$, define the SDE running-cost operator
+\[
+\mathcal C_{s,t}\Phi(\bm x)
+=\E\left[\int_s^t\Phi(\bm Z_r^{s,\bm x})\,dr\right].
+\]
+
+\begin{lemma}[Finite-time SDE dissipation]\label{lem:v3-sde-dissipation}
+Suppose that
+\[
+\mathcal L_tV(\bm x)\leq-\Phi(\bm x)+g(t),
+\]
+where $V$, $\Phi$, and $g$ are nonnegative and the required It\^o and
+integrability conditions hold. Then
+\[
+P_{s,t}V(\bm x)+\mathcal C_{s,t}\Phi(\bm x)
+\leq V(\bm x)+\int_s^tg(r)\,dr.
+\]
+\end{lemma}
+\Beginproof{}
+Apply It\^o's formula to $V(\bm Z_r^{s,\bm x})$, localizing if needed. Taking
+expectations gives
+\[
+P_{s,t}V(\bm x)-V(\bm x)
+=\E\int_s^t\mathcal L_rV(\bm Z_r^{s,\bm x})\,dr.
+\]
+Use the generator inequality and rearrange.
+\Endproof
+
+The corresponding one-step comparison includes both the terminal value and
+the running dissipation:
+\begin{equation}\label{eq:v3-local-dissipation-comparison}
+\begin{aligned}
+&\E[V(\bm X_{k+1})\mid\mathcal F_k]
+ +\alpha_k\Phi(\bm X_k)\\
+&\qquad\leq
+P_{t_k,t_{k+1}}V(\bm X_k)
+ +\mathcal C_{t_k,t_{k+1}}\Phi(\bm X_k)
+ +d_kW(\bm X_k),
+\end{aligned}
+\end{equation}
+where $d_k$ is deterministic and nonnegative. This comparison is weaker than
+requiring a pathwise coupling.
+
+\begin{theorem}[SDE dissipation transfer]\label{thm:v3-sde-dissipation-transfer}
+Assume the finite-time SDE dissipation lemma and the local comparison
+\eqref{eq:v3-local-dissipation-comparison}. Then, for $m<n$,
+\[
+\begin{aligned}
+&\E[V(\bm X_n)\mid\mathcal F_m]
+ +\sum_{k=m}^{n-1}\alpha_k\E[\Phi(\bm X_k)\mid\mathcal F_m]\\
+&\qquad\leq V(\bm X_m)+\int_{t_m}^{t_n}g(r)\,dr
+ +\sum_{k=m}^{n-1}d_k\E[W(\bm X_k)\mid\mathcal F_m].
+\end{aligned}
+\]
+\end{theorem}
+\Beginproof{}
+Apply the SDE dissipation lemma on each interval
+$[t_k,t_{k+1}]$, with initial state $\bm X_k$:
+\[
+P_{t_k,t_{k+1}}V(\bm X_k)
+ +\mathcal C_{t_k,t_{k+1}}\Phi(\bm X_k)
+\leq V(\bm X_k)+\int_{t_k}^{t_{k+1}}g(r)\,dr.
+\]
+Substitute this bound into the local comparison, condition on $\mathcal F_m$,
+and use the tower property. Summing from $k=m$ to $n-1$ makes the
+intermediate $V$ terms telescope exactly. This proves the accumulated
+dissipation bound.
+\Endproof
+
+\begin{corollary}[Summable local dissipation error]\label{cor:v3-summable-dissipation-error}
+If $d_k\leq C_d\alpha_k^{1+\gamma}$ for some $\gamma>0$ and
+$\sup_k\E W(\bm X_k)\leq M_W$, then
+\[
+\E V(\bm X_n)+\sum_{k<n}\alpha_k\E\Phi(\bm X_k)
+\leq\E V(\bm X_0)+\int_0^{t_n}g(r)\,dr
+ +C_dM_W\sum_{k<n}\alpha_k^{1+\gamma}.
+\]
+In particular, for a first-order local weak comparison ($\gamma=1$), the
+last term is bounded by $C\sum_{k<n}\alpha_k^2$.
+\end{corollary}
+\Beginproof{}
+Take $m=0$ in the transfer theorem, take expectations, and use the uniform
+weight bound together with the assumed estimate on $d_k$.
+\Endproof
+
+\begin{proposition}[A local running-cost verification criterion]\label{prop:v3-local-running-cost-verification}
+Suppose, separately, that
+\[
+\left|\E[V(\bm X_{k+1})\mid\mathcal F_k]
+ -P_{t_k,t_{k+1}}V(\bm X_k)\right|
+\leq C\alpha_k^2W(\bm X_k)
+\]
+and
+\[
+\left|\alpha_k\Phi(\bm X_k)
+ -\mathcal C_{t_k,t_{k+1}}\Phi(\bm X_k)\right|
+\leq C\alpha_k^2W(\bm X_k).
+\]
+Then \eqref{eq:v3-local-dissipation-comparison} holds with
+$d_k=O(\alpha_k^2)$. A sufficient condition for the second estimate is a
+weighted Lipschitz bound on $\Phi$ together with
+\[
+\E\norm{\bm Z_{t_k+r}^{t_k,\bm x}-\bm x}_2
+\leq C\{r+\sqrt{\alpha_kr}\}W(\bm x),
+\qquad 0\leq r\leq\alpha_k.
+\]
+\end{proposition}
+\Beginproof{}
+The two absolute-error bounds can be added to the right-hand side of the
+local comparison, which gives $d_k=O(\alpha_k^2)$. Under the stated weighted
+Lipschitz condition, the one-step SDE estimate gives
+\[
+\left|\mathcal C_{t_k,t_{k+1}}\Phi(\bm x)-\alpha_k\Phi(\bm x)\right|
+\leq C W(\bm x)\int_0^{\alpha_k}
+\{r+\sqrt{\alpha_kr}\}\,dr
+\leq C\alpha_k^2W(\bm x).
+\]
+These are sufficient conditions, not a minimal characterization.
+\Endproof
+
+\begin{remark}[Running-cost quadrature for the order-two SME]
+The order-two SME can improve the terminal weak comparison to local order
+$\alpha_k^3$. The uncorrected left-endpoint running cost
+$\alpha_k\Phi(\bm X_k)$, however, differs from the SDE integral by order
+$\alpha_k^2$ in general. Thus the accumulated-dissipation comparison remains
+first order unless the running-cost discretization is also corrected.
+\end{remark}
+
+The endpoint transfer theorem is suited to exponentially stable Lyapunov
+functions. The dissipation theorem is suited to problems where the SDE
+controls an integrated objective, residual, or gradient norm. The next
+applications use $\Phi=f-f^\star$ for convex SGD and
+$\Phi=\norm{\nabla f}^2$ for nonconvex SGD.
+
+\section{Strongly convex stochastic gradient descent}\label{sec:sgd}
+\begin{reviewedit}{V3-PASS1-SGD}
+\noindent\emph{Continuous model.}
+Consider $\bm X_{n+1}=\bm X_n-\alpha_n\{\nabla f(\bm X_n)+\bm\xi_{n+1}\}$.
+Assume $f$ is $\mu$-strongly convex with $L$-Lipschitz gradient and minimizer
+$\bm x^\star$, centered conditional noise with covariance $A(\bm X_n)$ and
+$\tr A\leq\nu^2$, a regular diffusion factor satisfying the globally
+Lipschitz and growth conditions invoked in Proposition~\ref{prop:v3-primitive-window-verification},
+and finite initial second moment.
+\noindent\emph{Finite-window approximation.} For finite-window validation invoke
+Proposition~\ref{prop:v3-primitive-window-verification}.
+For finite-window transfer additionally assume the finite-window
+backward-regularity condition for $V(\bm x)=\norm{\bm x-\bm x^\star}_2^2$
+and the conditional second-moment condition in that proposition. This is an
+additional approximation assumption; the paper does not claim that it follows
+from $C^3$ smoothness alone.
+
+With $V(\bm x)=\norm{\bm x-\bm x^\star}_2^2$,
+\[
+\nabla V=2(\bm x-\bm x^\star),\qquad \nabla^2V=2I,
+\]
+and therefore
+\[
+\mathcal L_tV
+=-2(\bm x-\bm x^\star)^\top\nabla f(\bm x)
++\alpha(t)\tr A(\bm x)
+\leq-2\mu V+\nu^2\alpha(t).
+\]
+Hence
+\begin{equation}\label{eq:v3-sgd-envelope}
+P_{s,t}V(\bm x)\leq e^{-2\mu(t-s)}V(\bm x)
+ +\nu^2\int_s^te^{-2\mu(t-u)}\alpha(u)\,du.
+\end{equation}
+Thus $\lambda=2\mu$, $\beta=1$, and the primitive verification proposition
+is used with a local defect of order $\alpha_k^2$, hence $\gamma=1$.
+
+\begin{theorem}[V3 strongly convex SGD rate]\label{thm:v3-strongly-convex-sgd}
+For $\alpha_n=a/(n+n_0)$ with $a,n_0>0$,
+\[
+\E\norm{\bm X_n-\bm x^\star}_2^2=\begin{cases}
+O(n^{-1}),&2\mu a>1,\\
+O((\log n)/n),&2\mu a=1,\\
+O(n^{-2\mu a}),&2\mu a<1.
+\end{cases}
+\]
+\end{theorem}
+\Beginproof{}
+The three regimes follow from the SDE convolution and then the finite-window
+rate-transfer theorem, not from a discrete one-step Lyapunov recursion.
+\Endproof
+
+\noindent\emph{Finite-window approximation.}
+\subsection{An order-two stochastic modified equation}
+
+The associated SDE above matches the SGD increment at first weak order. A
+higher-order continuous model can be obtained by correcting the drift.
+Following the stochastic modified equation construction of Li, Tai and
+E~\citep{li2019sme}, we use the order-two model below. The correction leaves
+the leading strongly convex Lyapunov estimate unchanged, while the
+finite-window tracking error improves by one power of the stepsize.
+
+Let
+\[
+F(\bm x)=f(\bm x)-f(\bm x^\star),\qquad
+A(\bm x)=\Cov(\bm\xi_{n+1}\mid\bm X_n=\bm x)
+=\sigma(\bm x)\sigma(\bm x)^\top.
+\]
+The order-two SME is
+\begin{equation}\label{eq:v3-sgd-sme}
+d\bm Z_t
+=-\left[\nabla f(\bm Z_t)
++\frac{\alpha(t)}2\nabla^2f(\bm Z_t)\nabla f(\bm Z_t)\right]dt
++\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t.
+\end{equation}
+Equivalently, its drift is
+\[
+-\nabla\left[f(\bm x)+\frac{\alpha(t)}4
+\norm{\nabla f(\bm x)}_2^2\right].
+\]
+This construction is not new. The first-order associated SDE remains the
+baseline model.
+
+\begin{lemma}[Strongly convex SME Lyapunov inequality]\label{lem:v3-sme-lyapunov}
+Suppose $\mu I\preceq\nabla^2f(\bm x)\preceq LI$ and
+$\tr A(\bm x)\leq\nu^2$. Then the generator of \eqref{eq:v3-sgd-sme}
+satisfies
+\begin{equation}\label{eq:v3-sme-lyapunov}
+\mathcal L_t^{(2)}F(\bm x)
+\leq-2\mu F(\bm x)+\frac{L\nu^2}{2}\alpha(t).
+\end{equation}
+\end{lemma}
+\Beginproof{}
+The generator calculation is
+\[
+\begin{aligned}
+\mathcal L_t^{(2)}F(\bm x)
+= {}&-\norm{\nabla f(\bm x)}_2^2
+-\frac{\alpha(t)}2\nabla f(\bm x)^\top\nabla^2f(\bm x)\nabla f(\bm x)\\
+&+\frac{\alpha(t)}2A(\bm x):\nabla^2f(\bm x).
+\end{aligned}
+\]
+The correction term is nonpositive because
+$\nabla f^\top\nabla^2f\nabla f\geq\mu\norm{\nabla f}_2^2$. Also,
+$A:\nabla^2f\leq L\tr A\leq L\nu^2$, while strong convexity gives
+$\norm{\nabla f}_2^2\geq2\mu F$. Combining these bounds proves the claim.
+\Endproof
+
+Applying the existing SDE-envelope lemma gives
+\begin{equation}\label{eq:v3-sme-envelope}
+P^{(2)}_{s,t}F(\bm x)
+\leq e^{-2\mu(t-s)}F(\bm x)
++\frac{L\nu^2}{2}\int_s^te^{-2\mu(t-u)}\alpha(u)\,du.
+\end{equation}
+The modified drift improves the approximation without weakening the leading
+SDE contraction.
+
+\noindent\emph{Transfer.}
+\begin{theorem}[Strongly convex SGD through the order-two SME]\label{thm:v3-sgd-sme-rate}
+Assume strong convexity and smoothness, $\tr A\leq\nu^2$, well-posedness of
+\eqref{eq:v3-sgd-sme}, and the finite-window moment-matching,
+backward-regularity, and moment assumptions of
+Proposition~\ref{prop:v3-second-order-window} for $F$. Suppose also that
+\[
+\sup_n\E W_p(\bm X_n)<\infty.
+\]
+For $\alpha_n=a/(n+n_0)$ with $a,n_0>0$,
+\[
+\E F(\bm X_n)=
+\begin{cases}
+O(n^{-1}),&2\mu a>1,\\
+O((\log n)/n),&2\mu a=1,\\
+O(n^{-2\mu a}),&2\mu a<1.
+\end{cases}
+\]
+Moreover,
+\[
+\E\norm{\bm X_n-\bm x^\star}_2^2
+\leq\frac2\mu\,\E F(\bm X_n).
+\]
+\end{theorem}
+\Beginproof{}
+The SME envelope has $\lambda=2\mu$ and forcing exponent $\beta=1$.
+The second-order window proposition and the uniform $W_p$ moment bound give
+$\epsilon_m=0$, $r_m=O(\alpha_m^2)$, so $\gamma=2$. The harmonic inheritance
+result therefore has $\delta=\min\{1,2\}=1$ and gives the three regimes.
+Finally, $F(\bm x)\geq\frac\mu2\norm{\bm x-\bm x^\star}_2^2$. The
+$O(\alpha)$ forcing comes from the SME, while the additive SA--SME comparison
+error is $O(\alpha^2)$.
+\Endproof
+
+\noindent\emph{Finite-window approximation.}
+\subsection{Primitive verification under additive noise}
+
+The preceding nonlinear theorem states the finite-window regularity needed
+for the order-two comparison. We now give a concrete sufficient condition in
+the additive-noise case. Additive noise lets us obtain the required backward
+derivatives directly from the stochastic flow.
+
+Consider
+\[
+\bm X_{n+1}=\bm X_n-\alpha_n\{\nabla f(\bm X_n)+\bm\xi_{n+1}\}.
+\]
+Assume
+\[
+\mu I\preceq\nabla^2f(\bm x)\preceq LI,
+\]
+that $f\in C^5$, and put
+\[
+\bm c(\bm x)=\nabla^2f(\bm x)\nabla f(\bm x).
+\]
+Assume that $D^3f$, $D^4f$, $D\bm c$, $D^2\bm c$, and $D^3\bm c$ are
+globally bounded. These are convenient sufficient conditions and are not
+claimed to be minimal. Suppose further that
+\[
+\E[\bm\xi_{n+1}\mid\mathcal F_n]=0,\qquad
+\E[\bm\xi_{n+1}\bm\xi_{n+1}^{\top}\mid\mathcal F_n]=\Sigma,
+\]
+where $\Sigma$ is a constant positive-semidefinite matrix, and
+\[
+\E[\norm{\bm\xi_{n+1}}_2^4\mid\mathcal F_n]\leq\kappa_4.
+\]
+Write $f^\star=f(\bm x^\star)$. The stepsizes are nonincreasing, and
+$\alpha_0$ is sufficiently small,
+depending only on the displayed regularity and stability constants. Write
+\[
+W_4(\bm x)=1+\norm{\bm x-\bm x^\star}_2^4.
+\]
+Assume also that $\E W_4(\bm X_0)<\infty$.
+
+\begin{lemma}[Fourth-moment stability for strongly convex SGD]\label{lem:v3-additive-fourth-moment}
+Under the primitive additive-noise assumptions,
+\[
+\sup_n\E W_4(\bm X_n)<\infty,
+\]
+and, on each fixed physical-time window,
+\[
+\E[W_4(\bm X_k)\mid\mathcal F_m]
+\leq C_TW_4(\bm X_m).
+\]
+Moreover,
+\[
+\E[\norm{\nabla f(\bm X_k)+\bm\xi_{k+1}}_2^4\mid\mathcal F_k]
+\leq CW_4(\bm X_k).
+\]
+\end{lemma}
+\Beginproof{}
+Let $\bm e_n=\bm X_n-\bm x^\star$ and
+\(\bm y_n=\bm e_n-\alpha_n\nabla f(\bm X_n)\). For sufficiently small
+$\alpha_0$, strong convexity and the gradient Lipschitz bound give
+\[
+\norm{\bm y_n}_2^2\leq(1-\mu\alpha_n)\norm{\bm e_n}_2^2,
+\qquad
+\norm{\bm y_n}_2^4\leq(1-\mu\alpha_n)\norm{\bm e_n}_2^4.
+\]
+For $\delta>0$,
+\[
+\norm{\bm a+\bm b}_2^4
+\leq(1+\delta)^3\norm{\bm a}_2^4
+ +(1+\delta^{-1})^3\norm{\bm b}_2^4.
+\]
+Taking $\delta=c\alpha_n$ with $c>0$ sufficiently small, using
+$\bm e_{n+1}=\bm y_n-\alpha_n\bm\xi_{n+1}$ and the fourth-noise-moment
+bound gives
+\[
+\E[\norm{\bm e_{n+1}}_2^4\mid\mathcal F_n]
+\leq(1-c_1\alpha_n)\norm{\bm e_n}_2^4+C\alpha_n.
+\]
+Iteration gives the uniform fourth-moment bound. On a fixed physical-time
+window, the weaker inequality
+\[
+\E[W_4(\bm X_{k+1})\mid\mathcal F_k]
+\leq(1+C\alpha_k)W_4(\bm X_k)
+\]
+and discrete Gronwall give the conditional window bound. Finally,
+$\norm{\nabla f(\bm x)}_2\leq L\norm{\bm x-\bm x^\star}_2$ and the fourth-noise
+moment bound give the last display. This recursion is used only for moment
+control, not to derive the convergence rate.
+\Endproof
+
+\begin{lemma}[Backward derivatives for the additive-noise SME]\label{lem:v3-additive-backward-regularity}
+For $0\leq h\leq\alpha_0$, define
+\[
+\bm a_h(\bm x)=-\nabla f(\bm x)-\frac h2\bm c(\bm x).
+\]
+The primitive coefficient assumptions imply
+\[
+\sup_{0\leq h\leq\alpha_0}\norm{D^j\bm a_h}_\infty<\infty,
+\qquad j=1,2,3.
+\]
+Consider the piecewise-time-inhomogeneous additive-noise SME
+\[
+d\bm Z_t=\bm a_{\alpha(t)}(\bm Z_t)\,dt
+ +\sqrt{\alpha(t)}\,\Sigma^{1/2}d\bm B_t.
+\]
+For $u_{s,t}(\bm x)=P^{(2)}_{s,t}F(\bm x)$ and every fixed $T$,
+\[
+\norm{D^ju_{s,t}(\bm x)}
+\leq C_T\{1+\norm{\bm x-\bm x^\star}_2\},
+\qquad j=1,2,3,
+\]
+whenever $0\leq t-s\leq T+1$.
+\end{lemma}
+\Beginproof{}
+Because the diffusion is additive, differentiate the stochastic flow with
+respect to its initial condition. If
+$\bm J_r=D_{\bm x}\bm Z_r^{s,\bm x}$, then
+\[
+\dot{\bm J}_r=D\bm a_{\alpha(r)}(\bm Z_r)\bm J_r,
+\qquad \bm J_s=I.
+\]
+Uniform boundedness of $D\bm a_h$ and Gronwall give
+$\norm{\bm J_r}\leq C_T$. For
+$\bm K_r=D_{\bm x}^2\bm Z_r^{s,\bm x}$,
+\[
+\dot{\bm K}_r=D\bm a_{\alpha(r)}(\bm Z_r)\bm K_r
+ +D^2\bm a_{\alpha(r)}(\bm Z_r)[\bm J_r,\bm J_r],
+\]
+so $\norm{\bm K_r}\leq C_T$. Differentiating once more gives the
+corresponding equation with terms
+$D\bm a_hD_{\bm x}^3\bm Z$, $D^2\bm a_h[\bm J,\bm K]$, and
+$D^3\bm a_h[\bm J,\bm J,\bm J]$; hence
+$\norm{D_{\bm x}^3\bm Z_r^{s,\bm x}}\leq C_T$.
+
+Global Lipschitzness and linear growth of $\bm a_h$ give
+\[
+\E\norm{\bm Z_r^{s,\bm x}-\bm x^\star}_2
+\leq C_T\{1+\norm{\bm x-\bm x^\star}_2\}.
+\]
+Differentiate $u_{s,t}(\bm x)=\E[F(\bm Z_t^{s,\bm x})]$. Since
+$\norm{\nabla F(\bm z)}_2\leq L\norm{\bm z-\bm x^\star}_2$ and $D^2F,D^3F$
+are bounded, the chain rule and the flow derivative bounds yield the stated
+estimate. This verifies the second-order proposition with $q=1$.
+\Endproof
+
+\begin{corollary}[Primitive second-order window approximation]\label{cor:v3-additive-window}
+Under the primitive additive-noise assumptions,
+\[
+\left|\E[F(\bm X_n)\mid\mathcal F_m]
+-P^{(2)}_{t_m,t_n}F(\bm X_m)\right|
+\leq C_T\alpha_m^2W_4(\bm X_m),
+\]
+for $m\leq n\leq N_T(m)$.
+\end{corollary}
+\Beginproof{}
+The backward-derivative lemma gives $q=1$. The fourth-moment lemma gives
+\[
+\E[\norm{\bm H_{k+1}}_2^{3+q}\mid\mathcal F_k]
+=\E[\norm{\bm H_{k+1}}_2^4\mid\mathcal F_k]
+\leq CW_4(\bm X_k),
+\]
+and provides the fixed-window $W_4$ stability. Apply the existing
+second-order finite-window SME proposition. No new Taylor expansion is
+needed here.
+\Endproof
+
+\noindent\emph{Transfer.}
+\begin{theorem}[Strongly convex SGD with additive noise]\label{thm:v3-additive-sgd-rate}
+Under the primitive additive-noise assumptions, let
+\(\alpha_n=a/(n+n_0)\), with $a,n_0>0$ and $\alpha_0$ sufficiently small.
+Then
+\[
+\E[f(\bm X_n)-f^\star]=
+\begin{cases}
+O(n^{-1}),&2\mu a>1,\\
+O((\log n)/n),&2\mu a=1,\\
+O(n^{-2\mu a}),&2\mu a<1.
+\end{cases}
+\]
+Moreover,
+\[
+\E\norm{\bm X_n-\bm x^\star}_2^2
+\leq\frac2\mu\E[f(\bm X_n)-f^\star].
+\]
+\end{theorem}
+\Beginproof{}
+Use the existing SME Lyapunov envelope and the primitive
+$O(\alpha_m^2W_4)$ window corollary. The uniform fourth-moment lemma and
+the existing weighted-transfer corollary give $\epsilon_m=0$ and
+$r_m=O(\alpha_m^2)$. The harmonic inheritance result then gives the three
+regimes. Finally, strong convexity gives the displayed squared-distance
+bound. The SDE forcing has order $\alpha$, while the residual additive
+tracking error has order $\alpha^2$. The fourth-moment recursion was used
+only for moment control and does not generate the convergence rate.
+\Endproof
+
+The preceding result gives a concrete nonlinear verification for additive
+noise. The earlier conditional theorem permits state-dependent covariance
+when the corresponding finite-window backward derivative and weighted moment
+bounds can be verified.
+
+\begin{remark}
+The first-order associated SDE and the order-two SME give the same leading
+strongly convex SGD rate. Their approximation errors differ:
+$O(\alpha_m)$ for the baseline and $O(\alpha_m^2)$ for the SME. The
+second-order comparison uses covariance matching. Without the diffusion, the
+covariance term is unmatched at order $\alpha_k^2$, so the drift ODE does not
+in general have the same second-order weak accuracy. The SME does not improve
+the optimal $1/n$ exponent.
+\end{remark}
+
+\begin{corollary}[Quadratic SME calibration]\label{cor:v3-sme-quadratic}
+Let
+\[
+f(\bm x)=\frac12(\bm x-\bm x^\star)^\top H(\bm x-\bm x^\star),
+\qquad \mu I\preceq H\preceq LI,
+\]
+with constant covariance $\Sigma$ and additive centered noise. Then
+\[
+d\bm Z_t=-\left[H+\frac{\alpha(t)}2H^2\right]
+(\bm Z_t-\bm x^\star)\,dt
++\sqrt{\alpha(t)}\,\Sigma^{1/2}\,d\bm B_t.
+\]
+The SME is linear, backward images of quadratic functions remain quadratic,
+and third backward derivatives vanish. Thus in the quadratic calibration
+$q=0$ and the backward function is quadratic, so $D^3u=0$; this
+higher-moment issue disappears. The second-order window
+comparison follows directly from the product and covariance comparison used
+in the nonnormal linear-SA section.
+\end{corollary}
+
+\begin{remark}
+For nonlinear strongly convex objectives, the order-two finite-window result
+is conditional on the stated backward derivative and polynomial moment
+bounds. We do not infer these bounds from $C^3$ smoothness alone. Fixed-step
+second-order weak approximation under concrete smoothness and moment
+assumptions is established by Li, Tai and E, while long-time
+backward-regularity questions are treated in later diffusion-approximation
+work~\citep{feng2020uniform,liwang2023uniform}.
+\end{remark}
+
+Finite-horizon moment matching is only one part of a weak approximation
+argument. Uniform and long-time results require control of backward
+Kolmogorov derivatives; see Feng et al.~\citep{feng2020uniform} and Li and
+Wang~\citep{liwang2023uniform}.
+
+\subsection{Stochastic gradient descent under a PL condition}
+
+\noindent\emph{Continuous model.}
+The preceding argument used strong convexity both for the SDE contraction and
+for moment control. We now replace strong convexity by the
+Polyak--Lojasiewicz condition. The SDE rate still follows from the function
+gap. To avoid imposing distance coercivity, we use the squared function gap as
+the finite-window moment weight. The PL condition need not imply convexity;
+we use it only through the function-value inequalities below. Standard PL
+background is given by Karimi, Nutini, and Schmidt~\citep{karimi2016pl}; no
+novelty claim is made here.
+
+Let
+\[
+F(\bm x)=f(\bm x)-f^\star,
+\qquad f^\star=\min_{\bm x}f(\bm x),
+\]
+and assume that the minimum is attained,
+\[
+\norm{\nabla^2f(\bm x)}\leq L,
+\qquad
+\norm{\nabla f(\bm x)}_2^2\geq2\mu F(\bm x).
+\]
+Assume the same convenient higher smoothness used in the additive-noise
+strongly convex result: $f\in C^5$, and, with
+\[
+\bm c(\bm x)=\nabla^2f(\bm x)\nabla f(\bm x),
+\]
+the derivatives of the modified drift through order three are globally
+bounded. Equivalently, it is enough here to assume that $D^3f$, $D^4f$,
+$D\bm c$, $D^2\bm c$, and $D^3\bm c$ are globally bounded. These are
+convenient sufficient conditions and are not claimed to be minimal. Suppose
+\[
+\E[\bm\xi_{n+1}\mid\mathcal F_n]=0,
+\qquad
+\E[\bm\xi_{n+1}\bm\xi_{n+1}^{\top}\mid\mathcal F_n]=\Sigma,
+\qquad
+\E[\norm{\bm\xi_{n+1}}_2^4\mid\mathcal F_n]\leq\kappa_4,
+\]
+where $\Sigma$ is constant, positive semidefinite, and
+$\operatorname{tr}\Sigma\leq\nu^2$. The stepsizes are nonincreasing and
+$\alpha_0$ is sufficiently small, in particular $L\alpha_0<2$. Define
+\[
+W_F(\bm x)=1+F(\bm x)^2.
+\]
+Assume also that $\E W_F(\bm X_0)<\infty$.
+
+\begin{lemma}[Gradient bounds under smoothness and PL]\label{lem:v3-pl-gradient-bounds}
+For every $\bm x$,
+\[
+2\mu F(\bm x)\leq\norm{\nabla f(\bm x)}_2^2
+\leq2LF(\bm x).
+\]
+Moreover, $\sqrt{F}$ is globally Lipschitz with constant at most
+$\sqrt{L/2}$.
+\end{lemma}
+\Beginproof{}
+The lower inequality is the PL assumption. For the upper inequality, apply
+the descent lemma at
+$\bm y=\bm x-L^{-1}\nabla f(\bm x)$:
+\[
+f(\bm y)\leq f(\bm x)-\frac1{2L}\norm{\nabla f(\bm x)}_2^2.
+\]
+Since $f^\star\leq f(\bm y)$, the upper inequality follows. Where
+$F>0$,
+\[
+\norm{\nabla\sqrt F}_2
+=\frac{\norm{\nabla f}}{2\sqrt F}\leq\sqrt{L/2}.
+\]
+Continuity at the zero set gives the stated global Lipschitz bound.
+\Endproof
+
+The order-two SME is the additive specialization of
+\eqref{eq:v3-sgd-sme}:
+\begin{equation}\label{eq:v3-pl-sme}
+d\bm Z_t
+=-\left[\nabla f(\bm Z_t)
++\frac{\alpha(t)}2\nabla^2f(\bm Z_t)\nabla f(\bm Z_t)\right]dt
++\sqrt{\alpha(t)}\,\Sigma^{1/2}d\bm B_t.
+\end{equation}
+
+\begin{lemma}[PL SME Lyapunov inequality]\label{lem:v3-pl-sme-lyapunov}
+The generator of \eqref{eq:v3-pl-sme} satisfies
+\[
+\mathcal L_t^{(2)}F(\bm x)
+\leq-\{2\mu-\mu L\alpha(t)\}F(\bm x)
++\frac{L\nu^2}{2}\alpha(t).
+\]
+Thus the time-dependent contraction coefficient is
+\[
+\lambda_{\rm PL}(t)=2\mu-\mu L\alpha(t).
+\]
+\end{lemma}
+\Beginproof{}
+The exact generator calculation is
+\[
+\begin{aligned}
+\mathcal L_t^{(2)}F
+= {}&-\norm{\nabla f}_2^2
+-\frac{\alpha(t)}2\nabla f^\top\nabla^2f\nabla f
+\\
+&+\frac{\alpha(t)}2\Sigma:\nabla^2f.
+\end{aligned}
+\]
+The Hessian correction is not necessarily favourable, since the Hessian need
+not be positive semidefinite. Instead,
+$|\nabla f^\top\nabla^2f\nabla f|\leq L\norm{\nabla f}_2^2$ and
+$\Sigma:\nabla^2f\leq L\operatorname{tr}\Sigma\leq L\nu^2$. The PL lower
+bound then gives the result.
+\Endproof
+
+The existing SDE-envelope lemma gives
+\[
+P^{(2)}_{s,t}F(\bm x)
+\leq R_{\rm PL}(s,t)F(\bm x)
++\frac{L\nu^2}{2}\int_s^tR_{\rm PL}(u,t)\alpha(u)\,du,
+\]
+where
+\[
+R_{\rm PL}(s,t)=\exp\left\{-2\mu(t-s)
++\mu L\int_s^t\alpha(r)\,dr\right\}.
+\]
+For harmonic stepsizes, $\alpha_n=a/(n+n_0)$, the piecewise-constant
+physical-time coefficient satisfies
+\[
+\int_0^\infty\alpha(t)\,dt
+=\sum_{n=0}^{\infty}\alpha_n^2<\infty.
+\]
+Therefore, for some finite $C$,
+\[
+R_{\rm PL}(s,t)\leq C e^{-2\mu(t-s)}.
+\]
+Consequently the SDE forcing convolution has the same three harmonic rate
+regimes as an exponential kernel with rate $2\mu$. This comparison is local
+to the present PL application; the existing harmonic corollary is unchanged.
+The $O(\alpha(t))$ loss in contraction is integrable in physical time, so
+Corollary~\ref{cor:integrable-perturbed-contraction} shows that the leading
+exponent remains $2\mu$.
+
+\noindent\emph{Finite-window approximation.}
+\begin{lemma}[Squared-gap moment stability under PL]\label{lem:v3-pl-gap-moment}
+Under the smooth PL additive-noise assumptions,
+\[
+\sup_n\E W_F(\bm X_n)<\infty,
+\]
+and, on each fixed physical-time window,
+\[
+\E[W_F(\bm X_k)\mid\mathcal F_m]
+\leq C_TW_F(\bm X_m).
+\]
+Moreover,
+\[
+\E[\norm{\nabla f(\bm X_n)+\bm\xi_{n+1}}_2^4\mid\mathcal F_n]
+\leq CW_F(\bm X_n).
+\]
+This lemma is auxiliary moment control and does not generate the rate.
+\end{lemma}
+\Beginproof{}
+By smoothness,
+\[
+F(\bm X_{n+1})\leq F(\bm X_n)+U_n,
+\]
+where, writing $\bm g_n=\nabla f(\bm X_n)$,
+\[
+\begin{aligned}
+U_n={}&-\alpha_n\left(1-\frac{L\alpha_n}{2}\right)\norm{\bm g_n}_2^2
+\\
+&-\alpha_n(1-L\alpha_n)\bm g_n^\top\bm\xi_{n+1}
++\frac{L\alpha_n^2}{2}\norm{\bm\xi_{n+1}}_2^2.
+\end{aligned}
+\]
+The right side is nonnegative because it upper bounds $F(\bm X_{n+1})$.
+Thus $F(\bm X_{n+1})^2\leq\{F(\bm X_n)+U_n\}^2$. Conditional expectation gives
+\[
+\E[U_n\mid\mathcal F_n]
+\leq-\alpha_n\left(1-\frac{L\alpha_n}{2}\right)\norm{\bm g_n}_2^2
++C\alpha_n^2.
+\]
+The fourth-noise moment and the upper gradient bound give
+\[
+\E[U_n^2\mid\mathcal F_n]
+\leq C\alpha_n^2\{1+F(\bm X_n)^2\}.
+\]
+Using $F(\bm X_n)\norm{\bm g_n}_2^2\geq2\mu F(\bm X_n)^2$ and taking
+$\alpha_0$ smaller if necessary,
+\[
+\E[F(\bm X_{n+1})^2\mid\mathcal F_n]
+\leq(1-c\alpha_n)F(\bm X_n)^2+C\alpha_n^2.
+\]
+Iteration gives the uniform second-gap moment. On a fixed physical-time
+window, the weaker inequality
+\[
+\E[W_F(\bm X_{n+1})\mid\mathcal F_n]
+\leq(1+C\alpha_n)W_F(\bm X_n)
+\]
+and discrete Gronwall give the conditional window bound. Finally,
+$\norm{\nabla f(\bm x)}_2\leq\sqrt{2LF(\bm x)}$ and the fourth-noise moment
+give the last display.
+\Endproof
+
+\begin{lemma}[Backward derivatives for the PL additive-noise SME]\label{lem:v3-pl-backward-regularity}
+For $u_{s,t}(\bm x)=P^{(2)}_{s,t}F(\bm x)$ and every fixed $T$,
+\[
+\norm{D^ju_{s,t}(\bm x)}
+\leq C_T\{1+\sqrt{F(\bm x)}\},
+\qquad j=1,2,3,
+\]
+whenever $0\leq t-s\leq T+1$.
+\end{lemma}
+\Beginproof{}
+The modified drift in \eqref{eq:v3-pl-sme} has bounded derivatives through
+order three. The stochastic-flow derivative equations are therefore the
+same as in Lemma~\ref{lem:v3-additive-backward-regularity}, and their first,
+second, and third derivatives are uniformly bounded on fixed windows. The
+PL SME envelope gives
+\[
+\E F(\bm Z_t^{s,\bm x})\leq C_T\{1+F(\bm x)\}.
+\]
+Hence Jensen's inequality gives
+\[
+\E\sqrt{F(\bm Z_t^{s,\bm x})}
+\leq C_T\{1+\sqrt{F(\bm x)}\}.
+\]
+Since $D^2F$ and $D^3F$ are bounded and
+$\norm{\nabla F(\bm z)}_2\leq\sqrt{2LF(\bm z)}$, the flow chain rule gives
+the stated bound.
+\Endproof
+
+The PL-specific Taylor remainder uses the Lipschitz property of $\sqrt F$:
+\[
+1+\sqrt{F(\bm x+\theta\bm\Delta)}
+\leq C\{1+\sqrt{F(\bm x)}+\norm{\bm\Delta}\}.
+\]
+Thus
+\[
+|R_k|\leq C_T\norm{\bm\Delta_k}_2^3
+\{1+\sqrt{F(\bm X_k)}+\norm{\bm\Delta_k}_2\}.
+\]
+The fourth-moment estimate gives
+\[
+\E[|R_k|\mid\mathcal F_k]\leq C_T\alpha_k^3W_F(\bm X_k),
+\]
+and the same estimate holds for the SME increment. Repeating the first and
+second raw moment matching from the existing order-two SME lemma, now with
+$W_F$ as the weight, gives the local weak defect
+\[
+\left|\E[u(\bm X_{k+1})\mid\mathcal F_k]
+-P^{(2)}_{t_k,t_{k+1}}u(\bm X_k)\right|
+\leq C_T\alpha_k^3W_F(\bm X_k).
+\]
+The existing conditional telescoping argument therefore gives the PL window
+comparison
+\begin{equation}\label{eq:v3-pl-window}
+\left|\E[F(\bm X_n)\mid\mathcal F_m]
+-P^{(2)}_{t_m,t_n}F(\bm X_m)\right|
+\leq C_T\alpha_m^2W_F(\bm X_m),
+\qquad m\leq n\leq N_T(m).
+\end{equation}
+
+\noindent\emph{Transfer.}
+\begin{theorem}[PL SGD through the order-two SME]\label{thm:v3-pl-sgd-rate}
+Under the displayed smooth PL, additive-noise, higher-smoothness, and
+fourth-moment assumptions, for $\alpha_n=a/(n+n_0)$ with $a,n_0>0$ and
+$\alpha_0$ sufficiently small,
+\[
+\E[f(\bm X_n)-f^\star]=
+\begin{cases}
+O(n^{-1}),&2\mu a>1,\\
+O((\log n)/n),&2\mu a=1,\\
+O(n^{-2\mu a}),&2\mu a<1.
+\end{cases}
+\]
+\end{theorem}
+\Beginproof{}
+Use the PL SME envelope and the comparison
+$R_{\rm PL}(s,t)\leq Ce^{-2\mu(t-s)}$. The PL window comparison, the
+uniform $W_F$ moment bound, and the existing weighted-transfer argument give
+$\epsilon_m=0$ and $r_m=O(\alpha_m^2)$. The SDE forcing is $O(\alpha)$ and
+the additive tracking residual is $O(\alpha^2)$, so the harmonic convolution
+gives the three regimes. The squared-gap recursion is used only for moment
+control and does not generate the rate.
+\Endproof
+
+\begin{remark}
+Strong convexity is not needed for this function-value result. The PL
+condition itself need not imply convexity. The order-$\alpha$ drift correction
+perturbs the SDE contraction by an integrable amount for harmonic steps, while
+the leading stochastic forcing remains $O(\alpha)$ and the tracking error
+remains $O(\alpha^2)$. No distance-to-minimizer rate is claimed from PL alone.
+\end{remark}
+
+This completes the PL-specific verification while leaving the earlier
+state-dependent-covariance theorem conditional.
+
+\subsection{Smooth convex stochastic gradient descent}
+
+\noindent\emph{Continuous model.}
+For convex objectives exponential contraction is no longer available. The
+natural SDE instead dissipates the objective gap. We therefore use the
+accumulated-dissipation transfer theorem.
+
+Consider
+\[
+\bm X_{k+1}=\bm X_k-\alpha_k\{\nabla f(\bm X_k)+\bm\xi_{k+1}\}.
+\]
+Assume that $f$ is convex and $L$-smooth, that a minimizer $\bm x^\star$
+exists, and that $0<\alpha_k\leq1/L$. Suppose
+\[
+\E[\bm\xi_{k+1}\mid\mathcal F_k]=0,\qquad
+\E[\bm\xi_{k+1}\bm\xi_{k+1}^{\top}\mid\mathcal F_k]
+=A(\bm X_k),\qquad \operatorname{tr}A(\bm x)\leq\nu^2.
+\]
+Let $A=\sigma\sigma^\top$, where $\sigma$ is a globally Lipschitz
+diffusion factor with the regularity needed for the natural SDE
+\[
+d\bm Z_t=-\nabla f(\bm Z_t)\,dt
++\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t.
+\]
+Write
+\[
+V(\bm x)=\frac12\norm{\bm x-\bm x^\star}_2^2,\qquad
+\Phi(\bm x)=f(\bm x)-f(\bm x^\star),\qquad
+W(\bm x)=1+\norm{\bm x-\bm x^\star}_2^2.
+\]
+
+\begin{lemma}[Convex SDE dissipation]\label{lem:v3-convex-sde-dissipation}
+The natural SDE satisfies
+\[
+\mathcal L_tV(\bm x)
+\leq-\Phi(\bm x)+\frac{\nu^2}{2}\alpha(t).
+\]
+\end{lemma}
+\Beginproof{}
+The generator calculation is
+\[
+\mathcal L_tV(\bm x)
+=-(\bm x-\bm x^\star)^\top\nabla f(\bm x)
++\frac{\alpha(t)}2\operatorname{tr}A(\bm x).
+\]
+Convexity gives
+$(\bm x-\bm x^\star)^\top\nabla f(\bm x)\geq
+f(\bm x)-f(\bm x^\star)$, and the trace bound gives the result.
+\Endproof
+
+\begin{lemma}[Second-moment stability for convex SGD]\label{lem:v3-convex-second-moment}
+For $\alpha_k\leq1/L$,
+\[
+\E[\norm{\bm X_{k+1}-\bm x^\star}_2^2\mid\mathcal F_k]
+\leq\norm{\bm X_k-\bm x^\star}_2^2+\nu^2\alpha_k^2.
+\]
+Consequently,
+\[
+\E W(\bm X_k)
+\leq1+\E\norm{\bm X_0-\bm x^\star}_2^2
+ +\nu^2\sum_{j<k}\alpha_j^2.
+\]
+This recursion is used only to control the comparison weight. The objective
+rate below comes from SDE dissipation and transfer.
+\end{lemma}
+\Beginproof{}
+Write $\bm e_k=\bm X_k-\bm x^\star$ and
+$\bm g_k=\nabla f(\bm X_k)$. Exactly,
+\[
+\E[\norm{\bm e_{k+1}}_2^2\mid\mathcal F_k]
+=\norm{\bm e_k-\alpha_k\bm g_k}_2^2
+ +\alpha_k^2\operatorname{tr}A(\bm X_k).
+\]
+Convex $L$-smooth functions satisfy the cocoercivity inequality
+$\norm{\bm g_k}_2^2\leq L\bm e_k^\top\bm g_k$. Hence
+$\alpha_k\leq1/L$ gives
+$\norm{\bm e_k-\alpha_k\bm g_k}_2^2\leq\norm{\bm e_k}_2^2$.
+The conditional and unconditional bounds follow by iteration.
+\Endproof
+
+\noindent\emph{Finite-window approximation.}
+\begin{proposition}[Direct convex endpoint comparison]\label{prop:v3-convex-endpoint-comparison}
+Under the displayed coefficient assumptions, the natural SDE satisfies
+\[
+\left|\E[V(\bm X_{k+1})\mid\mathcal F_k]
+-P_{t_k,t_{k+1}}V(\bm X_k)\right|
+\leq C\alpha_k^2W(\bm X_k).
+\]
+\end{proposition}
+\Beginproof{}
+For $\bm x=\bm X_k$, the quadratic identity gives
+\[
+\begin{aligned}
+\E[V(\bm X_{k+1})\mid\mathcal F_k]
+= {}&V(\bm x)-\alpha_k(\bm x-\bm x^\star)^\top\nabla f(\bm x)\\
+&+\frac{\alpha_k^2}{2}
+ \{\norm{\nabla f(\bm x)}_2^2+\operatorname{tr}A(\bm x)\}.
+\end{aligned}
+\]
+For the natural SDE over $[t_k,t_{k+1}]$,
+\[
+\begin{aligned}
+P_{t_k,t_{k+1}}V(\bm x)
+= {}&V(\bm x)-\E\int_0^{\alpha_k}
+ (\bm Z_r^{\bm x}-\bm x^\star)^\top\nabla f(\bm Z_r^{\bm x})\,dr\\
+&+\frac12\E\int_0^{\alpha_k}
+ \alpha_k\operatorname{tr}A(\bm Z_r^{\bm x})\,dr.
+\end{aligned}
+\]
+The standard one-step SDE estimate gives
+\[
+\E\norm{\bm Z_r^{\bm x}-\bm x}_2^2
+\leq C\alpha_k^2W(\bm x),
+\qquad 0\leq r\leq\alpha_k.
+\]
+Since $\operatorname{tr}A(\bm x)=|\sigma(\bm x)|_F^2\leq\nu^2$, the factor
+$\sigma$ is uniformly bounded. Its global Lipschitz property then implies
+that $A(\bm x)=\sigma(\bm x)\sigma(\bm x)^\top$ is globally Lipschitz; in
+particular, $|A(\bm x)-A(\bm y)|\leq C\norm{\bm x-\bm y}_2$. Thus
+\[
+\E|\operatorname{tr}A(\bm Z_r^{\bm x})-\operatorname{tr}A(\bm x)|
+\leq C\E\norm{\bm Z_r^{\bm x}-\bm x}_2,
+\]
+which, together with the one-step estimate, gives the required
+$O(\alpha_k^2W(\bm x))$ covariance-integrand error after integration. The
+same estimate handles the drift integrand, and no backward Kolmogorov
+regularity is needed because $V$ is quadratic.
+\Endproof
+
+\begin{proposition}[Direct convex running-cost comparison]\label{prop:v3-convex-running-cost-comparison}
+Under the same assumptions,
+\[
+\left|\mathcal C_{t_k,t_{k+1}}\Phi(\bm x)-\alpha_k\Phi(\bm x)\right|
+\leq C\alpha_k^2W(\bm x).
+\]
+Consequently, the endpoint and running-cost comparisons verify
+\eqref{eq:v3-local-dissipation-comparison} with
+$d_k=C\alpha_k^2$.
+\end{proposition}
+\Beginproof{}
+Smoothness gives
+\[
+|f(\bm y)-f(\bm x)|
+\leq\norm{\nabla f(\bm x)}_2\norm{\bm y-\bm x}_2
+ +\frac L2\norm{\bm y-\bm x}_2^2,
+\]
+and $\norm{\nabla f(\bm x)}_2\leq L\norm{\bm x-\bm x^\star}_2$. Together
+with the one-step SDE estimate, this gives
+\[
+\E|f(\bm Z_r^{\bm x})-f(\bm x)|
+\leq C\alpha_kW(\bm x),
+\qquad 0\leq r\leq\alpha_k.
+\]
+Integrating over the step proves the running-cost estimate. Adding it to the
+endpoint estimate proves the local dissipation comparison.
+\Endproof
+
+\noindent\emph{Finite-window approximation and transfer.}
+\begin{theorem}[Smooth convex SGD through SDE dissipation]\label{thm:v3-smooth-convex-sgd}
+Define
+\[
+S_{1,N}=\sum_{k=0}^{N-1}\alpha_k,
+\qquad
+S_{2,N}=\sum_{k=0}^{N-1}\alpha_k^2,
+\qquad
+\overline{\bm X}_N=\frac{\sum_{k=0}^{N-1}\alpha_k\bm X_k}{S_{1,N}}.
+\]
+Under the displayed smooth convex assumptions,
+\[
+\sum_{k<N}\alpha_k\E[f(\bm X_k)-f(\bm x^\star)]
+\leq C\{1+\E V(\bm X_0)+S_{2,N}+S_{2,N}^2\},
+\]
+and
+\[
+\E[f(\overline{\bm X}_N)-f(\bm x^\star)]
+\leq
+\frac{C\{1+\E V(\bm X_0)+S_{2,N}+S_{2,N}^2\}}{S_{1,N}}.
+\]
+\end{theorem}
+\Beginproof{}
+Apply the dissipation-transfer theorem with
+$\Phi=f-f(\bm x^\star)$ and $g(t)=\nu^2\alpha(t)/2$. Since
+$\int_0^{t_N}\alpha(t)\,dt=S_{2,N}$, the transfer bound and the auxiliary
+second-moment lemma give the first display. Convexity gives
+\[
+f(\overline{\bm X}_N)
+\leq\frac{\sum_{k<N}\alpha_kf(\bm X_k)}{S_{1,N}},
+\]
+which gives the second display. The objective estimate comes from SDE
+dissipation, local comparison, and convex averaging, not from the discrete
+second-moment recursion.
+\Endproof
+
+\begin{corollary}[Finite-horizon convex SGD rate]\label{cor:v3-smooth-convex-rate}
+If $\alpha_k=a/\sqrt N$ for $0\leq k<N$ and $a/\sqrt N\leq1/L$, then
+\[
+S_{1,N}=a\sqrt N,\qquad S_{2,N}=a^2,\qquad
+\E[f(\overline{\bm X}_N)-f(\bm x^\star)]=O(N^{-1/2}).
+\]
+This is a finite-horizon stepsize choice.
+\end{corollary}
+
+\begin{remark}
+No strong convexity or PL condition is used here. The natural SDE does not
+contract $V$ exponentially; it dissipates the objective gap, which the
+algorithm inherits through the accumulated-dissipation transfer theorem.
+Averaging converts this accumulated dissipation into an objective-value rate.
+The discrete second-moment recursion controls only $W$.
+\end{remark}
+
+This completes the smooth convex application based on accumulated
+dissipation.
+
+\subsection{Smooth nonconvex stochastic gradient descent}
+
+\noindent\emph{Continuous model.}
+For a nonconvex objective the natural SDE does not generally control distance
+or function-value convergence. It does, however, dissipate the squared
+gradient norm. The accumulated-dissipation theorem therefore gives a
+finite-time stationarity bound.
+
+Consider
+\[
+\bm X_{k+1}=\bm X_k-\alpha_k\{\nabla f(\bm X_k)+\bm\xi_{k+1}\}.
+\]
+Assume that $f\in C^2$ is bounded below, with
+\[
+f_{\inf}:=\inf_{\bm x}f(\bm x)>-\infty,
+\qquad
+\norm{\nabla^2f(\bm x)}\leq L.
+\]
+Suppose the noise is centered and state-matched:
+\[
+\E[\bm\xi_{k+1}\mid\mathcal F_k]=0,
+\qquad
+\E[\bm\xi_{k+1}\bm\xi_{k+1}^{\top}\mid\mathcal F_k]=A(\bm X_k),
+\qquad
+\operatorname{tr}A(\bm x)\leq\nu^2.
+\]
+Let $A=\sigma\sigma^\top$, where $\sigma$ is globally Lipschitz with the
+regularity needed for the natural SDE
+\[
+d\bm Z_t=-\nabla f(\bm Z_t)\,dt
++\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t.
+\]
+Take $0<\alpha_k\leq1/L$, and define
+\[
+V(\bm x)=f(\bm x)-f_{\inf},
+\qquad
+\Phi(\bm x)=\norm{\nabla f(\bm x)}_2^2,
+\qquad
+W(\bm x)=1+V(\bm x).
+\]
+Assume $\E V(\bm X_0)<\infty$.
+
+\begin{lemma}[Gradient bound for a smooth lower-bounded objective]\label{lem:v3-nonconvex-gradient-bound}
+For every $\bm x$,
+\[
+\norm{\nabla f(\bm x)}_2^2
+\leq2L\{f(\bm x)-f_{\inf}\}.
+\]
+No minimizer is required.
+\end{lemma}
+\Beginproof{}
+Apply the descent lemma at
+$\bm y=\bm x-L^{-1}\nabla f(\bm x)$:
+\[
+f(\bm y)\leq f(\bm x)-\frac1{2L}\norm{\nabla f(\bm x)}_2^2.
+\]
+Since $f_{\inf}\leq f(\bm y)$, rearrangement proves the claim.
+\Endproof
+
+\begin{lemma}[Nonconvex SDE dissipation]\label{lem:v3-nonconvex-sde-dissipation}
+The natural SDE satisfies
+\[
+\mathcal L_tV(\bm x)
+\leq-\Phi(\bm x)+\frac{L\nu^2}{2}\alpha(t).
+\]
+\end{lemma}
+\Beginproof{}
+The generator calculation is
+\[
+\mathcal L_tV(\bm x)
+=-\norm{\nabla f(\bm x)}_2^2
++\frac{\alpha(t)}2A(\bm x):\nabla^2f(\bm x).
+\]
+Since $A$ is positive semidefinite,
+$A:\nabla^2f\leq\norm{\nabla^2f}\operatorname{tr}A\leq L\nu^2$.
+The result follows.
+\Endproof
+
+\begin{lemma}[Function-value stability for smooth SGD]\label{lem:v3-nonconvex-value-moment}
+For $\alpha_k\leq1/L$,
+\[
+\E[V(\bm X_{k+1})\mid\mathcal F_k]
+\leq V(\bm X_k)-\frac{\alpha_k}{2}
+\norm{\nabla f(\bm X_k)}_2^2
++\frac{L\nu^2}{2}\alpha_k^2.
+\]
+In particular,
+\[
+\E V(\bm X_k)
+\leq\E V(\bm X_0)+\frac{L\nu^2}{2}\sum_{j<k}\alpha_j^2.
+\]
+This estimate is used only to control $W$ in the SA--SDE comparison. The
+negative gradient term is not used to derive the final stationarity rate.
+\end{lemma}
+\Beginproof{}
+By $L$-smoothness,
+\[
+f(\bm X_{k+1})\leq f(\bm X_k)
++\nabla f(\bm X_k)^\top(\bm X_{k+1}-\bm X_k)
++\frac L2\norm{\bm X_{k+1}-\bm X_k}_2^2.
+\]
+Take conditional expectations, use the centered noise and covariance
+matching, and use $\alpha_k\leq1/L$. Iteration gives the second display.
+\Endproof
+
+The gradient bound, boundedness of $\sigma$ from
+$\norm{\sigma(\bm x)}_F^2=\operatorname{tr}A(\bm x)\leq\nu^2$, and global
+Lipschitzness of the coefficients give the standard one-step estimate
+\[
+\E\norm{\bm Z_{t_k+r}^{t_k,\bm x}-\bm x}_2^2
+\leq C\alpha_k^2W(\bm x),
+\qquad 0\leq r\leq\alpha_k.
+\]
+
+\noindent\emph{Finite-window approximation.}
+\begin{proposition}[Direct nonconvex endpoint comparison]\label{prop:v3-nonconvex-endpoint-comparison}
+Under the displayed assumptions,
+\[
+\left|\E[V(\bm X_{k+1})\mid\mathcal F_k]
+-P_{t_k,t_{k+1}}V(\bm X_k)\right|
+\leq C\alpha_k^2W(\bm X_k).
+\]
+\end{proposition}
+\Beginproof{}
+For $\bm x=\bm X_k$, the SGD expansion gives
+\[
+\E[V(\bm X_{k+1})\mid\mathcal F_k]
+=V(\bm x)-\alpha_k\norm{\nabla f(\bm x)}_2^2
++O\left(\alpha_k^2\{\norm{\nabla f(\bm x)}_2^2+\nu^2\}\right).
+\]
+The gradient bound makes the remainder $O(\alpha_k^2W(\bm x))$. For the SDE,
+\[
+P_{t_k,t_{k+1}}V(\bm x)=V(\bm x)+\E\int_0^{\alpha_k}
+\left[-\norm{\nabla f(\bm Z_r^{\bm x})}_2^2
++\frac{\alpha_k}{2}A(\bm Z_r^{\bm x}):\nabla^2f(\bm Z_r^{\bm x})\right]dr.
+\]
+The diffusion term is $O(\alpha_k^2)$. Moreover,
+\[
+\left|\norm{\nabla f(\bm y)}_2^2-\norm{\nabla f(\bm x)}_2^2\right|
+\leq L\norm{\bm y-\bm x}_2
+\{\norm{\nabla f(\bm y)}_2+\norm{\nabla f(\bm x)}_2\}.
+\]
+The one-step estimate, the gradient bound, and fixed-step control of
+$\E V(\bm Z_r^{\bm x})$ show that replacing this drift integrand by its left
+endpoint costs $O(\alpha_k^2W(\bm x))$. This proves the claim directly, with
+no backward Kolmogorov regularity or third derivative assumption.
+\Endproof
+
+\begin{proposition}[Direct nonconvex running-cost comparison]\label{prop:v3-nonconvex-running-cost-comparison}
+For $\Phi(\bm x)=\norm{\nabla f(\bm x)}_2^2$,
+\[
+\left|\mathcal C_{t_k,t_{k+1}}\Phi(\bm x)-\alpha_k\Phi(\bm x)\right|
+\leq C\alpha_k^2W(\bm x).
+\]
+Consequently, the endpoint and running-cost estimates verify
+\eqref{eq:v3-local-dissipation-comparison} with $d_k=C\alpha_k^2$.
+\end{proposition}
+\Beginproof{}
+The preceding gradient difference bound, the one-step increment estimate, and
+$\norm{\nabla f}^2\leq2LV$ give
+\[
+\E|\Phi(\bm Z_r^{\bm x})-\Phi(\bm x)|
+\leq C\alpha_kW(\bm x),
+\qquad 0\leq r\leq\alpha_k.
+\]
+Integrating over the step proves the running-cost estimate. Adding it to the
+endpoint estimate verifies the local dissipation comparison.
+\Endproof
+
+\noindent\emph{Finite-window approximation and transfer.}
+\begin{theorem}[Smooth nonconvex SGD through SDE dissipation]\label{thm:v3-smooth-nonconvex-sgd}
+Define
+\[
+S_{1,N}=\sum_{k=0}^{N-1}\alpha_k,
+\qquad
+S_{2,N}=\sum_{k=0}^{N-1}\alpha_k^2.
+\]
+Let $K$ be independent conditional on the trajectory, with
+\[
+\mathbb P(K=k)=\frac{\alpha_k}{S_{1,N}},
+\qquad0\leq k<N.
+\]
+Under the displayed smooth lower-bounded nonconvex assumptions,
+\[
+\E\norm{\nabla f(\bm X_K)}_2^2
+\leq\frac{C\{1+\E V(\bm X_0)+S_{2,N}+S_{2,N}^2\}}{S_{1,N}}.
+\]
+\end{theorem}
+\Beginproof{}
+Apply the dissipation-transfer theorem with
+$\Phi=\norm{\nabla f}_2^2$ and $g(t)=L\nu^2\alpha(t)/2$. Since
+$\int_0^{t_N}\alpha(t)\,dt=S_{2,N}$, the transfer bound and the auxiliary
+function-value estimate give
+\[
+\sum_{k<N}\alpha_k\E\norm{\nabla f(\bm X_k)}_2^2
+\leq C\{1+\E V(\bm X_0)+S_{2,N}+S_{2,N}^2\}.
+\]
+Divide by $S_{1,N}$ and use the definition of $K$.
+The function-value estimate controls only $W$ and does not generate the
+stationarity rate.
+\Endproof
+
+\begin{corollary}[Finite-horizon nonconvex stationarity rate]\label{cor:v3-smooth-nonconvex-rate}
+If $\alpha_k=a/\sqrt N$ for $0\leq k<N$ and $a/\sqrt N\leq1/L$, then
+\[
+S_{1,N}=a\sqrt N,\qquad S_{2,N}=a^2,\qquad
+\E\norm{\nabla f(\bm X_K)}_2^2=O(N^{-1/2}).
+\]
+This is the standard first-order stationarity criterion. No claim is made
+about $\E\norm{\nabla f(\bm X_K)}_2$ having the same rate.
+\end{corollary}
+
+\begin{remark}
+No minimizer is required, and no convexity, PL, or strong convexity is used.
+The natural SDE dissipates the squared gradient norm, which the algorithm
+inherits through the accumulated-dissipation theorem. Randomized iterate
+selection converts accumulated dissipation into a finite-time stationarity
+guarantee. The discrete function-value estimate is auxiliary weight control
+only.
+\end{remark}
+
+This completes the smooth nonconvex application based on accumulated
+dissipation.
+
+\subsection{Strongly monotone Robbins--Monro}
+
+\noindent\emph{Continuous model.}
+We next consider stochastic approximation whose drift need not be a gradient.
+Let
+\[
+\bm X_{n+1}=\bm X_n-\alpha_n\{\bm h(\bm X_n)+\bm\xi_{n+1}\},
+\]
+and suppose that $\bm h(\bm x^\star)=0$ for some $\bm x^\star$ and
+\[
+\langle\bm h(\bm x)-\bm h(\bm y),\bm x-\bm y\rangle
+\geq\mu\norm{\bm x-\bm y}_2^2,
+\qquad
+\norm{\bm h(\bm x)-\bm h(\bm y)}_2
+\leq L\norm{\bm x-\bm y}_2.
+\]
+Strong monotonicity implies that this root is unique. Assume centered,
+state-matched noise with
+\[
+\E[\bm\xi_{n+1}\mid\mathcal F_n]=0,
+\qquad
+\E[\bm\xi_{n+1}\bm\xi_{n+1}^{\top}\mid\mathcal F_n]=A(\bm X_n),
+\qquad
+\operatorname{tr}A(\bm x)\leq\nu^2,
+\]
+where $A=\sigma\sigma^\top$. Set
+\[
+V(\bm x)=\norm{\bm x-\bm x^\star}_2^2.
+\]
+
+The natural associated SDE is
+\[
+d\bm Z_t=-\bm h(\bm Z_t)\,dt
++\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t.
+\]
+Its generator gives
+\[
+\mathcal L_tV(\bm x)
+=-2(\bm x-\bm x^\star)^\top\bm h(\bm x)
++\alpha(t)\operatorname{tr}A(\bm x)
+\leq-2\mu V(\bm x)+\nu^2\alpha(t).
+\]
+Thus the SDE envelope is
+\[
+P_{s,t}V(\bm x)\leq e^{-2\mu(t-s)}V(\bm x)
++\nu^2\int_s^te^{-2\mu(t-r)}\alpha(r)\,dr.
+\]
+No gradient structure is used here. Strong monotonicity alone supplies the
+continuous-time contraction, so the usual Robbins--Monro mean-square rate is
+already visible in the continuous stochastic model.
+
+\subsubsection{The order-two modified equation}
+
+Put $\bm b=-\bm h$. The generic V3 correction
+$\bm b_1=-\frac12D\bm b\,\bm b$ satisfies
+$D\bm b\,\bm b=D\bm h\,\bm h$. The order-two modified equation is therefore
+\begin{equation}\label{eq:v3-monotone-sme2}
+d\bm Z_t=-\left[\bm h(\bm Z_t)
++\frac{\alpha(t)}2D\bm h(\bm Z_t)\bm h(\bm Z_t)\right]dt
++\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t.
+\end{equation}
+Write $P^{(2)}_{s,t}$ for its evolution family. This is the generic V3
+order-two SME specialized to strongly monotone root finding.
+
+\begin{lemma}[Strongly monotone SME2 Lyapunov inequality]\label{lem:v3-monotone-sme2-dissipation}
+For $\bm e=\bm x-\bm x^\star$, the generator of
+\eqref{eq:v3-monotone-sme2} satisfies
+\[
+\mathcal L_t^{(2)}V(\bm x)
+\leq-\{2\mu-L^2\alpha(t)\}V(\bm x)+\nu^2\alpha(t).
+\]
+\end{lemma}
+\Beginproof{}
+The exact calculation is
+\[
+\mathcal L_t^{(2)}V
+=-2\bm e^\top\bm h(\bm x)
+-\alpha(t)\bm e^\top D\bm h(\bm x)\bm h(\bm x)
++\alpha(t)\operatorname{tr}A(\bm x).
+\]
+Differentiability and $L$-Lipschitzness give
+$\norm{D\bm h(\bm x)}\leq L$ and
+$\norm{\bm h(\bm x)}\leq L\norm{\bm e}_2$. Hence
+$|\bm e^\top D\bm h\,\bm h|\leq L^2\norm{\bm e}_2^2$, while strong
+monotonicity and the trace bound handle the other terms.
+\Endproof
+
+The SME2 correction is not sign-definite in general. Indeed, in $\mathbb R^2$
+take
+\[
+\bm h(\bm x)=B\bm x,\qquad B=\mu I+\omega J,\qquad
+J=\begin{pmatrix}0&-1\\1&0\end{pmatrix}.
+\]
+Then $\bm x^\top B\bm x=\mu\norm{\bm x}_2^2$, but
+\[
+B^2=(\mu^2-\omega^2)I+2\mu\omega J,\qquad
+\bm x^\top B^2\bm x=(\mu^2-\omega^2)\norm{\bm x}_2^2.
+\]
+For $\omega>\mu$ this is negative, so the SME2 correction need not improve
+contraction.
+
+Define
+\[
+\lambda_2(t)=2\mu-L^2\alpha(t),\qquad
+R_2(s,t)=\exp\left\{-2\mu(t-s)+L^2\int_s^t\alpha(r)\,dr\right\}.
+\]
+Assume $L^2\alpha_0<2\mu$, so $\lambda_2(t)>0$. For harmonic stepsizes,
+$\alpha_n=a/(n+n_0)$, the piecewise-constant physical-time interpolation
+satisfies
+\[
+\int_{t_m}^{t_n}\alpha(r)\,dr
+=\sum_{k=m}^{n-1}\alpha_k^2.
+\]
+Since $\sum_k\alpha_k^2<\infty$,
+\[
+R_2(s,t)\leq C e^{-2\mu(t-s)}.
+\]
+Thus the SME2 correction changes only a multiplicative constant and does not
+change the sharp contraction exponent $2\mu$.
+The $O(\alpha(t))$ loss is integrable in physical time, so
+Corollary~\ref{cor:integrable-perturbed-contraction} gives the same leading
+exponent $2\mu$.
+
+For the primitive SME2 result below, assume in addition that $\bm h\in C^4$,
+is globally $L$-Lipschitz and $\mu$-strongly monotone, and that, with
+\[
+\bm c(\bm x)=D\bm h(\bm x)\bm h(\bm x),
+\]
+$D^2\bm h,D^3\bm h,D\bm c,D^2\bm c,D^3\bm c$ are globally bounded. Assume
+that $\sigma$ is globally Lipschitz and uniformly bounded, and that
+$D\sigma,D^2\sigma,D^3\sigma$ are globally bounded. These are sufficient,
+not minimal, regularity conditions. Finally assume
+\[
+\E[\norm{\bm\xi_{n+1}}_2^4\mid\mathcal F_n]\leq\kappa_4,\qquad
+\E\norm{\bm X_0-\bm x^\star}_2^4<\infty.
+\]
+These are explicit sufficient conditions, not minimal ones.
+
+\begin{lemma}[Fourth-moment stability for strongly monotone SA]\label{lem:v3-monotone-fourth-moment}
+With $W_4(\bm x)=1+\norm{\bm x-\bm x^\star}_2^4$,
+\[
+\sup_n\E W_4(\bm X_n)<\infty,
+\qquad
+\E[W_4(\bm X_k)\mid\mathcal F_m]
+\leq C_TW_4(\bm X_m)
+\]
+on every fixed physical-time window.
+\end{lemma}
+\Beginproof{}
+Writing $\bm e_n=\bm X_n-\bm x^\star$, strong monotonicity and Lipschitzness
+give
+\[
+\norm{\bm e_n-\alpha_n\bm h(\bm X_n)}_2^2
+\leq(1-2\mu\alpha_n+L^2\alpha_n^2)\norm{\bm e_n}_2^2.
+\]
+Set $\bm y_n=\bm e_n-\alpha_n\bm h(\bm X_n)$, so that
+$\bm e_{n+1}=\bm y_n-\alpha_n\bm\xi_{n+1}$. For sufficiently small
+$\alpha_0$, expand
+\[
+\begin{aligned}
+\norm{\bm y-\alpha\bm\xi}_2^4={}&
+\norm{\bm y}_2^4-4\alpha\norm{\bm y}_2^2\bm y^\top\bm\xi
+ +2\alpha^2\norm{\bm y}_2^2\norm{\bm\xi}_2^2\\
+&+4\alpha^2(\bm y^\top\bm\xi)^2
+ -4\alpha^3(\bm y^\top\bm\xi)\norm{\bm\xi}_2^2
+ +\alpha^4\norm{\bm\xi}_2^4.
+\end{aligned}
+\]
+Conditional centering removes the linear term, but not the cubic term. The
+remaining terms, including the cubic term, are bounded using the conditional
+second and fourth moments and Young's inequality, giving
+\[
+\E[\norm{\bm e_{n+1}}_2^4\mid\mathcal F_n]
+\leq(1-c\alpha_n)\norm{\bm e_n}_2^4+C\alpha_n.
+\]
+Iteration gives the uniform bound. The weaker one-step inequality
+\[
+\E[W_4(\bm X_{k+1})\mid\mathcal F_k]
+\leq(1+C\alpha_k)W_4(\bm X_k)
+\]
+and discrete Gronwall give the fixed-window conditional bound. This recursion
+is used only for the approximation weight, not to generate the final rate.
+\Endproof
+
+\begin{lemma}[Primitive backward regularity for monotone SME2]\label{lem:v3-monotone-backward-regularity}
+For $u_{s,t}(\bm x)=P^{(2)}_{s,t}V(\bm x)$ and fixed $T$,
+\[
+\norm{D^ju_{s,t}(\bm x)}
+\leq C_T\{1+\norm{\bm x-\bm x^\star}_2\},
+\qquad j=1,2,3,
+\]
+whenever $0\leq t-s\leq T+1$.
+\end{lemma}
+\Beginproof{}
+Write the SME2 drift as
+$\bm a_r(\bm x)=-\bm h(\bm x)-\frac r2D\bm h(\bm x)\bm h(\bm x)$,
+$0\leq r\leq\alpha_0$. The primitive assumptions uniformly control its
+spatial derivatives through order three and those of $\sigma$. Differentiating
+the stochastic flow with respect to its initial condition gives the usual
+first-, second-, and third-order variation equations. Their coefficients are
+bounded, so Gronwall and the corresponding moment estimates give
+\[
+\E\norm{D_{\bm x}\bm Z_t^{s,\bm x}}^p
+ +\E\norm{D_{\bm x}^2\bm Z_t^{s,\bm x}}^p
+ +\E\norm{D_{\bm x}^3\bm Z_t^{s,\bm x}}^p
+\leq C_{T,p}.
+\]
+Since $DV(\bm z)=2(\bm z-\bm x^\star)$, $D^2V=2I$, and $D^3V=0$, the
+SME2 envelope and the flow chain rule yield the stated bound. This is a
+primitive verification, not an assertion from generic smoothness alone.
+\Endproof
+
+The fixed-window SME moment condition required by the generic second-order
+approximation theorem also holds. Indeed, $\bm h$ has linear growth because it
+is globally Lipschitz and $\bm h(\bm x^\star)=0$, while $D\bm h$ is bounded by
+$L$; hence $D\bm h(\bm x)\bm h(\bm x)$ and
+$\bm a_r(\bm x)=-\bm h(\bm x)-\frac r2D\bm h(\bm x)\bm h(\bm x)$ have linear
+growth uniformly for $0\leq r\leq\alpha_0$. Also $\sigma$ is uniformly
+bounded because $\norm{\sigma(\bm x)}_F^2=\operatorname{tr}A(\bm x)\leq\nu^2$.
+A standard Itô--BDG--Gronwall estimate gives
+\[
+\boxed{\E\left[W_4(\bm Z_t^{s,\bm x})\right]
+\leq C_TW_4(\bm x),\qquad 0\leq t-s\leq T+1.}
+\]
+This supplies the analogous fixed-window SME moments required by the generic
+order-two approximation theorem.
+
+\noindent\emph{Finite-window approximation.}
+\begin{proposition}[Second-order window approximation for strongly monotone SA]\label{prop:v3-monotone-sme2-window}
+Under the primitive assumptions, if $0\leq t_n-t_m\leq T$, then
+\[
+\left|\E[V(\bm X_n)\mid\mathcal F_m]
+-P^{(2)}_{t_m,t_n}V(\bm X_m)\right|
+\leq C_T\alpha_m^2W_4(\bm X_m).
+\]
+In particular,
+\[
+\boxed{\text{SME2 tracking residual}=O(\alpha_m^2).}
+\]
+\end{proposition}
+\Beginproof{}
+The backward-regularity lemma gives $q=1$, while
+$\bm H_{n+1}=-\bm h(\bm X_n)-\bm\xi_{n+1}$ satisfies
+\[
+\E[\norm{\bm H_{n+1}}_2^4\mid\mathcal F_n]
+\leq CW_4(\bm X_n).
+\]
+The fourth-moment lemma supplies the required fixed-window weight control.
+Apply the generic V3 second-order finite-window SME proposition.
+\Endproof
+
+\noindent\emph{Transfer.}
+\begin{theorem}[Strongly monotone Robbins--Monro through the order-two SME]\label{thm:v3-strongly-monotone-sme2-rate}
+Under the preceding primitive assumptions, let
+$\alpha_n=a/(n+n_0)$, with $n_0$ sufficiently large to meet the
+small-step assumptions,
+\[
+\E\norm{\bm X_n-\bm x^\star}_2^2
+=\begin{cases}
+O(n^{-1}),&2\mu a>1,\\
+O((\log n)/n),&2\mu a=1,\\
+O(n^{-2\mu a}),&2\mu a<1.
+\end{cases}
+\]
+\end{theorem}
+\Beginproof{}
+Use the SME2 generator envelope, its exact cocycle $R_2$, and the comparison
+$R_2(s,t)\leq Ce^{-2\mu(t-s)}$. The second-order window proposition gives
+$r_m=O(\alpha_m^2)$ with zero multiplicative error. The existing weighted
+finite-window transfer estimate then has the same harmonic convolution as an
+exponential kernel of rate $2\mu$: the SME2 forcing is $O(\alpha)$ and the
+tracking residual is $O(\alpha^2)$. Hence the three regimes follow, with the
+threshold $2\mu a=1$. The fourth-moment recursion is used only for moment and
+approximation control, not to derive this rate.
+Up to constants, the three contributions are explicitly
+\[
+\boxed{\begin{aligned}
+\E V(\bm X_n)\leq C\Bigg[{}
+&e^{-2\mu t_n}\E V(\bm X_0)
+ +\int_0^{t_n}e^{-2\mu(t_n-s)}\alpha(s)\,ds\\
+&+\sum_j e^{-2\mu(t_n-t_{m_{j+1}})}\alpha_{m_j}^2
+\Bigg].
+\end{aligned}}
+\]
+The first term is the deterministic transient, the second is the SME2
+stochastic forcing, and the third is the finite-window SME2 tracking residual.
+\Endproof
+
+\[
+\boxed{O(\alpha)\ \text{SDE stochastic forcing}
+\quad+\quad O(\alpha^2)\ \text{SME2 tracking residual}.}
+\]
+If $2\mu a>1$, the leading $O(n^{-1})$ term is the SDE stochastic forcing and
+the SME2 tracking term is lower order. At equality the SDE contributes
+$O((\log n)/n)$ and the approximation contribution is no larger than
+$O(n^{-1})$. If $2\mu a<1$, both effects may propagate with the slower
+transient $O(n^{-2\mu a})$. The natural SDE gives the cleanest contraction
+and requires weaker regularity. The order-two SME preserves the same
+finite-time exponent while reducing the finite-window approximation from
+first to second order.
+
+No potential function is needed in this application, and $\bm h$ need not be
+a gradient. Strong monotonicity alone generates the continuous-time
+contraction. The order-two SME therefore extends the construction beyond
+stochastic gradient descent, while discrete estimates are used only for
+moment and approximation control.
+
+\end{reviewedit}
+
+\section{Cocoercive and nonexpansive stochastic approximation}\label{sec:v3-cocoercive}
+
+This application deliberately contrasts with the contractive fixed-point
+example below. Strict contraction gives a last-iterate endpoint rate, whereas
+cocoercivity and nonexpansiveness give accumulated residual dissipation.
+
+\noindent\emph{Continuous model.}
+Let $\bm F:\mathbb R^d\to\mathbb R^d$ have a root $\bm x^\star$ and, for
+$\beta>0$, be $\beta$-cocoercive:
+\[
+\langle\bm F(\bm x)-\bm F(\bm y),\bm x-\bm y\rangle
+\geq\beta\norm{\bm F(\bm x)-\bm F(\bm y)}_2^2.
+\]
+Thus $\bm F$ is $1/\beta$-Lipschitz. Consider
+\[
+\bm X_{n+1}=\bm X_n-\alpha_n\{\bm F(\bm X_n)+\bm\xi_{n+1}\},
+\]
+with
+\[
+\E[\bm\xi_{n+1}\mid\mathcal F_n]=0,
+\qquad
+\E[\bm\xi_{n+1}\bm\xi_{n+1}^{\top}\mid\mathcal F_n]
+=A(\bm X_n),
+\qquad \operatorname{tr}A(\bm x)\leq\nu^2.
+\]
+Assume $\bm F(\bm x^\star)=0$, let
+$A(\bm x)=\sigma(\bm x)\sigma(\bm x)^\top$, and suppose that $\sigma$ is
+globally Lipschitz with
+\(\operatorname{tr}A(\bm x)\leq\nu^2\). Since
+\(\norm{\sigma(\bm x)}_F^2=\operatorname{tr}A(\bm x)\leq\nu^2\), the
+diffusion factor is uniformly bounded. Hence the natural SDE is globally well
+posed and has the required second-moment increment bounds. Assume also a finite
+initial second moment. Set
+\[
+V(\bm x)=\tfrac12\norm{\bm x-\bm x^\star}_2^2,
+\qquad W(\bm x)=1+V(\bm x).
+\]
+The natural SDE is
+\[
+d\bm Z_t=-\bm F(\bm Z_t)\,dt
++\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t,
+\qquad A=\sigma\sigma^\top.
+\]
+Its generator satisfies
+\[
+\begin{aligned}
+\mathcal L_tV(\bm x)
+&=-\langle\bm x-\bm x^\star,\bm F(\bm x)\rangle
+ +\frac{\alpha(t)}2\operatorname{tr}A(\bm x)\\
+&\leq-\beta\norm{\bm F(\bm x)}_2^2
+ +\frac{\nu^2}{2}\alpha(t).
+\end{aligned}
+\]
+With $\Phi(\bm x)=\beta\norm{\bm F(\bm x)}_2^2$, the accumulated-dissipation
+lemma supplies the continuous convergence mechanism.
+
+\noindent\emph{Finite-window approximation.}
+The exact quadratic identity is
+\[
+\begin{aligned}
+\E[V(\bm X_{k+1})\mid\mathcal F_k]
+={}&V(\bm X_k)
+-\alpha_k\langle\bm X_k-\bm x^\star,\bm F(\bm X_k)\rangle\\
+&+\frac{\alpha_k^2}{2}
+ \{\norm{\bm F(\bm X_k)}_2^2+\operatorname{tr}A(\bm X_k)\}.
+\end{aligned}
+\]
+If $\alpha_k\leq2\beta$, cocoercivity gives
+\[
+\E[V(\bm X_{k+1})\mid\mathcal F_k]
+\leq V(\bm X_k)+\frac{\nu^2}{2}\alpha_k^2.
+\]
+This recursion is used only for moment and approximation-weight control, not
+to generate the residual rate.
+
+\begin{proposition}[Direct cocoercive endpoint and running-cost comparisons]
+\label{prop:v3-cocoercive-comparisons}
+Put $h=\alpha_k$ and
+$H(\bm x)=\langle\bm x-\bm x^\star,\bm F(\bm x)\rangle$. Then
+\begin{equation}
+\left|\E[V(\bm X_{k+1})\mid\mathcal F_k]
+ -P_{t_k,t_{k+1}}V(\bm X_k)\right|
+\leq C\alpha_k^2W(\bm X_k),
+\label{eq:v3-cocoercive-endpoint-comparison}
+\end{equation}
+and, with $\Phi=\beta\norm{\bm F}^2$,
+\begin{equation}
+\left|\alpha_k\Phi(\bm X_k)
+ -\mathcal C_{t_k,t_{k+1}}\Phi(\bm X_k)\right|
+\leq C\alpha_k^2W(\bm X_k).
+\label{eq:v3-cocoercive-running-cost-comparison}
+\end{equation}
+\end{proposition}
+\Beginproof{}
+For the SDE started from $\bm x$, write
+\[
+\bm Z_s-\bm x=-\int_0^s\bm F(\bm Z_r)\,dr
+ +\sqrt h\int_0^s\sigma(\bm Z_r)\,d\bm B_r,
+\qquad 0\leq s\leq h.
+\]
+Global Lipschitzness of $\bm F$, $\bm F(\bm x^\star)=0$, and boundedness of
+$\sigma$ give, by Cauchy--Schwarz and It\^o isometry,
+\[
+\E\norm{\bm Z_s-\bm x}_2^2
+\leq C\{s^2V(\bm x)+hs\},
+\qquad
+\E\norm{\bm Z_s-\bm x}_2
+\leq C\{s\sqrt{V(\bm x)}+\sqrt{hs}\}.
+\]
+Moreover,
+\[
+|H(\bm z)-H(\bm x)|
+\leq C\{1+\norm{\bm z-\bm x^\star}_2
+ +\norm{\bm x-\bm x^\star}_2\}\norm{\bm z-\bm x}_2,
+\]
+and global Lipschitzness and boundedness of $\sigma$ imply
+$|\operatorname{tr}A(\bm z)-\operatorname{tr}A(\bm x)|
+\leq C\norm{\bm z-\bm x}_2$. Dynkin's formula gives
+\[
+P_{t_k,t_{k+1}}V(\bm x)-V(\bm x)
+=\int_0^h\E\left[-H(\bm Z_s)
+ +\frac h2\operatorname{tr}A(\bm Z_s)\right]ds.
+\]
+Comparing this with the exact stochastic-approximation identity above, using
+$h^2\norm{\bm F(\bm x)}_2^2\leq Ch^2V(\bm x)$ and the increment bounds,
+shows that the endpoint difference is at most $Ch^2W(\bm x)$. Finally,
+\[
+|\Phi(\bm z)-\Phi(\bm x)|
+\leq C\{1+\norm{\bm z-\bm x^\star}_2
+ +\norm{\bm x-\bm x^\star}_2\}\norm{\bm z-\bm x}_2.
+\]
+Integrating its expectation over $0\leq s\leq h$ gives the running-cost
+bound. No backward Kolmogorov regularity is used.
+\Endproof
+
+\noindent\emph{Transfer.}
+\begin{theorem}[Cocoercive stochastic approximation through SDE dissipation]
+\label{thm:v3-cocoercive-rate}
+Define
+\[
+S_{1,N}=\sum_{k=0}^{N-1}\alpha_k,
+\qquad S_{2,N}=\sum_{k=0}^{N-1}\alpha_k^2,
+\]
+and sample $K$ independently of the trajectory according to
+\[
+\mathbb P(K=k)=\frac{\alpha_k}{S_{1,N}},
+\qquad 0\leq k<N.
+\]
+Under the displayed assumptions, including $\alpha_k\leq2\beta$,
+\[
+\beta\sum_{k<N}\alpha_k\E\lVert\bm F(\bm X_k)\rVert_2^2
+\leq C\left[\E V(\bm X_0)
+ +(1+\E V(\bm X_0))S_{2,N}+S_{2,N}^2\right],
+\]
+and consequently
+\[
+\boxed{
+\E\lVert\bm F(\bm X_K)\rVert_2^2
+\leq\frac{C}{\beta S_{1,N}}
+\left[\E V(\bm X_0)
+ +(1+\E V(\bm X_0))S_{2,N}+S_{2,N}^2\right].
+}
+\]
+\end{theorem}
+\Beginproof{}
+The quadratic recursion gives
+\[
+\E W(\bm X_k)\leq1+\E V(\bm X_0)+\frac{\nu^2}{2}S_{2,N},
+\qquad k<N.
+\]
+Proposition~\ref{prop:v3-cocoercive-comparisons} therefore verifies
+\eqref{eq:v3-local-dissipation-comparison} with $d_k\leq C\alpha_k^2$.
+Apply the SDE dissipation-transfer theorem, take expectations, and use the
+continuous forcing $g(t)=\nu^2\alpha(t)/2$. The comparison-error sum is
+bounded by $C(1+\E V(\bm X_0)+S_{2,N})S_{2,N}$, which gives the first display.
+Divide by $\beta S_{1,N}$ and use the law of $K$ for the second.
+\Endproof
+
+\begin{corollary}[Finite-horizon cocoercive residual rate]
+\label{cor:v3-cocoercive-finite-horizon}
+If $\alpha_k=a/\sqrt N$ for $0\leq k<N$ and $a/\sqrt N\leq2\beta$, then
+\[
+S_{1,N}=a\sqrt N,\qquad S_{2,N}=a^2,
+\qquad
+\E\lVert\bm F(\bm X_K)\rVert_2^2=O(N^{-1/2}).
+\]
+\end{corollary}
+
+\begin{corollary}[Nonexpansive fixed-point residual]
+\label{cor:v3-nonexpansive-fixed-point}
+Suppose that $T$ is nonexpansive,
+\[
+\lVert T(\bm x)-T(\bm y)\rVert_2\leq\lVert\bm x-\bm y\rVert_2,
+\]
+and has a fixed point $\bm x^\star$. Then $\bm F=I-T$ is $1/2$-cocoercive,
+because
+\[
+\boxed{
+\langle\bm F(\bm x)-\bm F(\bm y),\bm x-\bm y\rangle
+\geq\frac12\lVert\bm F(\bm x)-\bm F(\bm y)\rVert_2^2.
+}
+\]
+Consequently, under the preceding theorem's regularity and noise assumptions
+for this residual, the noisy stochastic Krasnosel'skii--Mann iteration
+\[
+\bm X_{n+1}=\bm X_n+\alpha_n\{T(\bm X_n)-\bm X_n+\bm\xi_{n+1}\}
+\]
+with $\alpha_k=a/\sqrt N$ gives
+\[
+\boxed{\E\lVert\bm X_K-T(\bm X_K)\rVert_2^2=O(N^{-1/2}).}
+\]
+Here the sign change in the noise identifies the iteration with the
+cocoercive recursion. Strict contraction, as in S4, gives a last-iterate
+endpoint rate; nonexpansiveness gives residual dissipation through S5.
+\end{corollary}
+\Beginproof{}
+Writing $\bm u=\bm x-\bm y$ and
+$\bm v=T(\bm x)-T(\bm y)$, one has
+\[
+\langle\bm u-\bm v,\bm u\rangle
+ -\frac12\lVert\bm u-\bm v\rVert_2^2
+=\frac12\{\lVert\bm u\rVert_2^2-\lVert\bm v\rVert_2^2\}\geq0.
+\]
+Apply Theorem~\ref{thm:v3-cocoercive-rate} with $\beta=1/2$.
+\Endproof
+
+\begin{remark}
+S5 is an accumulated-dissipation instance of the common proof template: the
+continuous SDE supplies residual dissipation, direct endpoint and running-cost
+comparisons supply finite-window tracking, and the transfer theorem supplies
+the randomized-iterate bound. It does not claim last-iterate convergence for a
+merely nonexpansive map.
+\end{remark}
+
+\section{Stochastic mirror descent through dual SDE dissipation}\label{sec:v3-mirror-descent}
+
+This is the principal non-Euclidean illustration of the accumulated-dissipation
+transfer architecture. The analysis is deliberately confined to a compact
+primal domain and a smooth dual potential.
+
+\noindent\emph{Continuous model.}
+Let $\mathcal X\subset\mathbb R^d$ be compact and convex, and let $h$ be a
+$\kappa$-strongly convex distance-generating function on $\mathcal X$, extended
+by $+\infty$ outside $\mathcal X$ when defining its conjugate.
+Assume that its conjugate satisfies
+\[
+h^\star\in C^2,\qquad
+0\preceq\nabla^2h^\star(\bm y)\preceq\kappa^{-1}I,
+\]
+and put $Q(\bm y)=\nabla h^\star(\bm y)\in\mathcal X$. Let $f$ be convex and
+differentiable on $\mathcal X$ with Lipschitz gradient, and let $\bm x^\star$
+minimize $f$ on $\mathcal X$. Consider the dual recursion
+\[
+\bm Y_{n+1}=\bm Y_n-\alpha_n\bm G_{n+1},
+\qquad \bm X_n=Q(\bm Y_n),
+\]
+where
+\[
+\E[\bm G_{n+1}\mid\mathcal F_n]=\nabla f(\bm X_n),
+\qquad
+\operatorname{Cov}(\bm G_{n+1}\mid\mathcal F_n)=A(\bm X_n),
+\qquad \operatorname{tr}A(\bm x)\leq\nu^2.
+\]
+Assume a uniformly bounded conditional second moment for $\bm G_{n+1}$ and
+$A=\sigma\sigma^\top$, where $\sigma$ is Lipschitz on $\mathcal X$.
+These are sufficient conditions for the dual SDE and the direct comparisons
+below; no claim of minimality is made.
+
+Since $0\preceq\nabla^2h^\star\preceq\kappa^{-1}I$, $Q=\nabla h^\star$ is
+globally $1/\kappa$-Lipschitz. Hence $\nabla f\circ Q$ and $\sigma\circ Q$ are
+globally Lipschitz in the dual variable, while compactness of $\mathcal X$
+makes them bounded.
+
+Define the Fenchel coupling
+\[
+V(\bm y)=h^\star(\bm y)-\langle\bm y,\bm x^\star\rangle+h(\bm x^\star).
+\]
+Fenchel's inequality gives $V\geq0$, while
+\[
+\nabla V(\bm y)=Q(\bm y)-\bm x^\star,
+\qquad
+\nabla^2V(\bm y)=\nabla^2h^\star(\bm y).
+\]
+The dual SDE is
+\[
+\boxed{
+d\bm Y_t=-\nabla f(Q(\bm Y_t))\,dt
+ +\sqrt{\alpha(t)}\,\sigma(Q(\bm Y_t))\,d\bm B_t.
+}
+\]
+Its generator satisfies
+\[
+\begin{aligned}
+\mathcal L_tV(\bm y)
+={}&-\langle Q(\bm y)-\bm x^\star,
+ \nabla f(Q(\bm y))\rangle\\
+&+\frac{\alpha(t)}2A(Q(\bm y)):\nabla^2h^\star(\bm y)\\
+\leq{}&-[f(Q(\bm y))-f^\star]
+ +\frac{\nu^2}{2\kappa}\alpha(t).
+\end{aligned}
+\]
+Here the last inequality uses convexity and the Hessian bound. Thus set
+\[
+\Phi(\bm y)=f(Q(\bm y))-f^\star.
+\]
+The accumulated-dissipation lemma supplies the continuous-time convergence
+mechanism.
+
+\noindent\emph{Finite-window approximation.}
+The bounded Hessian of $V$ and the uniformly bounded conditional second moment
+of the oracle give the direct endpoint comparison
+\begin{equation}
+\left|\E[V(\bm Y_{k+1})\mid\mathcal F_k]
+ -P_{t_k,t_{k+1}}V(\bm Y_k)\right|
+\leq C\alpha_k^2.
+\label{eq:v3-mirror-endpoint-comparison}
+\end{equation}
+To see this directly, put $h_k=\alpha_k$. Taylor's formula with bounded
+$\nabla^2V$, applied conditionally on $\mathcal F_k$, gives
+\[
+\E[V(\bm Y_{k+1})\mid\mathcal F_k]
+=V(\bm Y_k)-h_k\langle\nabla V(\bm Y_k),
+ \nabla f(Q(\bm Y_k))\rangle+O(h_k^2).
+\]
+The remainder is conditional $O(h_k^2)$ by the uniformly bounded conditional
+second moment of $\bm G_{k+1}$.
+For the SDE, Dynkin's formula gives the same first-order term, while the
+bounded Hessian and bounded covariance make its diffusion contribution
+$O(h_k^2)$; the Lipschitz drift and bounded coefficients make the drift
+variation over the step $O(h_k^2)$. This proves
+\eqref{eq:v3-mirror-endpoint-comparison} without backward regularity.
+
+Since $\mathcal X$ is compact and $f\circ Q$ is Lipschitz and bounded,
+\[
+\left|\alpha_k\Phi(\bm Y_k)
+ -\mathcal C_{t_k,t_{k+1}}\Phi(\bm Y_k)\right|
+\leq C\alpha_k^2.
+\]
+Indeed, the dual SDE increment is $O(\sqrt{\alpha_ks})$ in mean on a step,
+so the Lipschitz running-cost difference integrates to $O(\alpha_k^2)$.
+The two comparisons verify the existing local running-cost criterion with
+$d_k=O(\alpha_k^2)$.
+
+\noindent\emph{Transfer.}
+\begin{theorem}[Stochastic mirror descent through dual SDE dissipation]
+\label{thm:v3-mirror-descent-rate}
+Define
+\[
+S_{1,N}=\sum_{k<N}\alpha_k,
+\qquad S_{2,N}=\sum_{k<N}\alpha_k^2,
+\qquad
+\overline{\bm X}_N=\frac1{S_{1,N}}\sum_{k<N}\alpha_k\bm X_k.
+\]
+Under the displayed assumptions,
+\[
+\sum_{k<N}\alpha_k\E[f(\bm X_k)-f^\star]
+\leq \E V(\bm Y_0)+CS_{2,N},
+\]
+and
+\[
+\boxed{
+\E[f(\overline{\bm X}_N)-f^\star]
+\leq\frac{\E V(\bm Y_0)+CS_{2,N}}{S_{1,N}}.
+}
+\]
+If $\alpha_k=a/\sqrt N$ for $0\leq k<N$, then
+\[
+\boxed{\E[f(\overline{\bm X}_N)-f^\star]=O(N^{-1/2}).}
+\]
+\end{theorem}
+\Beginproof{}
+Apply the SDE dissipation-transfer theorem with
+$g(t)=\nu^2\alpha(t)/(2\kappa)$ and the two local comparisons above. Since
+$d_k=O(\alpha_k^2)$, summing the transferred inequality gives the first
+display. Convexity of $f$ gives
+\[
+f(\overline{\bm X}_N)-f^\star
+\leq\frac1{S_{1,N}}\sum_{k<N}\alpha_k
+\{f(\bm X_k)-f^\star\},
+\]
+which proves the second display. For the constant finite-horizon steps,
+$S_{1,N}=a\sqrt N$ and $S_{2,N}=a^2$, giving the stated rate.
+\Endproof
+
+\begin{remark}
+This is a clean non-Euclidean instance of the common proof template: the dual
+SDE supplies Fenchel-coupling dissipation, direct comparisons supply
+finite-window tracking, and transfer yields the weighted primal-average rate.
+The result does not cover arbitrary nonsmooth mirror maps, hard Euclidean
+projection, or unbounded domains without additional moment assumptions.
+\end{remark}
+
+\section{Stochastic heavy ball}\label{sec:v3-heavy-ball}
+\begin{reviewedit}{V3-PASS2-HB}
+\noindent\emph{Continuous model.}
+Let $f\in C^2(\R^d)$ be $\mu$-strongly convex with $L$-Lipschitz gradient,
+$\eta=\sqrt\mu$, and consider
+\[
+\bm X_{n+1}=\bm X_n+\alpha_n\bm V_n,\qquad
+\bm V_{n+1}=\bm V_n-\alpha_n\{\eta\bm V_n+\nabla f(\bm X_n)+\bm\zeta_{n+1}\}.
+\]
+Assume centered conditional noise with covariance $\Sigma(\bm X_n,\bm V_n)$,
+$\tr\Sigma\leq\varsigma^2$, a regular rectangular factor satisfying the globally
+Lipschitz and growth conditions invoked in Proposition~\ref{prop:v3-primitive-window-verification},
+and finite initial
+Lyapunov moment. For finite-window validation assume the finite-window
+backward-regularity condition for the phase-space backward functions
+associated with $W$, together with the conditional second-moment condition in
+Proposition~\ref{prop:v3-primitive-window-verification}. No Markov assumption
+is added, and no ellipticity assumption is made. With
+\[
+W(\bm x,\bm v)=f(\bm x)-f(\bm x^\star)+\tfrac12\norm{\bm v}_2^2
+ +\tfrac\eta2(\bm x-\bm x^\star)^\top\bm v
+ +\tfrac\mu4\norm{\bm x-\bm x^\star}_2^2,
+\]
+put $\bm y=\bm x-\bm x^\star$ and $\eta=\sqrt\mu$. Then
+\[
+W=F(\bm x)+\frac12\norm{\bm v+\eta\bm y/2}_2^2
++\frac{\mu}{8}\norm{\bm y}_2^2,\qquad
+F(\bm x)=f(\bm x)-f(\bm x^\star).
+\]
+For the associated SDE, $d\bm X_t=\bm V_tdt$,
+$d\bm V_t=-\{\eta\bm V_t+\nabla f(\bm X_t)\}dt+\sqrt{\alpha(t)}\sigma d\bm B_t$,
+and its drift calculation gives
+\[
+\nabla W^\top\bm b
+=-\frac{\eta}{2}\norm{\bm v}_2^2
+-\frac{\eta}{2}\bm y^\top\nabla f(\bm x).
+\]
+Strong convexity and the Hessian contribution give
+\[
+\mathcal L_tW+\frac{\eta}{2}W
+\leq-\frac{\eta}{8}
+\{\norm{\bm v}_2^2+\norm{\bm v-\eta\bm y}_2^2\}
++\frac{\alpha(t)}2\tr\Sigma.
+\]
+Hence
+\[
+\mathcal L_tW
+\leq-\frac{\sqrt\mu}{2}W
++\frac{\varsigma^2}{2}\alpha(t).
+\]
+Therefore
+\begin{equation}\label{eq:v3-hb-envelope}
+P_{s,t}W(\bm z)\leq e^{-\lambda_{\rm HB}(t-s)}W(\bm z)
+ +\tfrac12\varsigma^2\int_s^te^{-\lambda_{\rm HB}(t-u)}\alpha(u)\,du.
+\end{equation}
+The conditional verification proposition gives
+\[
+\left|\E[W(\bm X_n,\bm V_n)\mid\mathcal F_m]
+-P_{t_m,t_n}W(\bm X_m,\bm V_m)\right|
+\leq C_T\alpha_m\mathcal W(\bm X_m,\bm V_m),\qquad
+\mathcal W\leq c_0+c_1W,
+\]
+so $\epsilon_m,r_m=O(\alpha_m)$.
+\noindent\emph{Finite-window approximation and transfer.}
+\begin{theorem}[V3 stochastic heavy-ball rate]\label{thm:v3-heavy-ball-rate}
+For $\alpha_n=a/(n+n_0)$ with $a,n_0>0$,
+\[
+\E W(\bm X_n,\bm V_n)=\begin{cases}
+O(n^{-1}),&\sqrt\mu a/2>1,\\
+O((\log n)/n),&\sqrt\mu a/2=1,\\
+O(n^{-\sqrt\mu a/2}),&\sqrt\mu a/2<1.
+\end{cases}
+\]
+Moreover $\E[f(\bm X_n)-f(\bm x^\star)]\leq\E W$ and
+$\E\norm{\bm X_n-\bm x^\star}_2^2\leq(8/\mu)\E W$.
+\end{theorem}
+\Beginproof{}
+Integrate the SDE inequality, invoke finite-window approximation, and apply
+harmonic inheritance. No discrete scalar-product rate proof is used.
+\Endproof
+\end{reviewedit}
+
+\section{Nonnormal linear stochastic approximation}\label{sec:v3-linear-sa}
+\begin{reviewedit}{V3-PASS2-LINEAR-SA}
+\noindent\emph{Continuous model.}
+Consider $\bm X_{n+1}=\bm X_n+\alpha_n(B\bm X_n+\bm\xi_{n+1})$, where $B$ is
+Hurwitz and $\E[\bm\xi_{n+1}\mid\mathcal F_n]=0$,
+$\E[\bm\xi_{n+1}\bm\xi_{n+1}^\top\mid\mathcal F_n]=\Sigma$ for fixed
+positive-semidefinite $\Sigma$. The noise need not be Gaussian. This fixed-
+covariance restriction is used for the explicit V3 calculation; the broader
+state-dependent version remains in frozen V2.
+
+Let $M\succ0$ solve $B^\top M+MB=-I$, let $V(\bm x)=\bm x^\top M\bm x$,
+$p_{\min}=\lambda_{\min}(M)$, $p_{\max}=\lambda_{\max}(M)$,
+$\lambda_B=1/p_{\max}$, and $\kappa_B=\tr(M\Sigma)$. For
+$d\bm Z_t=B\bm Z_tdt+\sqrt{\alpha(t)}\sigma d\bm B_t$ with
+$\sigma\sigma^\top=\Sigma$,
+\begin{equation}\label{eq:v3-linear-envelope}
+\mathcal L_tV(\bm x)=-\norm{\bm x}_2^2+\alpha(t)\tr(M\Sigma)
+\leq-\lambda_BV(\bm x)+\kappa_B\alpha(t).
+\end{equation}
+Hence
+\begin{equation}\label{eq:v3-linear-sde-envelope}
+P_{s,t}V(\bm x)\leq e^{-\lambda_B(t-s)}V(\bm x)
+ +\kappa_B\int_s^te^{-\lambda_B(t-u)}\alpha(u)\,du.
+\end{equation}
+
+For $m<n$, put $\Phi_{n,m}=\prod_{k=m}^{n-1}(I+\alpha_kB)$. Conditional on
+$\mathcal F_m$,
+\[
+\bm X_n=\Phi_{n,m}\bm X_m+\sum_{k=m}^{n-1}\alpha_k\Phi_{n,k+1}\bm\xi_{k+1}.
+\]
+Martingale differences make the cross terms with $\bm X_m$ and between
+distinct noises vanish by tower conditioning, giving
+\begin{align}
+\E[V(\bm X_n)\mid\mathcal F_m]
+={}&\bm X_m^\top\Phi_{n,m}^\top M\Phi_{n,m}\bm X_m\\
+&+\sum_{k=m}^{n-1}\alpha_k^2\tr(M\Phi_{n,k+1}\Sigma\Phi_{n,k+1}^\top).
+\label{eq:v3-linear-sa-exact}
+\end{align}
+The SDE representation gives
+\begin{align}
+P_{t_m,t_n}V(\bm x)
+={}&\bm x^\top e^{B^\top(t_n-t_m)}Me^{B(t_n-t_m)}\bm x\\
+&+\int_{t_m}^{t_n}\alpha(s)\tr(Me^{B(t_n-s)}\Sigma e^{B^\top(t_n-s)})\,ds.
+\label{eq:v3-linear-sde-exact}
+\end{align}
+Over a fixed physical window, $I+\alpha_kB=e^{\alpha_kB}+O(\alpha_k^2)$ and a
+telescoping product comparison yields
+\begin{equation}\label{eq:v3-linear-product-error}
+\norm{\Phi_{n,m}-e^{B(t_n-t_m)}}\leq C_T\sum_{k=m}^{n-1}\alpha_k^2
+\leq C_T'\alpha_m.
+\end{equation}
+Uniform boundedness of intermediate products gives the deterministic quadratic
+error $O(\alpha_mV(\bm X_m))$. For the covariance set
+\[
+F(r)=\tr(Me^{Br}\Sigma e^{B^\top r}).
+\]
+The propagation error is $O(\alpha_m)$ times
+\[
+\sum_{k=m}^{n-1}\alpha_k^2=O_T(\alpha_m),
+\]
+hence $O_T(\alpha_m^2)$. The within-step error satisfies
+\[
+\left|\alpha_k^2F(t_n-t_{k+1})
+-\alpha_k\int_{t_k}^{t_{k+1}}F(t_n-s)\,ds\right|
+\leq C_T\alpha_k^3.
+\]
+Summing gives $O_T(\alpha_m^2)$.
+Consequently
+\begin{equation}\label{eq:v3-linear-finite-window}
+\left|\E[V(\bm X_n)\mid\mathcal F_m]-P_{t_m,t_n}V(\bm X_m)\right|
+\leq C_T\{\alpha_mV(\bm X_m)+\alpha_m^2\}.
+\end{equation}
+Thus $\epsilon_m=C_T\alpha_m$ and $r_m=C_T\alpha_m^2$; no Gaussian assumption
+is used.
+\noindent\emph{Finite-window approximation and transfer.}
+\begin{theorem}[V3 nonnormal linear-SA rate]\label{thm:v3-linear-rate}
+For $\alpha_n=a/(n+n_0)$ with $a,n_0>0$,
+\[
+\E V(\bm X_n)=\begin{cases}O(n^{-1}),&\lambda_Ba>1,\\
+O((\log n)/n),&\lambda_Ba=1,\\O(n^{-\lambda_Ba}),&\lambda_Ba<1.\end{cases}
+\]
+Moreover $\E\norm{\bm X_n}_2^2\leq p_{\min}^{-1}\E V(\bm X_n)$.
+\end{theorem}
+\Beginproof{}
+Apply finite-window transfer to the SDE envelope and explicit comparison, then
+use harmonic inheritance. The example $B_K=\begin{pmatrix}-1&K\\0&-1\end{pmatrix}$,
+$K>2$, is Hurwitz although $B_K+B_K^\top$ has a positive eigenvalue; the
+continuous Lyapunov equation supplies the correct geometry.
+\Endproof
+\end{reviewedit}
+
+\section{Linear stochastic approximation with multiplicative noise}\label{sec:v3-multiplicative-linear}
+\begin{reviewedit}{V3-PASS6-MULTIPLICATIVE-LINEAR}
+\noindent\emph{Continuous model.}
+We next extend the preceding Hurwitz linear example to genuinely state-dependent
+covariance. The equilibrium has been translated to the origin, and we consider
+\begin{equation}\label{eq:v3-multiplicative-sa}
+\boxed{\bm X_{n+1}=\bm X_n+\alpha_n\{B\bm X_n+\bm\xi_{n+1}\}.}
+\end{equation}
+Assume that $B$ is Hurwitz and that
+\[
+\E[\bm\xi_{n+1}\mid\mathcal F_n]=0,
+\qquad
+\boxed{\E[\bm\xi_{n+1}\bm\xi_{n+1}^{\top}\mid\mathcal F_n]
+ =A(\bm X_n).}
+\]
+Assume also that $\E V(\bm X_0)<\infty$.
+No Gaussian or Markov assumption is made. Let
+\[
+\boxed{\sigma(\bm x)=
+\begin{bmatrix}C_1\bm x+\bm d_1&\cdots&C_q\bm x+\bm d_q\end{bmatrix},
+\qquad A(\bm x)=\sigma(\bm x)\sigma(\bm x)^\top.}
+\]
+Thus $A$ is a matrix-valued polynomial of degree at most two. A random matrix
+term such as $D_{n+1}\bm X_n$, possibly together with additive noise, is a
+familiar source of this structure, but the theorem below uses only the first
+two conditional moments displayed above.
+
+Choose $M\succ0$ and $\lambda>0$ so that
+\[
+\boxed{B^\top M+MB\preceq-\lambda M.}
+\]
+Such an $M$ exists because $B$ is Hurwitz; for example, solve
+$B^\top M+MB=-I$ and decrease $\lambda$ if necessary. Set
+\[
+\boxed{V(\bm x)=\bm x^\top M\bm x.}
+\]
+Affine growth and finite-dimensional norm equivalence imply that, for some
+finite $\kappa,\nu^2\geq0$,
+\[
+\boxed{\operatorname{tr}\{MA(\bm x)\}\leq\kappa V(\bm x)+\nu^2.}
+\]
+In the pure multiplicative case $\bm d_1=\cdots=\bm d_q=0$, the covariance
+is homogeneous quadratic and one may take $\nu=0$.
+
+The natural SDE is
+\begin{equation}\label{eq:v3-multiplicative-sde}
+\boxed{d\bm Z_t=B\bm Z_t\,dt
+ +\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm W_t.}
+\end{equation}
+Its generator satisfies exactly
+\[
+\begin{aligned}
+\mathcal L_tV(\bm x)
+&=\bm x^\top(B^\top M+MB)\bm x
+ +\alpha(t)\operatorname{tr}\{MA(\bm x)\}\\
+&\leq-\lambda V(\bm x)+\alpha(t)\{\kappa V(\bm x)+\nu^2\}\\
+&= -\{\lambda-\kappa\alpha(t)\}V(\bm x)+\nu^2\alpha(t).
+\end{aligned}
+\]
+The Hurwitz drift supplies the order-one contraction, multiplicative noise
+weakens it by $O(\alpha(t))$, and the additive covariance part supplies the
+forcing $\nu^2\alpha(t)$. The exact natural-SDE cocycle is
+\[
+R_N(s,t)=\exp\left\{-\lambda(t-s)+\kappa\int_s^t\alpha(r)\,dr\right\}.
+\]
+For $\alpha_n=a/(n+n_0)$,
+$\int_{t_m}^{t_n}\alpha(r)\,dr=\sum_{k=m}^{n-1}\alpha_k^2<\infty$, so
+\[
+\boxed{R_N(s,t)\leq Ce^{-\lambda(t-s)}.}
+\]
+
+\subsection{The order-two envelope and fixed-window comparison}
+
+\subsubsection{The multiplicative-noise order-two SME}
+
+Here $\bm b(\bm x)=B\bm x$, $D\bm b=B$, and
+$D\bm b(\bm x)\bm b(\bm x)=B^2\bm x$. The order-two SME is therefore
+\begin{equation}\label{eq:v3-multiplicative-sme2}
+\boxed{d\bm Z_t=
+\left[B-\frac{\alpha(t)}2B^2\right]\bm Z_t\,dt
+ +\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm W_t.}
+\end{equation}
+Write $P^{(2)}_{s,t}$ for its evolution family. For $V(\bm x)=\bm x^\top M\bm x$,
+\[
+\begin{aligned}
+\mathcal L_t^{(2)}V(\bm x)
+={}&\bm x^\top(B^\top M+MB)\bm x
+ -\frac{\alpha(t)}2\bm x^\top\{(B^2)^\top M+MB^2\}\bm x\\
+&+\alpha(t)\operatorname{tr}\{MA(\bm x)\}.
+\end{aligned}
+\]
+Define
+\[
+\boxed{\chi_M=\frac12\left\|
+M^{-1/2}\{(B^2)^\top M+MB^2\}M^{-1/2}
+\right\|_{\mathrm{op}},\qquad\theta_M=\kappa+\chi_M.}
+\]
+Then
+\[
+\boxed{\mathcal L_t^{(2)}V
+\leq-\{\lambda-\theta_M\alpha(t)\}V+\nu^2\alpha(t).}
+\]
+The correction has no asserted favourable sign. The exact SME2 cocycle is
+\[
+\boxed{R_2(s,t)=\exp\left\{-\lambda(t-s)+\theta_M
+\int_s^t\alpha(r)\,dr\right\}.}
+\]
+Assume $\alpha_0$ is small enough that
+$\lambda-\theta_M\alpha_0>0$. For harmonic steps,
+$R_2(s,t)\leq Ce^{-\lambda(t-s)}$; the final exponent uses $\lambda$, not
+the weaker constant $\lambda-\theta_M\alpha_0$.
+The $O(\alpha(t))$ contraction loss is integrable in physical time, so
+Corollary~\ref{cor:integrable-perturbed-contraction} gives this preservation
+of the leading exponent.
+
+\noindent\emph{Finite-window approximation.}
+\subsubsection{Quadratic closure and the fixed-window comparison}
+
+Let $\mathcal P_2$ be the finite-dimensional space of real polynomials of
+degree at most two. The frozen-step SME2 generator
+\[
+\mathscr L_h\phi=(B\bm x)^\top\nabla\phi
+ +h\left[-\frac12(B^2\bm x)^\top\nabla\phi
+ +\frac12A(\bm x):\nabla^2\phi\right]
+\]
+preserves $\mathcal P_2$: the drift is linear and $A$ has degree at most two,
+while the Hessian of a quadratic polynomial is constant. Consequently the
+backward functions $u_{k,n}=P^{(2)}_{t_k,t_n}V$ are exactly quadratic. Since
+$\mathscr L_h=\mathscr L_0+h\mathscr L_1$ is a uniformly bounded matrix
+operator on $\mathcal P_2$ for $0<h\leq\alpha_0$,
+\[
+\|e^{h\mathscr L_h}\|_{\mathcal P_2\to\mathcal P_2}\leq e^{Ch}.
+\]
+Across a fixed physical-time window this gives
+\[
+\boxed{\|P^{(2)}_{s,t}\|_{\mathcal P_2\to\mathcal P_2}\leq C_T,}
+\]
+and hence uniformly bounded quadratic, linear, and constant coefficients for
+the backward functions. This is the complete backward-regularity argument for
+S6; no stochastic-flow derivative or generic $D^3u$ assumption is needed.
+
+Fix $h=\alpha_k$ and let $\phi\in\mathcal P_2$. Exact Taylor expansion gives
+\[
+\begin{aligned}
+\E[\phi(\bm X_{k+1})\mid\mathcal F_k]
+={}&\phi(\bm X_k)+h(B\bm X_k)^\top\nabla\phi(\bm X_k)\\
+&+\frac{h^2}{2}\left\{(B\bm X_k)(B\bm X_k)^\top
+ +A(\bm X_k)\right\}:\nabla^2\phi(\bm X_k).
+\end{aligned}
+\]
+Only the centered first moment and state-matched second moment are used:
+\[
+\boxed{\text{No conditional third or fourth noise moment is required.}}
+\]
+On $\mathcal P_2$,
+\[
+\mathscr L_0\phi=(B\bm x)^\top\nabla\phi,
+\qquad
+\mathscr L_1\phi=-\frac12(B^2\bm x)^\top\nabla\phi
+ +\frac12A(\bm x):\nabla^2\phi,
+\]
+and
+\[
+\mathscr L_0^2\phi=(B^2\bm x)^\top\nabla\phi
+ +(B\bm x)(B\bm x)^\top:\nabla^2\phi.
+\]
+Thus the $B^2\bm x$ terms cancel in
+$\mathscr L_1\phi+\frac12\mathscr L_0^2\phi$, leaving
+\[
+P_h^{(2)}\phi(\bm x)=\phi(\bm x)+h(B\bm x)^\top\nabla\phi(\bm x)
+ +\frac{h^2}{2}\{(B\bm x)(B\bm x)^\top+A(\bm x)\}:\nabla^2\phi(\bm x)
+ +O(h^3W_2(\bm x)),
+\]
+where $W_2=1+V$. The $O(h^3)$ remainder is uniform on fixed windows because
+the $\mathcal P_2$ coefficients are uniformly bounded. Comparing with the
+exact SA expansion gives
+\[
+\boxed{\left|\E[u_{k+1,n}(\bm X_{k+1})\mid\mathcal F_k]
+ -P^{(2)}_{t_k,t_{k+1}}u_{k+1,n}(\bm X_k)\right|
+ \leq C_T\alpha_k^3W_2(\bm X_k).}
+\]
+
+\begin{lemma}[Second-moment stability for multiplicative linear SA]\label{lem:v3-multiplicative-second-moment}
+There is $\beta_M<\infty$ such that
+$(B\bm x)^\top MB\bm x\leq\beta_MV(\bm x)$, and hence
+\[
+\E[V(\bm X_{k+1})\mid\mathcal F_k]
+\leq\{1-\lambda\alpha_k+(\beta_M+\kappa)\alpha_k^2\}V(\bm X_k)
+ +\nu^2\alpha_k^2.
+\]
+For sufficiently small $\alpha_0$, this implies
+\[
+\boxed{\E[V(\bm X_{k+1})\mid\mathcal F_k]
+\leq(1-c\alpha_k)V(\bm X_k)+\nu^2\alpha_k^2.}
+\]
+Consequently, with $W_2=1+V$,
+\[
+\boxed{\sup_k\E W_2(\bm X_k)<\infty,\qquad
+\E[W_2(\bm X_k)\mid\mathcal F_m]\leq C_TW_2(\bm X_m)}
+\]
+on fixed physical-time windows. This recursion is auxiliary for
+moment/approximation control only, not the source of the final rate.
+\end{lemma}
+\Beginproof{}
+Expanding the quadratic form and using centeredness and the covariance identity
+gives the first inequality. Finite-dimensional norm equivalence gives
+$\beta_M<\infty$, and discrete Gronwall gives the two stated bounds.
+\Endproof
+
+\begin{proposition}[Second-order SME approximation under multiplicative noise]\label{prop:v3-multiplicative-window}
+On every fixed physical-time window,
+\[
+\boxed{\left|\E[V(\bm X_n)\mid\mathcal F_m]
+ -P^{(2)}_{t_m,t_n}V(\bm X_m)\right|
+ \leq C_T\alpha_m^2\{1+V(\bm X_m)\}.}
+\]
+Thus the conditional comparison has weighted error
+$C_T\alpha_m^2W_2(\bm X_m)$. Since
+$\sup_m\E W_2(\bm X_m)<\infty$, the existing weighted finite-window transfer
+corollary converts this, after taking expectations, into a deterministic block
+residual $r_m=O(\alpha_m^2)$ with no multiplicative error. Thus quadratic
+closure gives second-order SME tracking from second moments alone.
+\end{proposition}
+\Beginproof{}
+Sum the local $O(\alpha_k^3W_2)$ defects over the window and use
+$\sum_{k=m}^{n-1}\alpha_k^3\leq\alpha_m^2\sum_{k=m}^{n-1}\alpha_k=O_T(\alpha_m^2)$,
+together with the auxiliary weight bound.
+\Endproof
+
+\noindent\emph{Transfer.}
+\begin{theorem}[Hurwitz linear SA with multiplicative noise through SME2]\label{thm:v3-multiplicative-rate}
+Under the preceding assumptions, let $\alpha_n=a/(n+n_0)$ with $n_0$
+sufficiently large for the small-step conditions. Then
+\[
+\boxed{\E V(\bm X_n)=
+\begin{cases}
+O(n^{-1}),&\lambda a>1,\\
+O((\log n)/n),&\lambda a=1,\\
+O(n^{-\lambda a}),&\lambda a<1.
+\end{cases}}
+\]
+\end{theorem}
+\Beginproof{}
+Use the SME2 envelope, the exact time-dependent cocycle $R_2$, square
+summability of $\alpha_k^2$, the $O(\alpha_m^2)$ comparison, and the existing
+weighted finite-window transfer corollary together with
+$\sup_n\E W_2(\bm X_n)<\infty$. At the expectation-level block recursion this
+gives $r_m=O(\alpha_m^2)$ and $\epsilon_m=0$. The resulting decomposition is,
+up to constants,
+\[
+\begin{aligned}
+\E V(\bm X_n)\leq C\Bigg[{}
+&e^{-\lambda t_n}\E V(\bm X_0)
+ +\int_0^{t_n}e^{-\lambda(t_n-s)}\alpha(s)\,ds\\
+&+\sum_j e^{-\lambda(t_n-t_{m_{j+1}})}\alpha_{m_j}^2\Bigg].
+\end{aligned}
+\]
+The terms are respectively the Hurwitz transient, continuous stochastic
+forcing from the additive covariance part, and finite-window SME2 tracking.
+Their harmonic convolution gives the threshold $\lambda a=1$; the exact cocycle
+is retained, so $\lambda$ is not replaced by $\lambda-\theta_M\alpha_0$.
+The discrete second-moment recursion is auxiliary only.
+\Endproof
+
+\begin{corollary}[Pure multiplicative noise]
+If $\bm d_1=\cdots=\bm d_q=0$, then $\nu=0$ and
+\[
+\boxed{\mathcal L_t^{(2)}V\leq-\{\lambda-\theta_M\alpha(t)\}V.}
+\]
+The SME2 generator preserves homogeneous quadratic polynomials, so
+$u_{k,n}(\bm x)=\bm x^\top Q_{k,n}\bm x$ and the local defect is
+$O(\alpha_k^3V(\bm X_k))$. Conditional fixed-window $V$-stability gives
+\[
+\boxed{\left|\E[V(\bm X_n)\mid\mathcal F_m]
+ -P^{(2)}_{t_m,t_n}V(\bm X_m)\right|
+ \leq C_T\alpha_m^2V(\bm X_m),\qquad
+ \epsilon_m=O(\alpha_m^2),\quad r_m=0.}
+\]
+The multiplicative errors are summable in the transfer argument, and therefore
+for every $a>0$ satisfying the small-step conditions,
+\[
+\boxed{\E V(\bm X_n)\leq Cn^{-\lambda a}\E V(\bm X_0).}
+\]
+There is no $O(n^{-1})$ stochastic-forcing floor: the noise vanishes at the
+equilibrium and only contributes the integrable $O(\alpha(t))V$ perturbation.
+\end{corollary}
+
+\begin{remark}[Scalar sanity check]
+For
+\[
+X_{n+1}=\{1-b\alpha_n+\varsigma\alpha_n\eta_{n+1}\}X_n,
+\qquad
+\E[\eta_{n+1}\mid\mathcal F_n]=0,
+\quad \E[\eta_{n+1}^2\mid\mathcal F_n]=1,
+\]
+one has exactly
+\[
+\E[X_{n+1}^2\mid\mathcal F_n]
+ =\{1-2b\alpha_n+(b^2+\varsigma^2)\alpha_n^2\}X_n^2.
+\]
+For $\alpha_n=a/(n+n_0)$ this is consistent with
+$\E X_n^2=O(n^{-2ba})$, and here $\lambda=2b$. This is only a sanity check,
+not the proof of the theorem.
+\end{remark}
+
+The covariance in S6 may grow quadratically with the state, while the continuous
+model still supplies the convergence mechanism. Multiplicative noise contributes
+only an integrable $O(\alpha)$ contraction perturbation, and SME2 gives
+$O(\alpha_m^2)$ fixed-window tracking. No Gaussian assumption or Markov property
+is needed. In the pure multiplicative case the noise vanishes at equilibrium,
+so there is no $O(n^{-1})$ noise floor. In particular,
+\[
+\boxed{\text{quadratic closure}\Longrightarrow
+\text{second-order SME tracking from second moments alone}.}
+\]
+\end{reviewedit}
+
+\section{IID linear TD as an S6 corollary}\label{sec:v3-iid-linear-td}
+
+The S6 multiplicative-noise result also covers a concise IID linear
+reinforcement-learning specialization. Let $\bm\zeta_{n+1}$ be IID and
+independent of $\mathcal F_n$, and consider the random-affine recursion
+\[
+\bm\theta_{n+1}=\bm\theta_n+\alpha_n
+\{\bm b(\bm\zeta_{n+1})-A(\bm\zeta_{n+1})\bm\theta_n\}.
+\]
+Write
+\[
+\overline A=\E A(\bm\zeta),\qquad
+\overline{\bm b}=\E\bm b(\bm\zeta),\qquad
+\overline A\bm\theta^\star=\overline{\bm b},\qquad
+\bm e_n=\bm\theta_n-\bm\theta^\star,
+\]
+and define
+\[
+\bm\eta(\bm\zeta)=\bm b(\bm\zeta)-A(\bm\zeta)\bm\theta^\star,
+\qquad
+\Delta A(\bm\zeta)=A(\bm\zeta)-\overline A.
+\]
+Then
+\[
+\bm e_{n+1}=\bm e_n+\alpha_n
+\{-\overline A\bm e_n+\bm\xi_{n+1}(\bm e_n)\},
+\qquad
+\bm\xi(\bm e)=\bm\eta-\Delta A\bm e.
+\]
+Both components are jointly centred, so $\E\bm\xi(\bm e)=0$ for every
+fixed $\bm e$; no independence between them is assumed. If
+\[
+\bm U=\begin{pmatrix}\bm\eta\\\operatorname{vec}(\Delta A)\end{pmatrix},
+\qquad K=\operatorname{Cov}(\bm U),
+\]
+there is a deterministic matrix $L(\bm e)$, affine in $\bm e$, such that
+\[
+\bm\xi(\bm e)=L(\bm e)\bm U,
+\qquad
+\operatorname{Cov}(\bm\xi(\bm e))=L(\bm e)K L(\bm e)^\top.
+\]
+Thus, with
+\[
+\boxed{\sigma(\bm e)=L(\bm e)K^{1/2},}
+\]
+the covariance factor has columns affine in $\bm e$, exactly as required by
+S6. Hence correlated additive and multiplicative noise is already covered by
+the existing S6 theorem.
+
+For IID linear TD, let $\bm\zeta=(S,R,S')$ and define
+\[
+A(\bm\zeta)=\phi(S)\{\phi(S)-\gamma\phi(S')\}^{\top},
+\qquad
+\bm b(\bm\zeta)=R\phi(S).
+\]
+The usual update is precisely the preceding random-affine recursion. Assume
+IID samples from a fixed sampling distribution; a generative model is one
+example of how such independent samples may be obtained. Assume also
+\(\E\norm{\bm U}_2^2<\infty\), the finite second moments required by S6,
+positive stability of $\overline A$, a finite initial second moment, and
+harmonic steps satisfying the S6 small-step assumptions. With
+$B=-\overline A$, $B$ is Hurwitz, so S6 applies.
+
+\begin{corollary}[IID linear TD through S6]
+\label{cor:v3-iid-linear-td}
+Let $M\succ0$ and $\lambda>0$ satisfy
+\[
+(-\overline A)^\top M+M(-\overline A)\preceq-\lambda M.
+\]
+For $\alpha_n=a/(n+n_0)$ under the S6 assumptions,
+\[
+\boxed{
+\E\norm{\bm\theta_n-\bm\theta^\star}_M^2
+=\begin{cases}
+O(n^{-1}),&\lambda a>1,\\
+O((\log n)/n),&\lambda a=1,\\
+O(n^{-\lambda a}),&\lambda a<1.
+\end{cases}}
+\]
+\end{corollary}
+
+\textbf{This corollary assumes IID sampling from a fixed sampling distribution,
+possibly obtained from a generative model. It does not cover TD updates
+generated by a Markov trajectory; that case requires the
+Poisson-corrected Markov-noise comparison described in the future-work
+roadmap.}
+
+\section{Contractive fixed-point stochastic approximation}\label{sec:v3-fixed-point}
+\begin{reviewedit}{V3-PASS3-FIXED-POINT}
+\noindent\emph{Continuous model.}
+Consider
+\[
+\bm X_{n+1}=\bm X_n+\alpha_n
+\{T(\bm X_n)-\bm X_n+\bm\xi_{n+1}\}.
+\]
+Let $M\succ0$ be symmetric and write
+$\norm{\bm x}_M^2=\bm x^\top M\bm x$. Assume that $T$ is a contraction in
+this norm:
+\[
+\norm{T(\bm x)-T(\bm y)}_M\leq q\norm{\bm x-\bm y}_M,
+\qquad 0\leq q<1,
+\]
+with fixed point $T(\bm x^\star)=\bm x^\star$. Assume centered noise with
+\[
+\E[\bm\xi_{n+1}\mid\mathcal F_n]=0,\qquad
+\E[\bm\xi_{n+1}\bm\xi_{n+1}^\top\mid\mathcal F_n]=A(\bm X_n),\qquad
+\operatorname{tr}\{MA(\bm x)\}\leq\nu_M^2,
+\]
+where $A=\sigma\sigma^\top$. For the SME2 result, impose the primitive
+smoothness, covariance, fourth-moment, and stochastic-flow assumptions
+inherited from S3 after the coordinate change below.
+
+\begin{proposition}[Contractive maps give strongly monotone residuals]\label{prop:v3-fixed-point-residual}
+Let $\bm h=I-T$. Then
+\[
+\begin{aligned}
+\langle\bm x-\bm y,\bm h(\bm x)-\bm h(\bm y)\rangle_M
+&=\norm{\bm x-\bm y}_M^2
+-\langle\bm x-\bm y,T(\bm x)-T(\bm y)\rangle_M\\
+&\geq(1-q)\norm{\bm x-\bm y}_M^2,
+\end{aligned}
+\]
+and
+\[
+\norm{\bm h(\bm x)-\bm h(\bm y)}_M
+\leq(1+q)\norm{\bm x-\bm y}_M.
+\]
+Thus $\bm h$ is strongly monotone with $\mu_M=1-q$ and Lipschitz with
+$L_M=1+q$ in the $M$-inner product.
+\end{proposition}
+\Beginproof{}
+The first inequality follows from Cauchy--Schwarz in the $M$-inner product
+and the contraction assumption. The second follows from the triangle
+inequality. The fixed-point root is unique by strong monotonicity.
+\Endproof
+
+The recursion is the S3 form after replacing the noise by
+$\widetilde{\bm\xi}_{n+1}=-\bm\xi_{n+1}$:
+\[
+\bm X_{n+1}=\bm X_n-\alpha_n
+\{\bm h(\bm X_n)+\widetilde{\bm\xi}_{n+1}\}.
+\]
+This sign change leaves covariance and moment assumptions unchanged.
+
+The natural associated SDE is
+\begin{equation}\label{eq:v3-fixed-point-sde}
+d\bm Z_t=\{T(\bm Z_t)-\bm Z_t\}\,dt
++\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t.
+\end{equation}
+For $V_M(\bm x)=\norm{\bm x-\bm x^\star}_M^2$,
+\[
+\mathcal L_tV_M(\bm x)
+=2(\bm x-\bm x^\star)^\top M\{T(\bm x)-\bm x\}
++\alpha(t)\operatorname{tr}\{MA(\bm x)\}
+\leq-2(1-q)V_M(\bm x)+\nu_M^2\alpha(t).
+\]
+The contraction rate of the continuous fixed-point dynamics is therefore
+$1-q$ in norm, or $2(1-q)$ for the squared Lyapunov function.
+
+\noindent\emph{Finite-window approximation.}
+\subsection{The order-two fixed-point modified equation}
+
+Since $\bm b=T-I$ and $\bm h=I-T$, the generic correction
+$\bm b_1=-\frac12D\bm b\,\bm b$ gives the visible SME2 model
+\begin{equation}\label{eq:v3-fixed-point-sme2}
+d\bm Z_t=\left[T(\bm Z_t)-\bm Z_t
+-\frac{\alpha(t)}2\{I-DT(\bm Z_t)\}
+\{\bm Z_t-T(\bm Z_t)\}\right]dt
++\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t.
+\end{equation}
+Write $P^{(2)}_{s,t}$ for its evolution family. This is the generic V3
+order-two SME specialized to the contractive fixed-point residual.
+
+\begin{lemma}[Contractive fixed-point SME2 inequality]\label{lem:v3-fixed-point-sme2-drift}
+The generator of \eqref{eq:v3-fixed-point-sme2} satisfies
+\[
+\mathcal L_t^{(2)}V_M
+\leq-\left\{2(1-q)-(1+q)^2\alpha(t)\right\}V_M
++\nu_M^2\alpha(t).
+\]
+\end{lemma}
+\Beginproof{}
+The coordinate change used below turns $V_M$ into a Euclidean squared norm.
+Applying the S3 SME calculation with $\mu=1-q$ and $L=1+q$ gives the
+displayed inequality.
+\Endproof
+
+Set
+\[
+\lambda_4(t)=2(1-q)-(1+q)^2\alpha(t),
+\qquad
+R_4(s,t)=\exp\left\{-2(1-q)(t-s)
++(1+q)^2\int_s^t\alpha(r)\,dr\right\}.
+\]
+Assume $(1+q)^2\alpha_0<2(1-q)$. For harmonic stepsizes,
+$\alpha_n=a/(n+n_0)$, the physical-time interpolation gives
+\[
+\int_{t_m}^{t_n}\alpha(r)\,dr
+=\sum_{k=m}^{n-1}\alpha_k^2<\infty,
+\]
+and hence
+\[
+R_4(s,t)\leq C e^{-2(1-q)(t-s)}.
+\]
+The time-dependent coefficient is retained in this argument; replacing it by
+$2(1-q)-(1+q)^2\alpha_0$ would unnecessarily weaken the harmonic exponent.
+The $O(\alpha(t))$ loss is integrable in physical time, so
+Corollary~\ref{cor:integrable-perturbed-contraction} preserves the leading
+exponent $2(1-q)$.
+
+\begin{corollary}[Second-order window approximation for contractive fixed-point SA]\label{cor:v3-fixed-point-sme2-window}
+Under the primitive assumptions inherited from S3, on every fixed
+physical-time window,
+\[
+\left|\E[V_M(\bm X_n)\mid\mathcal F_m]
+-P^{(2)}_{t_m,t_n}V_M(\bm X_m)\right|
+\leq C_T\alpha_m^2W_{4,M}(\bm X_m),
+\]
+where
+\[
+W_{4,M}(\bm x)=1+\norm{\bm x-\bm x^\star}_M^4.
+\]
+\end{corollary}
+\Beginproof{}
+Let $\bm y=M^{1/2}\bm x$ and define
+\[
+\widetilde T(\bm y)=M^{1/2}T(M^{-1/2}\bm y),
+\qquad
+\widetilde{\bm h}(\bm y)=\bm y-\widetilde T(\bm y).
+\]
+The transformed noise is
+$\widetilde{\bm\xi}_{n+1}=M^{1/2}\bm\xi_{n+1}$, with covariance
+\[
+\widetilde A(\bm y)=M^{1/2}A(\bm x)M^{1/2},
+\qquad
+\operatorname{tr}\widetilde A(\bm y)=\operatorname{tr}\{MA(\bm x)\}
+\leq\nu_M^2.
+\]
+Finite-dimensional norm equivalence also gives
+\[
+\E[\norm{\widetilde{\bm\xi}_{n+1}}_2^4\mid\mathcal F_n]
+\leq C_M\E[\norm{\bm\xi_{n+1}}_2^4\mid\mathcal F_n].
+\]
+Then
+\[
+\norm{\widetilde T(\bm y)-\widetilde T(\bm z)}_2
+\leq q\norm{\bm y-\bm z}_2,
+\]
+so $\widetilde{\bm h}$ is Euclidean strongly monotone with constant $1-q$
+and Lipschitz with constant $1+q$. The transformed fourth-moment and flow
+assumptions are exactly the primitive S3 assumptions. Applying the S3
+second-order window proposition in these coordinates and transforming back
+also gives, with the displayed $W_{4,M}$,
+\[
+\sup_n\E W_{4,M}(\bm X_n)<\infty,
+\qquad
+\E[W_{4,M}(\bm X_k)\mid\mathcal F_m]
+\leq C_TW_{4,M}(\bm X_m)
+\]
+on fixed physical-time windows.
+\Endproof
+
+\noindent\emph{Transfer.}
+\begin{theorem}[Contractive fixed-point stochastic approximation through SME2]\label{thm:v3-fixed-point-sme2-rate}
+Under the displayed assumptions, for $\alpha_n=a/(n+n_0)$ with $n_0$
+sufficiently large to meet the small-step conditions,
+\[
+\E\norm{\bm X_n-\bm x^\star}_M^2
+=\begin{cases}
+O(n^{-1}),&2(1-q)a>1,\\
+O((\log n)/n),&2(1-q)a=1,\\
+O(n^{-2(1-q)a}),&2(1-q)a<1.
+\end{cases}
+\]
+\end{theorem}
+\Beginproof{}
+Use the SME2 generator envelope, the exact time-varying cocycle $R_4$, and
+the bound $R_4(s,t)\leq Ce^{-2(1-q)(t-s)}$. The second-order window
+corollary supplies an $O(\alpha_m^2)$ residual and zero multiplicative error.
+The existing weighted finite-window transfer argument therefore has the same
+harmonic convolution as an exponential kernel with rate $2(1-q)$, giving the
+three regimes and the sharp threshold $2(1-q)a=1$. The fourth-moment recursion
+is used only for moment and approximation control, not to derive this rate. The
+explicit $W_{4,M}$ stability above is what converts the conditional weighted
+error $C_T\alpha_m^2W_{4,M}(\bm X_m)$ into the additive residual
+$r_m=O(\alpha_m^2)$.
+\Endproof
+
+\[
+\boxed{O(\alpha)\ \text{continuous stochastic forcing}
+\quad+\quad O(\alpha^2)\ \text{SME tracking residual}.}
+\]
+The contraction of $T$ becomes strong monotonicity of $I-T$, which supplies
+the SDE rate mechanism. SME2 improves the tracking residual without changing
+the leading exponent, so S4 extends the S3 framework directly to fixed-point
+algorithms.
+
+The weighted-Euclidean result does not automatically cover an operator known
+only to be contractive in the sup norm, and no general discounted Q-learning
+theorem is claimed here. In finite dimension, a sup-norm contraction does give
+for every finite $p$,
+\[
+\norm{T(\bm x)-T(\bm y)}_p
+\leq q_p\norm{\bm x-\bm y}_p,
+\qquad q_p=d^{1/p}q,
+\]
+so $q_p<1$ for sufficiently large $p$. The candidate
+$V_p(\bm x)=\norm{\bm x-\bm x^\star}_p^2$ suggests a bridge to the later RL
+section, but it is deferred: $V_p$ is naturally $C^{1,1}$ rather than
+uniformly classical $C^2$ at every point, the current finite-window theorem
+uses classical derivatives, and Bellman optimality operators add nonsmooth
+max structure. A modest $C^{1,1}$ extension of the first-order transfer
+machinery should be established before this route is used rigorously.
+
+No potential function is needed, and $T$ need not arise from a gradient.
+Strong monotonicity of $I-T$ alone generates the continuous-time contraction;
+discrete estimates are used only for moment and approximation control.
+
+This completes the contractive fixed-point application.
+
+\end{reviewedit}
+
+\section{Discussion}
+\begin{reviewedit}{V3-PASS2-DISCUSSION}
+The current mathematical core has completed the P1 full-V3 audit. Manuscript
+scope, literature positioning, and the final narrative remain to be settled.
+No further application migration is implied by this status.
+Potential later applications include extragradient, accelerated dynamics, and
+Q-learning, which remain available in frozen V2.
+\end{reviewedit}
+\subsection{Optional constant-step stationary moment transfer}
+
+This isolated corollary records the constant-stepsize analogue of the
+finite-window philosophy. It does not develop invariant-measure theory.
+
+Fix $\alpha>0$ and let $Q_\alpha$ be the one-step algorithm transition
+kernel. Let $P_t^\alpha$ be the time-homogeneous SDE semigroup for the same
+fixed stepsize. For a physical block length $T>0$, define
+\[
+N_\alpha=\min\{n:n\alpha\geq T\},
+\qquad
+T_\alpha=N_\alpha\alpha\in[T,T+\alpha).
+\]
+
+\begin{corollary}[One-block stationary moment transfer]
+\label{cor:v3-constant-step-stationary-transfer}
+Suppose that, uniformly for sufficiently small $\alpha$, there are a constant
+$0<\rho<1$ independent of $\alpha$ and nonnegative $G_\alpha$ such that
+\[
+P_{T_\alpha}^\alpha V(\bm x)
+\leq\rho V(\bm x)+G_\alpha,
+\]
+and that the one-block comparison satisfies
+\[
+Q_\alpha^{N_\alpha}V(\bm x)
+\leq P_{T_\alpha}^\alpha V(\bm x)
+ +\epsilon_\alpha V(\bm x)+r_\alpha,
+\qquad \epsilon_\alpha\geq0,\quad r_\alpha\geq0,\quad
+\epsilon_\alpha\to0.
+\]
+If $Q_\alpha$ admits an invariant law $\pi_\alpha$ with
+$\pi_\alpha V<\infty$ and $\rho+\epsilon_\alpha<1$, then
+\[
+\boxed{
+\pi_\alpha V
+\leq\frac{G_\alpha+r_\alpha}
+ {1-\rho-\epsilon_\alpha}.
+}
+\]
+In particular, if $G_\alpha=O(\alpha)$ and $r_\alpha=O(\alpha)$ or smaller,
+then $\pi_\alpha V=O(\alpha)$.
+\end{corollary}
+\Beginproof{}
+Combining the two assumed block inequalities gives
+\[
+Q_\alpha^{N_\alpha}V
+\leq(\rho+\epsilon_\alpha)V+G_\alpha+r_\alpha.
+\]
+Integrate this inequality against the invariant law $\pi_\alpha$ and use
+stationarity. The denominator is positive by $\rho+\epsilon_\alpha<1$.
+\Endproof
+
+\begin{remark}
+Invariant-law existence is an application-specific assumption here. The
+corollary is only a one-block consequence of the finite-window transfer
+framework: it makes no Gaussian approximation, invariant-law weak expansion,
+or novelty claim for stationary $O(\alpha)$ errors. It also does not use the
+infinite multiplicative-error summability needed for decreasing stepsizes.
+\end{remark}
+
+\bibliographystyle{informs2014}
+\bibliography{mybib}
+\end{document}

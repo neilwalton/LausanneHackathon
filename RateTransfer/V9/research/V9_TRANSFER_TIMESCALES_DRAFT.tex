@@ -1,0 +1,151 @@
+% Working draft for the V9 comparison-timescale exposition.
+% This file is a research draft; it is not a certification of any
+% application-specific comparison estimate.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\newtheorem{proposition}{Proposition}[section]
+\newtheorem{lemma}[proposition]{Lemma}
+\newtheorem{remark}[proposition]{Remark}
+\newcommand{\E}{\mathbb E}
+\newcommand{\R}{\mathbb R}
+\newcommand{\cF}{\mathcal F}
+\begin{document}
+\title{V9 transfer across comparison timescales: working draft}
+\maketitle
+
+\section{Main-text intuition}
+
+The associated stochastic differential equation supplies the contraction,
+dissipation, and forcing estimate.  The stochastic approximation inherits
+that estimate through a quantitative comparison over selected diffusion-time
+intervals.  The comparison interval may contain one update, a fixed number of
+updates, or a variable deterministic number of updates.  The algorithm is not
+restarted; only the SDE comparator is restarted from the current algorithmic
+state.  No approximation over the whole lifetime of the algorithm is required.
+
+For a nonnegative Lyapunov function $V$ and a nonnegative dissipation
+observable $\Phi$, write
+\[
+ \mathcal L_tV\le -\lambda(t)V-\Phi+g(t),
+ \qquad
+ R(s,t)=\exp\!\left(-\int_s^t\lambda(r)\,dr\right).
+\]
+The SDE estimate is
+\[
+ P_{s,t}V(x)+\E_{s,x}\!\int_s^tR(r,t)\Phi(Z_r)\,dr
+ \le R(s,t)V(x)+\int_s^tR(r,t)g(r)\,dr.
+\]
+The comparison obligation is separate.  It must quantify the discrepancy
+between the discrete endpoint and running cost and the restarted SDE quantity.
+Once that obligation is verified on successive deterministic blocks, the
+discounted errors telescope.  Adaptive metrics and momentum variables require
+additional reset or budget estimates; a frozen-geometry SDE certificate does
+not provide those estimates automatically.
+
+\section{Unified deterministic-horizon transfer proposition}
+
+Let $(U_k,\cF_k)$ be an adapted stochastic process and let
+$0=t_0<t_1<\cdots$ be deterministic.  Set $h_k=t_{k+1}-t_k$ and
+\[
+ D_{m,n}=\sum_{k=m}^{n-1}h_kR(t_{k+1},t_n)\Phi(U_k).
+\]
+Suppose the restarted SDE satisfies the preceding envelope and that a
+deterministic partition $0=m_0<m_1<\cdots<m_J=n$ obeys, for nonnegative
+integrable block errors $\eta_j$,
+\begin{align}
+ \E[D_{m_j,m_{j+1}}+V(U_{m_{j+1}})\mid\cF_{m_j}]
+ &\le R(t_{m_j},t_{m_{j+1}})V(U_{m_j})
+ +G(t_{m_j},t_{m_{j+1}})+\eta_j,\label{eq:draft-block}
+\end{align}
+where $G(s,t)=\int_s^tR(r,t)g(r)\,dr$.  Then
+\begin{align}
+ \E[V(U_n)+D_{0,n}]
+ &\le R(0,t_n)\E V(U_0)+G(0,t_n)\notag\\
+ &\quad+\sum_{j=0}^{J-1}R(t_{m_{j+1}},t_n)\E\eta_j.\label{eq:draft-transfer}
+\end{align}
+
+\begin{proof}
+The block estimate \eqref{eq:draft-block} already contains the SDE envelope
+and the verified comparison residual.  Multiply it by
+$R(t_{m_{j+1}},t_n)$ and take expectations.  The
+identity $R(s,t)=R(s,u)R(u,t)$ makes the endpoint terms telescope.  The same
+identity gives
+\[
+ \sum_jR(t_{m_{j+1}},t_n)D_{m_j,m_{j+1}}=D_{0,n},
+\]
+and decomposes the block forcing integrals into $G(0,t_n)$.  The remaining
+terms are the discounted errors in \eqref{eq:draft-transfer}.
+\end{proof}
+
+If $V=F-B$ with $F,B\ge0$, rearrangement gives
+\[
+ \E[F(U_n)+D_{0,n}]
+ \le R(0,t_n)\E F(U_0)+G(0,t_n)
+ +\sum_jR(t_{m_{j+1}},t_n)\E\eta_j
+ +\E[B(U_n)-B(U_0)].
+\]
+This is a compensated-energy identity, conditional on the block comparison.
+
+\begin{remark}
+The proposition is an interface, not a primitive approximation result.  It
+does not prove \eqref{eq:draft-block}; that estimate must be established from
+one-step Taylor/Dynkin arguments, a fixed-window semigroup comparison, or
+algorithm-specific reset and budget bounds.  Deterministic variable block
+lengths are covered.  Random stopping indices require a separate conditional
+optional-sampling argument.
+\end{remark}
+
+\section{A corrected threshold-drift lemma}
+
+The threshold argument needs a barrier condition below the target level.  A
+drift condition only on $\{\delta\ge D\}$ does not prevent a comparison from
+rising again after it first falls below $D$.
+
+\begin{lemma}
+Let $D,\varepsilon>0$, let $t_n\uparrow\infty$, and let $d_n\ge0$.  For all
+sufficiently large $m$, suppose there are $n(m)>m$ and an absolutely
+continuous $\delta_m:[t_m,t_{n(m)}]\to[0,\infty)$ such that
+\[
+ \delta_m(t_m)=d_m,\qquad
+ \delta_m'(t)\le-\varepsilon\quad\text{a.e. whenever }\delta_m(t)\ge D/2,
+\]
+the interval has length at least $4D/(3\varepsilon)$, and
+\[
+ \max_{m\le j\le n(m)}|d_j-\delta_m(t_j)|\le D/3.
+\]
+Then $d_n\le 7D/6$ for all sufficiently large $n$.
+\end{lemma}
+
+\begin{proof}
+The barrier condition gives
+\[
+ \delta_m(t)\le\max\{d_m-\varepsilon(t-t_m),D/2\}.
+\]
+At the selected endpoint,
+\[
+ d_{n(m)}\le\max\{d_m-D,5D/6\}.
+\]
+Along the restarted interval, once the endpoint-starting value is at most
+$5D/6$, the same barrier and comparison accuracy give
+$d_j\le5D/6+D/3=7D/6$.  Iterating the endpoint recursion decreases every
+value above $5D/6$ by at least $D$ until the threshold is reached.  The
+successive intervals cover all sufficiently large indices.
+\end{proof}
+
+\section{Local comparison qualification}
+
+For $X_{k+1}=X_k+h_kH_{k+1}$ with conditional mean $b(X_k)$ and covariance
+$A(X_k)$, the associated SDE with diffusion coefficient
+$\sqrt{h_k}\,\sigma$ has generator
+$b\cdot\nabla+(h_k/2)A:\nabla^2$.  A third-order Taylor expansion gives
+\[
+ \E_k[V(X_{k+1})-V(X_k)]-h_k\mathcal L_{h_k}V(X_k)
+ =\frac{h_k^2}{2}b(X_k)^\top D^2V(X_k)b(X_k)+r_k,
+\]
+where $r_k$ is the conditional third-order remainder.  This is a local
+generator defect.  It becomes an exact comparison with the SDE transition
+operator only after an additional Dynkin/semigroup remainder estimate is
+proved.  The distinction must remain explicit in the V9 exposition.
+
+\end{document}

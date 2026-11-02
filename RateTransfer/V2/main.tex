@@ -1,0 +1,1280 @@
+\documentclass[moor,sglanonrev]{informs4}
+
+\usepackage{xcolor}
+\usepackage[normalem]{ulem}
+\usepackage{eqndefns-left}
+\RequirePackage{tgtermes}
+\RequirePackage{newtxtext}
+\RequirePackage{newtxmath}
+\RequirePackage{bm}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[colorlinks,linkcolor=black,citecolor=blue,urlcolor=blue]{hyperref}
+\usepackage[sort&compress]{natbib}
+\def\newblock{\ }
+
+\input{../writing-guidance/latex-support/review.tex}
+\input{../writing-guidance/latex-support/proof-informs.tex}
+
+\newcommand{\E}{\mathbb E}
+\newcommand{\R}{\mathbb R}
+\newcommand{\1}{\mathbf 1}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\opnorm}{\|\cdot\|_{\mathrm{op}}}
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\newcommand{\inner}[2]{\left\langle #1,#2\right\rangle}
+
+\newif\ifshownotationregister
+\shownotationregisterfalse
+
+\OneAndAHalfSpacedXII
+\EquationsNumberedThrough
+\TheoremsNumberedThrough
+\ECRepeatTheorems
+\MANUSCRIPTNO{MOOR-0001-2024.00}
+
+\begin{document}
+
+\RUNAUTHOR{Walton}
+\RUNTITLE{Stochastic Approximation Convergence Rates with Stochastic Calculus}
+\TITLE{Stochastic Approximation Convergence Rates with Stochastic Calculus}
+
+\ARTICLEAUTHORS{
+\AUTHOR{Neil Walton}
+\AFF{Durham University Business School, \EMAIL{neil.walton@durham.ac.uk}}
+}
+
+\ABSTRACT{%
+\commentedit{The abstract is deferred until the mathematical and literature audits are complete.}
+}%
+
+\FUNDING{This research was supported by [grant number, funding agency].}
+\KEYWORDS{Stochastic Approximation, Stochastic Differential Equations}
+
+\maketitle
+
+\section{Introduction}\label{sec:introduction}
+\begin{reviewedit}{PASS1-INTRO}
+\commentedit{The introduction is deferred until the mathematical and literature audits are complete.}
+\end{reviewedit}
+
+\section{Stochastic approximation and its associated diffusion}\label{sec:sa-diffusion}
+\begin{reviewedit}{PASS1-SA}
+Let $(\Omega,\mathcal F,\{\mathcal F_n\}_{n\geq0},\mathbb P)$ be a filtered probability space. Let $\bm X_n\in\R^d$ be adapted and consider
+\begin{equation}\label{eq:sa-recursion}
+    \bm X_{n+1}=\bm X_n+\alpha_n\bm H_{n+1},
+\end{equation}
+where $\alpha_n>0$ is deterministic and $\bm H_{n+1}$ is $\mathcal F_{n+1}$-measurable. Define
+\begin{equation}\label{eq:conditional-moments}
+    \bm m_n=\E[\bm H_{n+1}\mid\mathcal F_n],
+    \qquad
+    S_n=\Cov(\bm H_{n+1}\mid\mathcal F_n).
+\end{equation}
+In the state-matched setting, we assume that
+\begin{equation}\label{eq:state-matched-moments}
+    \bm m_n=\bm b(\bm X_n),
+    \qquad
+    S_n=A(\bm X_n),
+    \qquad
+    A(\bm x)=\sigma(\bm x)\sigma(\bm x)^\top,
+    \qquad \sigma(\bm x)\in\R^{d\times q},
+\end{equation}
+where $q\geq1$ is a finite integer. Thus $A(\bm x)\in\R^{d\times d}$ and
+$\sigma$ is not required to be square.
+Thus $A$ is the conditional covariance and $\sigma$ is a diffusion factor.
+
+We use physical time
+\begin{equation}\label{eq:physical-time}
+    t_0=0,
+    \qquad
+    t_n=\sum_{k=0}^{n-1}\alpha_k,
+\end{equation}
+and define the piecewise-constant stepsize by
+\begin{equation}\label{eq:piecewise-stepsize}
+    \alpha(t)=\alpha_n,
+    \qquad t_n\leq t<t_{n+1}.
+\end{equation}
+The associated diffusion is
+\begin{equation}\label{eq:associated-sde}
+    d\bm Z_t=\bm b(\bm Z_t)\,dt
+    +\sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t,
+\end{equation}
+where $\bm B$ is a $q$-dimensional Brownian motion. We assume throughout this section that $\bm b$ and $\sigma$ satisfy standard global Lipschitz and linear-growth conditions sufficient for well-posedness of \eqref{eq:associated-sde}, and that all conditional moments used below are integrable.
+
+At grid time $t_n$, the drift and instantaneous covariance coefficients of the associated diffusion are chosen from the conditional first two moments of the normalized stochastic-approximation increment. With coefficients frozen over an interval of length $\alpha_n$, its leading increment moments are $\alpha_n\bm b(\bm x)$ and $\alpha_n^2A(\bm x)$, matching the corresponding first two moments of the stochastic-approximation increment. At time $t_n$, its generator is
+\begin{equation}\label{eq:generator}
+    \mathcal L_n\phi(\bm x)
+    =\bm b(\bm x)^\top\nabla\phi(\bm x)
+    +\frac{\alpha_n}{2}A(\bm x):\nabla^2\phi(\bm x),
+\end{equation}
+where $C:D=\tr(C^\top D)$.
+
+The next lemma records the local comparison without requiring Gaussian noise.
+
+\begin{lemma}[Local consistency]\label{lem:local-consistency}
+Suppose that $\phi\in C^3(\R^d)$, that the conditional expectations below are finite, and that
+\[
+\E\left[\sup_{0\leq s\leq1}\norm{D^3\phi(\bm X_n+s\alpha_n\bm H_{n+1})}_{\mathrm{op}}\norm{\bm H_{n+1}}^3\,\middle|\,\mathcal F_n\right]<\infty.
+\]
+Then
+\begin{align}
+&\frac{\E[\phi(\bm X_{n+1})\mid\mathcal F_n]-\phi(\bm X_n)}{\alpha_n}
+ -\mathcal L_n\phi(\bm X_n) \notag\\
+={}&(\bm m_n-\bm b(\bm X_n))^\top\nabla\phi(\bm X_n) \notag\\
+&+\frac{\alpha_n}{2}\{S_n-A(\bm X_n)\}:\nabla^2\phi(\bm X_n) \notag\\
+&+\frac{\alpha_n}{2}\bm m_n^\top\nabla^2\phi(\bm X_n)\bm m_n
+ +R_{n,\phi},\label{eq:local-consistency}
+\end{align}
+where
+\begin{align}
+R_{n,\phi}
+={}&\frac{\alpha_n^2}{2}\E\left[\int_0^1(1-s)^2
+D^3\phi(\bm X_n+s\alpha_n\bm H_{n+1})
+[\bm H_{n+1},\bm H_{n+1},\bm H_{n+1}]\,ds\,\middle|\,\mathcal F_n\right],\label{eq:local-remainder}\\
+|R_{n,\phi}|
+\leq{}&\frac{\alpha_n^2}{6}\E\left[\sup_{0\leq s\leq1}
+\norm{D^3\phi(\bm X_n+s\alpha_n\bm H_{n+1})}_{\mathrm{op}}
+\norm{\bm H_{n+1}}^3\,\middle|\,\mathcal F_n\right].\label{eq:local-remainder-bound}
+\end{align}
+\end{lemma}
+
+\Beginproof{}
+Taylor's formula with an integral remainder, applied at $\bm X_n$ with increment $\alpha_n\bm H_{n+1}$, gives
+\[
+\phi(\bm X_n+\alpha_n\bm H_{n+1})
+=\phi(\bm X_n)+\alpha_n\inner{\nabla\phi(\bm X_n)}{\bm H_{n+1}}
++\frac{\alpha_n^2}{2}\bm H_{n+1}^\top\nabla^2\phi(\bm X_n)\bm H_{n+1}
++\frac{\alpha_n^3}{2}\int_0^1(1-s)^2D^3\phi(\bm X_n+s\alpha_n\bm H_{n+1})[\bm H_{n+1},\bm H_{n+1},\bm H_{n+1}]\,ds.
+\]
+Condition on $\mathcal F_n$ and use
+\[
+\E[\bm H_{n+1}\bm H_{n+1}^\top\mid\mathcal F_n]
+=S_n+\bm m_n\bm m_n^\top.
+\]
+After division by $\alpha_n$ and subtraction of \eqref{eq:generator}, this gives \eqref{eq:local-consistency}. Since $\int_0^1(1-s)^2ds=1/3$, the operator-norm bound gives \eqref{eq:local-remainder-bound}.\Endproof
+
+\begin{corollary}[Exact moment matching]\label{cor:exact-moment-matching}
+Under the conditions of Lemma~\ref{lem:local-consistency}, if
+\eqref{eq:state-matched-moments} holds, then
+\begin{equation}\label{eq:exact-moment-matching}
+\frac{\E[\phi(\bm X_{n+1})\mid\mathcal F_n]-\phi(\bm X_n)}{\alpha_n}
+-\mathcal L_n\phi(\bm X_n)
+=\frac{\alpha_n}{2}\bm b(\bm X_n)^\top\nabla^2\phi(\bm X_n)\bm b(\bm X_n)+R_{n,\phi}.
+\end{equation}
+\end{corollary}
+
+\begin{corollary}[Quadratic exact consistency]\label{cor:quadratic-consistency}
+Suppose that \eqref{eq:state-matched-moments} holds and that $\phi$ is quadratic. Assume only the finite conditional second moments needed for
+\[
+\E[\norm{\bm H_{n+1}}^2\mid\mathcal F_n]<\infty
+\]
+and for the displayed expectations. Then
+\begin{equation}\label{eq:quadratic-consistency}
+\frac{\E[\phi(\bm X_{n+1})\mid\mathcal F_n]-\phi(\bm X_n)}{\alpha_n}
+-\mathcal L_n\phi(\bm X_n)
+=\frac{\alpha_n}{2}\bm b(\bm X_n)^\top\nabla^2\phi\,\bm b(\bm X_n).
+\end{equation}
+There is no third-order remainder, since $D^3\phi=0$ and the Hessian is constant.
+\end{corollary}
+
+\Beginproof{}
+For a quadratic function, the second-order Taylor expansion is exact. Taking conditional expectations and using exact moment matching gives \eqref{eq:quadratic-consistency}.\Endproof
+
+Gaussian noise is not needed for this comparison. The leading terms use only the conditional first and second moments. If $\phi$ is quadratic, then $D^3\phi=0$ and the remainder vanishes exactly.
+
+\begin{lemma}[One-sided smooth consistency]\label{lem:smooth-upper-consistency}
+Let $\phi\in C^2(\R^d)$ be convex and suppose that, for some $L_\phi\geq0$,
+\[
+0\leq \bm h^\top\nabla^2\phi(\bm x)\bm h
+\leq L_\phi\norm{\bm h}_\infty^2
+\]
+for every $\bm x,\bm h\in\R^d$. Suppose at step $n$ that
+\[
+\E[\bm H_{n+1}\mid\mathcal F_n]=\bm b(\bm X_n),
+\qquad
+A(\bm X_n)=\Cov(\bm H_{n+1}\mid\mathcal F_n).
+\]
+Assume that the conditional second moments appearing below are finite.
+Then
+\begin{align}
+&\frac{\E[\phi(\bm X_{n+1})\mid\mathcal F_n]-\phi(\bm X_n)}{\alpha_n}
+-\mathcal L_n\phi(\bm X_n)\notag\\
+&\qquad\leq \frac{\alpha_nL_\phi}{2}
+\E[\norm{\bm H_{n+1}}_\infty^2\mid\mathcal F_n]
+-\frac{\alpha_n}{2}A(\bm X_n):\nabla^2\phi(\bm X_n).
+\label{eq:smooth-upper-consistency}
+\end{align}
+\end{lemma}
+
+\Beginproof{}
+The exact integral identity
+\[
+\phi(\bm x+\alpha\bm h)=\phi(\bm x)
++\alpha\nabla\phi(\bm x)^\top\bm h
++\alpha^2\int_0^1(1-s)\bm h^\top\nabla^2\phi(\bm x+s\alpha\bm h)\bm h\,ds
+\]
+and the Hessian bound imply
+\[
+\phi(\bm x+\alpha\bm h)\leq\phi(\bm x)
++\alpha\nabla\phi(\bm x)^\top\bm h
++\frac{\alpha^2L_\phi}{2}\norm{\bm h}_\infty^2.
+\]
+Take conditional expectations, use mean matching, divide by $\alpha_n$, and subtract \eqref{eq:generator}.\Endproof
+
+\begin{lemma}[Euclidean one-sided smooth consistency]\label{lem:smooth-upper-consistency-euclidean}
+Let $\phi\in C^2(\R^m)$ be convex and suppose that, for some $L_\phi\geq0$,
+\[
+0\leq \bm h^\top\nabla^2\phi(\bm z)\bm h
+\leq L_\phi\norm{\bm h}_2^2
+\]
+for every $\bm z,\bm h\in\R^m$. Suppose at step $n$ that
+\[
+\E[\bm H_{n+1}\mid\mathcal F_n]=\bm b(\bm Z_n),
+\qquad
+A(\bm Z_n)=\Cov(\bm H_{n+1}\mid\mathcal F_n),
+\]
+and that the required conditional second moments are finite. Then
+\begin{align}
+&\frac{\E[\phi(\bm Z_{n+1})\mid\mathcal F_n]-\phi(\bm Z_n)}{\alpha_n}
+-\mathcal L_n\phi(\bm Z_n)\notag\\
+&\qquad\leq \frac{\alpha_nL_\phi}{2}
+\E[\norm{\bm H_{n+1}}_2^2\mid\mathcal F_n]
+-\frac{\alpha_n}{2}A(\bm Z_n):\nabla^2\phi(\bm Z_n).
+\label{eq:smooth-upper-consistency-euclidean}
+\end{align}
+\end{lemma}
+
+\Beginproof{}
+Use the exact integral second-order identity from Lemma~\ref{lem:smooth-upper-consistency}, now with the Euclidean Hessian bound. Taking conditional expectations, using mean matching, dividing by $\alpha_n$, and subtracting the SDE generator gives the result.\Endproof
+\end{reviewedit}
+
+\section{From SDE Lyapunov bounds to stochastic approximation}\label{sec:transfer}
+\begin{reviewedit}{PASS1-TRANSFER}
+The local comparison becomes useful when the SDE has a Lyapunov inequality. The following theorem isolates the discrete transfer.
+
+\begin{theorem}[SDE Lyapunov transfer]\label{thm:sde-sa-transfer}
+Let $V_n:\R^d\to[0,\infty)$ satisfy $V_n\in C^2(\R^d)$, and let $D_n:\R^d\to[0,\infty)$, $g_n:\R^d\to\R$, and $\varepsilon_n:\R^d\to\R$ be measurable. Suppose that the quantities appearing in the SDE generator and all displayed expectations are well defined and integrable and, for every $n$,
+\begin{equation}\label{eq:sde-lyapunov}
+\mathcal L_nV_n(\bm x)\leq-D_n(\bm x)+g_n(\bm x),
+\end{equation}
+and
+\begin{equation}\label{eq:one-step-comparison}
+\E[V_{n+1}(\bm X_{n+1})\mid\mathcal F_n]
+\leq V_n(\bm X_n)+\alpha_n\mathcal L_nV_n(\bm X_n)+\alpha_n\varepsilon_n(\bm X_n).
+\end{equation}
+Then, for every $N\geq1$,
+\begin{align}
+\E V_N(\bm X_N)+\sum_{n=0}^{N-1}\alpha_n\E D_n(\bm X_n)
+\leq{}&\E V_0(\bm X_0)
++\sum_{n=0}^{N-1}\alpha_n\E[g_n(\bm X_n)+\varepsilon_n(\bm X_n)].\label{eq:transfer-bound}
+\end{align}
+\end{theorem}
+
+\Beginproof{}
+Substitute \eqref{eq:sde-lyapunov} into \eqref{eq:one-step-comparison}, take expectations, and sum from $n=0$ to $N-1$. The terms involving $V_n$ telescope, leaving \eqref{eq:transfer-bound}.\Endproof
+
+The theorem moves the application-specific work into the SDE Lyapunov calculation. The transfer itself is a generic one-step argument.
+
+\begin{remark}[A monotone Lyapunov family]\label{rem:monotone-lyapunov}
+If $V_{n+1}(\bm x)\leq V_n(\bm x)$ for every $\bm x$, then
+\[
+\E[V_{n+1}(\bm X_{n+1})\mid\mathcal F_n]
+\leq\E[V_n(\bm X_{n+1})\mid\mathcal F_n].
+\]
+Thus it is enough to establish the local consistency inequality for the frozen Lyapunov function $V_n$.
+\end{remark}
+
+\begin{corollary}[Stable transfer bound]\label{cor:stable-transfer}
+Suppose that $D_n(\bm x)\geq\lambda V_n(\bm x)$ for some $\lambda>0$ and
+\[
+g_n(\bm x)+\varepsilon_n(\bm x)\leq c\alpha_nV_n(\bm x)+r_n,
+\]
+where $c\geq0$ and $r_n\geq0$ is deterministic. Let
+\[
+u_n=\E V_n(\bm X_n),
+\qquad
+\rho_n=1-\lambda\alpha_n+c\alpha_n^2.
+\]
+Then
+\begin{equation}\label{eq:stable-recursion}
+u_{n+1}\leq\rho_nu_n+\alpha_nr_n.
+\end{equation}
+Whenever the relevant $\rho_n$ are nonnegative,
+\begin{equation}\label{eq:stable-convolution}
+u_N\leq u_0\prod_{j=0}^{N-1}\rho_j
++\sum_{k=0}^{N-1}\alpha_kr_k\prod_{j=k+1}^{N-1}\rho_j,
+\end{equation}
+with the empty-product convention.
+\end{corollary}
+
+\Beginproof{}
+Theorem~\ref{thm:sde-sa-transfer} and $D_n\geq\lambda V_n$ give \eqref{eq:stable-recursion}. Iterating this scalar recursion gives \eqref{eq:stable-convolution}.\Endproof
+
+\begin{corollary}[Harmonic stepsize rate]\label{cor:harmonic-rate}
+Under the conditions of Corollary~\ref{cor:stable-transfer}, assume $\alpha_n=a/(n+n_0)$ with $a>0$, $n_0>0$, and $r_n\leq C\alpha_n^\beta$ for some $\beta>0$. Then
+\begin{equation}\label{eq:harmonic-rate}
+u_n=\begin{cases}
+O(n^{-\beta}),&\lambda a>\beta,\\
+O(n^{-\beta}\log n),&\lambda a=\beta,\\
+O(n^{-\lambda a}),&\lambda a<\beta.
+\end{cases}
+\end{equation}
+\end{corollary}
+
+\Beginproof{}
+Choose $n_1$ sufficiently large that $\rho_n=1-\lambda\alpha_n+c\alpha_n^2>0$ for every $n\geq n_1$. Starting the iteration at $n_1$ gives
+\[
+u_N\leq u_{n_1}\prod_{j=n_1}^{N-1}\rho_j
++\sum_{k=n_1}^{N-1}\alpha_kr_k\prod_{j=k+1}^{N-1}\rho_j.
+\]
+The finite value $u_{n_1}$ is absorbed into the constant. For $q_n=n+n_0$,
+\[
+\log\rho_n=-\frac{\lambda a}{q_n}+O(q_n^{-2}).
+\]
+Summing this expansion, and absorbing the convergent quadratic-error sum into a constant, gives
+\begin{equation}\label{eq:product-bound}
+\prod_{j=k}^{n-1}\rho_j\leq C_1\left(\frac{k+n_0}{n+n_0}\right)^{\lambda a},
+\qquad n_1\leq k<n.
+\end{equation}
+The restarted convolution above, together with $\alpha_kr_k\leq C_2(k+n_0)^{-\beta-1}$, is therefore bounded by a constant multiple of
+\[
+(n+n_0)^{-\lambda a}\sum_{k=n_1}^{n-1}(k+n_0)^{\lambda a-1-\beta}.
+\]
+If $\lambda a>\beta$, the sum is $O(n^{\lambda a-\beta})$; if $\lambda a=\beta$, it is $O(\log n)$; and if $\lambda a<\beta$, it is bounded. The initial term has order $O(n^{-\lambda a})$ and is covered by the same three cases. This proves \eqref{eq:harmonic-rate}.\Endproof
+\end{reviewedit}
+
+\section{Strongly convex stochastic gradient descent}\label{sec:sgd}
+\begin{reviewedit}{PASS1-SGD}
+Consider
+\begin{equation}\label{eq:sgd}
+\bm X_{n+1}=\bm X_n-\alpha_n\{\nabla f(\bm X_n)+\bm\xi_{n+1}\}.
+\end{equation}
+Assume that $f:\R^d\to\R$ is differentiable and $\mu$-strongly convex, that $\nabla f$ is $L$-Lipschitz, and that $\bm x^\star$ is its unique minimizer. Assume also that
+\[
+\E[\bm\xi_{n+1}\mid\mathcal F_n]=0,
+\qquad
+\Cov(\bm\xi_{n+1}\mid\mathcal F_n)=A(\bm X_n),
+\qquad
+\tr A(\bm x)\leq\nu^2,
+\]
+where $A=\sigma_0\sigma_0^\top$ for a diffusion factor $\sigma_0(\bm x)\in\R^{d\times q}$ satisfying the regularity needed for the associated SDE, with $q\geq1$ finite. Assume in addition that
+\[
+\E\norm{\bm X_0-\bm x^\star}^2<\infty.
+\]
+The conditional covariance assumption gives the required conditional second moment for the centered noise.
+
+Set $V(\bm x)=\norm{\bm x-\bm x^\star}^2$. The associated SDE has drift $-\nabla f$ and generator
+\begin{equation}\label{eq:sgd-generator}
+\mathcal L_nV(\bm x)=-2(\bm x-\bm x^\star)^\top\nabla f(\bm x)+\alpha_n\tr A(\bm x).
+\end{equation}
+Strong convexity and the covariance bound give
+\begin{equation}\label{eq:sgd-sde-lyapunov}
+\mathcal L_nV(\bm x)\leq-2\mu V(\bm x)+\nu^2\alpha_n.
+\end{equation}
+This is the application-specific Lyapunov calculation.
+
+Corollary~\ref{cor:quadratic-consistency} applies, rather than a generic third-order Taylor remainder. Since $V$ is quadratic, $D^3V=0$. The consistency defect is exactly
+\[
+\alpha_n\norm{\nabla f(\bm x)}^2.
+\]
+Lipschitz continuity of the gradient and $\nabla f(\bm x^\star)=0$ imply
+\[
+\alpha_n\norm{\nabla f(\bm x)}^2\leq L^2\alpha_nV(\bm x).
+\]
+Consequently, the generic transfer gives
+\begin{equation}\label{eq:sgd-recursion}
+\E[V(\bm X_{n+1})\mid\mathcal F_n]
+\leq\left(1-2\mu\alpha_n+L^2\alpha_n^2\right)V(\bm X_n)+\nu^2\alpha_n^2.
+\end{equation}
+Because $0<\mu\leq L$, the factors in this recursion are automatically nonnegative for $\alpha_n\geq0$:
+\[
+1-2\mu\alpha_n+L^2\alpha_n^2
+=\left(L\alpha_n-\frac{\mu}{L}\right)^2+1-\frac{\mu^2}{L^2}\geq0.
+\]
+
+\begin{theorem}[Strongly convex SGD]\label{thm:strongly-convex-sgd}
+Under the assumptions above,
+\begin{align}
+\E\norm{\bm X_N-\bm x^\star}^2
+\leq{}&\E\norm{\bm X_0-\bm x^\star}^2
+\prod_{j=0}^{N-1}(1-2\mu\alpha_j+L^2\alpha_j^2)\notag\\
+&+\nu^2\sum_{k=0}^{N-1}\alpha_k^2\prod_{j=k+1}^{N-1}(1-2\mu\alpha_j+L^2\alpha_j^2).
+\label{eq:sgd-finite-time}
+\end{align}
+If
+\[
+\alpha_n=\frac{a}{n+n_0},
+\qquad a>0,\quad n_0>0,
+\]
+then
+\begin{equation}\label{eq:sgd-rate}
+\E\norm{\bm X_n-\bm x^\star}^2
+=\begin{cases}
+O(n^{-1}),&2\mu a>1,\\
+O((\log n)/n),&2\mu a=1,\\
+O(n^{-2\mu a}),&2\mu a<1.
+\end{cases}
+\end{equation}
+\end{theorem}
+
+\Beginproof{}
+The SDE Lyapunov estimate \eqref{eq:sgd-sde-lyapunov}, the quadratic exact-consistency identity, and \eqref{eq:sgd-recursion} give Corollary~\ref{cor:stable-transfer} with $\lambda=2\mu$, $c=L^2$, and $r_n=\nu^2\alpha_n$. The finite-time estimate \eqref{eq:sgd-finite-time} is then \eqref{eq:stable-convolution}. The harmonic rate \eqref{eq:sgd-rate} follows from Corollary~\ref{cor:harmonic-rate}. No separate discrete-time convergence argument is used.\Endproof
+\end{reviewedit}
+
+\section{Stochastic heavy ball}\label{sec:heavy-ball}
+\begin{reviewedit}{PASS4A-HB}
+We next apply the transfer framework to a stochastic heavy-ball scheme. Let
+$f\in C^2(\R^m)$ be $\mu$-strongly convex with $L$-Lipschitz gradient, let
+$\bm x^\star$ be its unique minimizer, and set $\eta=\sqrt{\mu}$. Consider
+\begin{equation}\label{eq:heavy-ball}
+\bm X_{n+1}=\bm X_n+\alpha_n\bm V_n,
+\qquad
+\bm V_{n+1}=\bm V_n-\alpha_n\{\eta\bm V_n+\nabla f(\bm X_n)+\bm\zeta_{n+1}\}.
+\end{equation}
+Suppose that, conditionally on $\mathcal F_n$,
+\[
+\E[\bm\zeta_{n+1}\mid\mathcal F_n]=0,
+\qquad
+\Cov(\bm\zeta_{n+1}\mid\mathcal F_n)=\Sigma(\bm X_n,\bm V_n),
+\qquad
+\tr\Sigma\leq\varsigma^2.
+\]
+Assume that $\Sigma$ admits a globally Lipschitz rectangular factor $\sigma$,
+regular enough for the associated SDE below, and that the initial Lyapunov
+quantity is integrable. With $\bm Z_n=(\bm X_n,\bm V_n)$, write the normalized
+increment as
+\[
+\bm H_{n+1}=\begin{pmatrix}\bm V_n\\
+-\eta\bm V_n-\nabla f(\bm X_n)-\bm\zeta_{n+1}\end{pmatrix}.
+\]
+The associated SDE is
+\begin{equation}\label{eq:hb-associated-sde}
+d\bm X_t=\bm V_t\,dt,
+\qquad
+d\bm V_t=-\{\eta\bm V_t+\nabla f(\bm X_t)\}\,dt
+ +\sqrt{\alpha(t)}\,\sigma(\bm X_t,\bm V_t)\,d\bm B_t.
+\end{equation}
+The augmented covariance has a zero position block and $\Sigma$ in the velocity
+block.
+
+Put $\bm y=\bm x-\bm x^\star$ and $F(\bm x)=f(\bm x)-f(\bm x^\star)$. We use
+\begin{equation}\label{eq:hb-lyapunov}
+W(\bm x,\bm v)=F(\bm x)+\frac12\norm{\bm v}_2^2
+ +\frac{\eta}{2}\bm y^\top\bm v+\frac{\mu}{4}\norm{\bm y}_2^2.
+\end{equation}
+Equivalently,
+\[
+W=F+\frac12\norm{\bm v+\eta\bm y/2}_2^2+\frac{\mu}{8}\norm{\bm y}_2^2,
+\]
+so $W\geq F$ and $W\geq\mu\norm{\bm y}_2^2/8$.
+
+\begin{lemma}[Heavy-ball SDE drift]\label{lem:hb-sde-drift}
+For the generator of \eqref{eq:hb-associated-sde},
+\begin{equation}\label{eq:hb-sde-drift}
+\mathcal L_nW(\bm x,\bm v)
+\leq -\frac{\eta}{2}W(\bm x,\bm v)
+ +\frac{\alpha_n}{2}\tr\Sigma(\bm x,\bm v)
+\leq -\frac{\sqrt\mu}{2}W(\bm x,\bm v)
+ +\frac{\varsigma^2}{2}\alpha_n.
+\end{equation}
+\end{lemma}
+
+\Beginproof{}
+The exact gradients are
+\[
+\nabla_xW=\nabla f+\frac\eta2\bm v+\frac\mu2\bm y,
+\qquad
+\nabla_vW=\bm v+\frac\eta2\bm y.
+\]
+The deterministic drift therefore equals
+\[
+\nabla W^\top\bm b=-\frac\eta2\norm{\bm v}_2^2
+ -\frac\eta2\bm y^\top\nabla f(\bm x).
+\]
+Strong convexity gives $\bm y^\top\nabla f(\bm x)\geq F(\bm x)+\mu\norm{\bm y}_2^2/2$, and
+\[
+\frac\eta2\norm{\bm v}_2^2+\frac\eta2F(\bm x)+\frac{\eta\mu}{4}\norm{\bm y}_2^2
+ -\frac\eta2W(\bm x,\bm v)
+=\frac\eta8\{\norm{\bm v}_2^2+\norm{\bm v-\eta\bm y}_2^2\}\geq0.
+\]
+The velocity covariance contributes $\alpha_n\tr\Sigma/2$.
+\Endproof{}
+
+Moreover,
+\[
+\nabla^2W=
+\begin{pmatrix}
+\nabla^2f(\bm x)+\mu I/2&\eta I/2\\
+\eta I/2&I
+\end{pmatrix}\succeq0,
+\qquad
+\norm{\nabla^2W}_{\mathrm{op}}\leq L_W:=L+\mu/2+1.
+\]
+Indeed, after diagonalizing $\nabla^2f$, each resulting two-by-two block is
+positive semidefinite and its largest eigenvalue is bounded by its trace.
+Using $\norm{\bm v}_2^2\leq4W$ and
+$\norm{\nabla f(\bm x)}_2^2\leq2L F(\bm x)\leq2LW$,
+\begin{align*}
+\E[\norm{\bm H_{n+1}}_2^2\mid\mathcal F_n]
+&=\norm{\bm V_n}_2^2+\norm{\eta\bm V_n+\nabla f(\bm X_n)}_2^2+\tr\Sigma\\
+&\leq(1+2\mu)\norm{\bm V_n}_2^2
+ +2\norm{\nabla f(\bm X_n)}_2^2+\varsigma^2\\
+&\leq4(1+2\mu+L)W(\bm X_n,\bm V_n)+\varsigma^2.
+\end{align*}
+Thus $C_{\rm HB}=4(1+2\mu+L)$, and the corresponding constant below is
+$c=L_WC_{\rm HB}/2$.
+Applying Lemma~\ref{lem:smooth-upper-consistency-euclidean}, retaining the exact
+covariance term for cancellation, yields
+\begin{equation}\label{eq:hb-consistency-recursion}
+\E[W(\bm Z_{n+1})\mid\mathcal F_n]
+\leq\left(1-\frac{\sqrt\mu}{2}\alpha_n
+ +\frac{L_WC_H}{2}\alpha_n^2\right)W(\bm Z_n)
+ +\frac{L_W\varsigma^2}{2}\alpha_n^2.
+\end{equation}
+
+\begin{theorem}[Stochastic heavy-ball finite-time rate]\label{thm:heavy-ball-rate}
+Set $\lambda=\sqrt\mu/2$ and $c=L_WC_{\rm HB}/2$. Whenever
+$\rho_n=1-\lambda\alpha_n+c\alpha_n^2$ is nonnegative, Corollary~\ref{cor:stable-transfer}
+gives
+\begin{equation}\label{eq:hb-finite-time}
+\E W(\bm Z_N)\leq\E W(\bm Z_0)\prod_{j=0}^{N-1}\rho_j
+ +\frac{L_W\varsigma^2}{2}\sum_{k=0}^{N-1}\alpha_k^2
+ \prod_{j=k+1}^{N-1}\rho_j.
+\end{equation}
+If $\alpha_n=a/(n+n_0)$ with $a>0$ and $n_0>0$, then the resulting rates are
+$O(n^{-1})$ when $\sqrt\mu a/2>1$, $O(\log n/n)$ when $\sqrt\mu a/2=1$,
+and $O(n^{-\sqrt\mu a/2})$ when $\sqrt\mu a/2<1$.
+In all cases, $\E[f(\bm X_n)-f(\bm x^\star)]\leq\E W(\bm Z_n)$ and
+$\E\norm{\bm X_n-\bm x^\star}_2^2\leq(8/\mu)\E W(\bm Z_n)$.
+\end{theorem}
+
+\Beginproof{}
+Iterate \eqref{eq:hb-consistency-recursion} and apply Corollaries
+\ref{cor:stable-transfer} and \ref{cor:harmonic-rate}. The final comparisons
+follow from the two lower bounds on $W$ above. The application-specific work is
+the SDE Lyapunov calculation and the Hessian and moment bounds; the finite-time
+stability mechanism is inherited from the transfer framework.
+\Endproof{}
+\end{reviewedit}
+
+\section{Nonnormal linear stochastic approximation}\label{sec:linear-sa}
+\begin{reviewedit}{PASS4B-LSA}
+Consider the linear stochastic approximation scheme
+\begin{equation}\label{eq:linear-sa}
+\bm X_{n+1}=\bm X_n+\alpha_n\{A\bm X_n+\bm\xi_{n+1}\},
+\end{equation}
+where $A\in\R^{d\times d}$ is Hurwitz: every eigenvalue of $A$ has strictly
+negative real part. Suppose that
+\[
+\E[\bm\xi_{n+1}\mid\mathcal F_n]=0,
+\qquad
+\Cov(\bm\xi_{n+1}\mid\mathcal F_n)=\Sigma(\bm X_n),
+\qquad
+\tr\Sigma(\bm x)\leq\varsigma^2.
+\]
+Assume that $\Sigma$ has a globally Lipschitz rectangular factor $\sigma$ sufficient
+for the associated SDE, and that the required initial second moment is finite.
+No symmetry, normality, negative definiteness of $A+A^\top$, or Euclidean
+contractivity is assumed.
+
+The associated SDE is
+\begin{equation}\label{eq:linear-sa-sde}
+d\bm X_t=A\bm X_t\,dt+\sqrt{\alpha(t)}\,\sigma(\bm X_t)\,d\bm B_t.
+\end{equation}
+Since $A$ is Hurwitz, let $P\succ0$ be the unique symmetric solution of
+\[
+A^\top P+PA=-I.
+\]
+Define
+\[
+V(\bm x)=\bm x^\top P\bm x,
+\qquad
+p_{\min}=\lambda_{\min}(P),
+\qquad
+p_{\max}=\lambda_{\max}(P).
+\]
+Then $p_{\min}\norm{\bm x}_2^2\leq V(\bm x)\leq p_{\max}\norm{\bm x}_2^2$.
+
+\begin{lemma}[Nonnormal linear SDE drift]\label{lem:linear-sa-sde-drift}
+For the generator of \eqref{eq:linear-sa-sde},
+\begin{align}
+\mathcal L_nV(\bm x)
+&=\bm x^\top(A^\top P+PA)\bm x
+ +\alpha_n\tr(P\Sigma(\bm x))\notag\\
+&=-\norm{\bm x}_2^2+\alpha_n\tr(P\Sigma(\bm x))
+\leq-\lambda_A V(\bm x)+\kappa_A\alpha_n,
+\label{eq:linear-sa-sde-drift}
+\end{align}
+where $\lambda_A=1/p_{\max}$ and $\kappa_A=p_{\max}\varsigma^2$.
+\end{lemma}
+
+\Beginproof{}
+Here $\nabla V=2P\bm x$ and $\nabla^2V=2P$, so the displayed generator
+identity follows from Itô's formula. The final inequality uses
+$\norm{\bm x}_2^2\geq V(\bm x)/p_{\max}$ and
+$\tr(P\Sigma)\leq p_{\max}\tr\Sigma$.
+\Endproof{}
+
+The mean drift in \eqref{eq:linear-sa} is $\bm b(\bm x)=A\bm x$. The quadratic
+exact-consistency corollary therefore gives the exact identity
+\[
+\frac{\E[V(\bm X_{n+1})\mid\mathcal F_n]-V(\bm X_n)}{\alpha_n}
+ -\mathcal L_nV(\bm X_n)
+=\alpha_n(A\bm X_n)^\top P(A\bm X_n),
+\]
+and hence
+\begin{equation}\label{eq:linear-sa-recursion}
+\E[V(\bm X_{n+1})\mid\mathcal F_n]
+\leq\{1-\lambda_A\alpha_n+c_A\alpha_n^2\}V(\bm X_n)
+ +\kappa_A\alpha_n^2,
+\end{equation}
+where
+\[
+c_A=\norm{P^{1/2}AP^{-1/2}}_{\mathrm{op}}^2,
+\qquad
+(A\bm x)^\top P(A\bm x)\leq c_AV(\bm x).
+\]
+
+\begin{theorem}[Nonnormal linear SA finite-time rate]\label{thm:linear-sa-rate}
+Set $\rho_n=1-\lambda_A\alpha_n+c_A\alpha_n^2$. Whenever the relevant
+factors are nonnegative, Corollary~\ref{cor:stable-transfer} gives
+\begin{align}
+\E V(\bm X_N)
+&\leq\E V(\bm X_0)\prod_{j=0}^{N-1}\rho_j
+ +\kappa_A\sum_{k=0}^{N-1}\alpha_k^2
+ \prod_{j=k+1}^{N-1}\rho_j.
+\label{eq:linear-sa-finite-time}
+\end{align}
+If $\alpha_n=a/(n+n_0)$ with $a>0$ and $n_0>0$, Corollary~\ref{cor:harmonic-rate}
+gives
+\[
+\E V(\bm X_n)=
+\begin{cases}
+O(n^{-1}),&\lambda_Aa>1,\\
+O((\log n)/n),&\lambda_Aa=1,\\
+O(n^{-\lambda_Aa}),&\lambda_Aa<1.
+\end{cases}
+\]
+Consequently, $\E\norm{\bm X_n}_2^2\leq p_{\min}^{-1}\E V(\bm X_n)$.
+\end{theorem}
+
+\Beginproof{}
+Apply the quadratic consistency corollary to the exact SDE drift inequality
+in Lemma~\ref{lem:linear-sa-sde-drift}, then iterate \eqref{eq:linear-sa-recursion}
+and use Corollaries~\ref{cor:stable-transfer} and \ref{cor:harmonic-rate}.
+The Euclidean mean-square estimate follows from the lower spectral bound on $P$.
+\Endproof{}
+
+\begin{remark}[Why nonnormality matters]
+For $A_K=\begin{pmatrix}-1&K\\0&-1\end{pmatrix}$ with $K>2$, $A_K$ is Hurwitz but
+$A_K+A_K^\top$ has a positive eigenvalue. Thus $d\norm{\bm x_t}_2^2/dt$ need not
+be negative, whereas the Lyapunov equation gives
+$d(\bm x_t^\top P\bm x_t)/dt=-\norm{\bm x_t}_2^2$ for the deterministic flow.
+The continuous Lyapunov equation therefore identifies the appropriate quadratic
+geometry automatically, after which the generic transfer theorem supplies the
+stochastic finite-time estimate.
+\end{remark}
+\end{reviewedit}
+
+\section{Stochastic extragradient}\label{sec:extragradient}
+\begin{reviewedit}{PASS4C-EXTRAGRADIENT}
+Let $F:\R^d\to\R^d$ have a unique zero $\bm x^\star$ and suppose that
+\[
+(F(\bm x)-F(\bm y))^\top(\bm x-\bm y)\geq\mu\norm{\bm x-\bm y}_2^2,
+\qquad
+\norm{F(\bm x)-F(\bm y)}_2\leq L\norm{\bm x-\bm y}_2.
+\]
+Thus $F$ is $\mu$-strongly monotone and $L$-Lipschitz. Consider the
+exact-predictor, stochastic-corrector extragradient scheme
+\begin{equation}\label{eq:extragradient}
+\bm Y_n=\bm X_n-\alpha_nF(\bm X_n),
+\qquad
+\bm X_{n+1}=\bm X_n-\alpha_n\{F(\bm Y_n)+\bm\xi_{n+1}\}.
+\end{equation}
+Assume that
+\[
+\E[\bm\xi_{n+1}\mid\mathcal F_n]=0,
+\qquad
+\Cov(\bm\xi_{n+1}\mid\mathcal F_n)=\Sigma(\bm X_n),
+\qquad
+\tr\Sigma(\bm x)\leq\varsigma^2,
+\]
+and that $\Sigma$ admits a globally Lipschitz rectangular factor $\sigma$
+sufficient for the associated SDE. Assume also that the required initial second
+moment is finite. The exact predictor isolates the look-ahead mechanism; a noisy
+predictor would add conditional-moment terms that are not needed here.
+
+The associated SDE is
+\begin{equation}\label{eq:extragradient-sde}
+d\bm X_t=-F(\bm X_t)\,dt+\sqrt{\alpha(t)}\,\sigma(\bm X_t)\,d\bm B_t.
+\end{equation}
+Let $V(\bm x)=\norm{\bm x-\bm x^\star}_2^2$. Since $F(\bm x^\star)=0$,
+strong monotonicity gives the following drift estimate.
+
+\begin{lemma}[Stochastic extragradient SDE drift]\label{lem:extragradient-sde-drift}
+For the generator of \eqref{eq:extragradient-sde},
+\begin{equation}\label{eq:extragradient-sde-drift}
+\mathcal L_nV(\bm x)
+=-2(\bm x-\bm x^\star)^\top F(\bm x)
+ +\alpha_n\tr\Sigma(\bm x)
+\leq-2\mu V(\bm x)+\varsigma^2\alpha_n.
+\end{equation}
+\end{lemma}
+
+\Beginproof{}
+Use $\nabla V=2(\bm x-\bm x^\star)$, $\nabla^2V=2I$, and strong monotonicity.
+\Endproof{}
+
+Write $\bm e_n=\bm X_n-\bm x^\star$. The normalized increment is
+$\bm H_{n+1}=-F(\bm Y_n)-\bm\xi_{n+1}$, whose conditional mean is
+$-F(\bm Y_n)$, whereas the SDE drift at $\bm X_n$ is $-F(\bm X_n)$. The
+quadratic local-consistency identity with this controlled mean mismatch is
+\begin{align}
+&\frac{\E[V(\bm X_{n+1})\mid\mathcal F_n]-V(\bm X_n)}{\alpha_n}
+ -\mathcal L_nV(\bm X_n)\notag\\
+&\qquad=2\bm e_n^\top\{F(\bm X_n)-F(\bm Y_n)\}
+ +\alpha_n\norm{F(\bm Y_n)}_2^2.
+\label{eq:extragradient-consistency}
+\end{align}
+This is not exact moment matching, because the predictor changes the conditional
+mean; because $V$ is quadratic, no third conditional moment is needed. Since
+$F(\bm x^\star)=0$,
+\[
+\norm{F(\bm X_n)}_2\leq L\norm{\bm e_n}_2,
+\qquad
+\norm{F(\bm X_n)-F(\bm Y_n)}_2
+\leq\alpha_nL^2\norm{\bm e_n}_2.
+\]
+Therefore the first term in \eqref{eq:extragradient-consistency} is at most
+$2\alpha_nL^2V(\bm X_n)$. Also,
+\[
+\norm{\bm Y_n-\bm x^\star}_2\leq(1+\alpha_nL)\norm{\bm e_n}_2,
+\]
+so, whenever $\alpha_nL\leq1$,
+$\norm{F(\bm Y_n)}_2^2\leq4L^2V(\bm X_n)$. Hence
+\begin{equation}\label{eq:extragradient-consistency-bound}
+\frac{\E[V(\bm X_{n+1})\mid\mathcal F_n]-V(\bm X_n)}{\alpha_n}
+ -\mathcal L_nV(\bm X_n)
+\leq6L^2\alpha_nV(\bm X_n).
+\end{equation}
+Combining this with \eqref{eq:extragradient-sde-drift} gives
+\begin{equation}\label{eq:extragradient-recursion}
+\E[V(\bm X_{n+1})\mid\mathcal F_n]
+\leq\{1-2\mu\alpha_n+6L^2\alpha_n^2\}V(\bm X_n)
+ +\varsigma^2\alpha_n^2.
+\end{equation}
+The factor is automatically strictly positive for $\alpha\geq0$, since $\mu\leq L$
+and
+\[
+1-2\mu\alpha+6L^2\alpha^2
+\geq1-\frac{\mu^2}{6L^2}\geq\frac56.
+\]
+
+\begin{theorem}[Stochastic extragradient finite-time rate]\label{thm:extragradient-rate}
+Set $\lambda=2\mu$ and $c=6L^2$. Then Corollary~\ref{cor:stable-transfer} gives
+the following bound whenever $\alpha_nL\leq1$ for every step appearing in the
+finite-time estimate:
+\begin{align}
+\E V(\bm X_N)
+&\leq\E V(\bm X_0)\prod_{j=0}^{N-1}
+ (1-2\mu\alpha_j+6L^2\alpha_j^2)\notag\\
+&\quad+\varsigma^2\sum_{k=0}^{N-1}\alpha_k^2
+ \prod_{j=k+1}^{N-1}(1-2\mu\alpha_j+6L^2\alpha_j^2).
+\label{eq:extragradient-finite-time}
+\end{align}
+For $\alpha_n=a/(n+n_0)$ with $a>0$, $n_0>0$, and $\alpha_0L\leq1$,
+\[
+\E\norm{\bm X_n-\bm x^\star}_2^2
+=\begin{cases}
+O(n^{-1}),&2\mu a>1,\\
+O((\log n)/n),&2\mu a=1,\\
+O(n^{-2\mu a}),&2\mu a<1.
+\end{cases}
+\]
+\end{theorem}
+
+\Beginproof{}
+Iterate \eqref{eq:extragradient-recursion} and apply Corollaries
+\ref{cor:stable-transfer} and \ref{cor:harmonic-rate}, with harmonic forcing
+exponent $\beta=1$. The SDE stability calculation is identical to the strongly
+monotone flow; extragradient enters only through the controlled look-ahead
+mismatch in \eqref{eq:extragradient-consistency-bound}.
+\Endproof{}
+\end{reviewedit}
+
+\section{Accelerated look-ahead dynamics}\label{sec:accelerated}
+\begin{reviewedit}{PASS4D-ACCELERATED}
+This is a phase-space discretisation of the strongly convex accelerated/Nesterov
+flow with a forward look-ahead gradient. It is used as an accelerated-dynamics
+illustration; no claim is made that this parametrisation is algebraically
+identical to every conventional discrete Nesterov recurrence.
+
+Let $f:\R^d\to\R$ be $C^2$, $\mu$-strongly convex, with $L$-Lipschitz
+gradient, and set $r=\sqrt\mu$. Consider
+\begin{equation}\label{eq:accelerated-lookahead}
+\bm Y_n=\bm X_n+\alpha_n\bm V_n,
+\qquad
+\bm X_{n+1}=\bm X_n+\alpha_n\bm V_n,
+\end{equation}
+\begin{equation}\label{eq:accelerated-update}
+\bm V_{n+1}=\bm V_n-\alpha_n\{2r\bm V_n+\nabla f(\bm Y_n)+\bm\xi_{n+1}\}.
+\end{equation}
+Assume that
+\[
+\E[\bm\xi_{n+1}\mid\mathcal F_n]=0,
+\qquad
+\Cov(\bm\xi_{n+1}\mid\mathcal F_n)=\Sigma(\bm X_n,\bm V_n),
+\qquad
+\tr\Sigma(\bm x,\bm v)\leq\varsigma^2,
+\]
+and that $\Sigma$ has a globally Lipschitz rectangular factor $\sigma$
+sufficient for the associated SDE. Assume the required initial Lyapunov moment
+is finite, and impose $\alpha_n\sqrt L\leq1$ for the second-moment estimate.
+
+The associated accelerated SDE is
+\begin{equation}\label{eq:accelerated-sde}
+d\bm X_t=\bm V_t\,dt,
+\qquad
+d\bm V_t=-\{2r\bm V_t+\nabla f(\bm X_t)\}\,dt
+ +\sqrt{\alpha(t)}\,\sigma(\bm X_t,\bm V_t)\,d\bm B_t.
+\end{equation}
+The augmented covariance is zero in the position block and $\Sigma$ in the
+velocity block.
+
+Let $\bm e=\bm x-\bm x^\star$, $F(\bm x)=f(\bm x)-f(\bm x^\star)$, and
+$\bm q=\bm v+r\bm e$. Define
+\begin{equation}\label{eq:accelerated-lyapunov}
+W(\bm x,\bm v)=F(\bm x)+\frac12\norm{\bm q}_2^2.
+\end{equation}
+Then $W\geq F$, $W\geq\mu\norm{\bm e}_2^2/2$, and
+\[
+\norm{\bm q}_2^2\leq2W,
+\qquad
+\norm{\bm v}_2^2=\norm{\bm q-r\bm e}_2^2\leq8W.
+\]
+
+\begin{lemma}[Accelerated SDE drift]\label{lem:accelerated-sde-drift}
+For the generator of \eqref{eq:accelerated-sde},
+\begin{equation}\label{eq:accelerated-sde-drift}
+\mathcal L_nW(\bm x,\bm v)
+\leq-rW(\bm x,\bm v)+\frac{\alpha_n}{2}\tr\Sigma(\bm x,\bm v)
+\leq-\sqrt\mu\,W(\bm x,\bm v)+\frac{\varsigma^2}{2}\alpha_n.
+\end{equation}
+\end{lemma}
+
+\Beginproof{}
+The gradients are $\nabla_xW=\nabla f(\bm x)+r\bm q$ and $\nabla_vW=\bm q$.
+For the deterministic drift,
+\[
+\nabla W^\top\bm b=-r\bm e^\top\nabla f(\bm x)-r\norm{\bm v}_2^2-\mu\bm e^\top\bm v,
+\]
+and hence
+\[
+\nabla W^\top\bm b+rW
+=r\left\{F(\bm x)-\bm e^\top\nabla f(\bm x)-\frac12\norm{\bm v}_2^2
+ +\frac\mu2\norm{\bm e}_2^2\right\}\leq0
+\]
+by strong convexity. The velocity covariance contributes
+$\alpha_n\tr\Sigma/2$.
+\Endproof{}
+
+Furthermore,
+\[
+\nabla^2W=
+\begin{pmatrix}
+\nabla^2f(\bm x)+\mu I&rI\\
+rI&I
+\end{pmatrix}\succeq0,
+\qquad
+\norm{\nabla^2W}_{\mathrm{op}}\leq L_W:=L+\mu+1.
+\]
+The Schur complement is $\nabla^2f(\bm x)\succeq0$, and the two-by-two block
+eigenvalue/trace bound gives the displayed global operator bound.
+
+The normalized increment is
+\[
+\bm H_{n+1}=\begin{pmatrix}\bm V_n\\
+-2r\bm V_n-\nabla f(\bm Y_n)-\bm\xi_{n+1}\end{pmatrix}.
+\]
+Its conditional mean differs from the SDE drift only in the velocity coordinate:
+\[
+\bm m_n-\bm b(\bm Z_n)=
+\begin{pmatrix}0\\
+\nabla f(\bm X_n)-\nabla f(\bm Y_n)\end{pmatrix}.
+\]
+Since $\norm{\nabla f(\bm Y_n)-\nabla f(\bm X_n)}_2\leq\alpha_nL\norm{\bm V_n}_2$,
+\[
+\left|\nabla W(\bm Z_n)^\top\{\bm m_n-\bm b(\bm Z_n)\}\right|
+\leq\norm{\bm q}_2\alpha_nL\norm{\bm v}_2
+\leq4L\alpha_nW(\bm Z_n).
+\]
+Under $\alpha_n\sqrt L\leq1$, a finite constant $C_{\rm acc}=C(\mu,L)$
+satisfies
+\begin{align*}
+\E[\norm{\bm H_{n+1}}_2^2\mid\mathcal F_n]
+&\leq(1+8\mu)\norm{\bm V_n}_2^2
+ +2\norm{\nabla f(\bm Y_n)}_2^2+\varsigma^2\\
+&\leq C_{\rm acc}W(\bm Z_n)+\varsigma^2,
+\end{align*}
+because
+\[
+\norm{\nabla f(\bm Y_n)}_2^2
+\leq L^2\norm{\bm Y_n-\bm x^\star}_2^2
+\leq\left(\frac{4L^2}{\mu}+16L\right)W(\bm Z_n).
+\]
+
+Applying the integral second-order upper Taylor bound, the mean-mismatch term
+above and the exact covariance match give
+\begin{align}
+&\frac{\E[W(\bm Z_{n+1})\mid\mathcal F_n]-W(\bm Z_n)}{\alpha_n}
+ -\mathcal L_nW(\bm Z_n)\notag\\
+&\quad\leq\nabla W(\bm Z_n)^\top\{\bm m_n-\bm b(\bm Z_n)\}
+ +\frac{\alpha_nL_W}{2}\E[\norm{\bm H_{n+1}}_2^2\mid\mathcal F_n]
+ -\frac{\alpha_n}{2}A(\bm Z_n):\nabla^2W(\bm Z_n).
+\label{eq:accelerated-consistency}
+\end{align}
+Here the augmented covariance is only in the velocity block and
+$\nabla^2_{vv}W=I$, so $A:\nabla^2W=\tr\Sigma$. This cancels the positive Itô
+correction in \eqref{eq:accelerated-sde-drift}, yielding
+\begin{equation}\label{eq:accelerated-recursion}
+\E[W(\bm Z_{n+1})\mid\mathcal F_n]
+\leq\{1-r\alpha_n+C_{\rm acc}'\alpha_n^2\}W(\bm Z_n)
+ +C_\xi\alpha_n^2,
+\end{equation}
+where
+\[
+C_{\rm acc}'=4L+\frac{L_WC_{\rm acc}}2,
+\qquad
+C_\xi=\frac{L_W\varsigma^2}{2}.
+\]
+
+\begin{theorem}[Accelerated look-ahead finite-time rate]\label{thm:accelerated-rate}
+Set $\rho_n=1-\sqrt\mu\,\alpha_n+C_{\rm acc}'\alpha_n^2$. Whenever
+$\alpha_n\sqrt L\leq1$ for every step appearing in the finite-time estimate and
+the relevant factors are nonnegative, the stable-transfer convolution gives
+\begin{align}
+\E W(\bm Z_N)
+&\leq\E W(\bm Z_0)\prod_{j=0}^{N-1}\rho_j
+ +C_\xi\sum_{k=0}^{N-1}\alpha_k^2
+ \prod_{j=k+1}^{N-1}\rho_j.
+\label{eq:accelerated-finite-time}
+\end{align}
+For $\alpha_n=a/(n+n_0)$ with $a>0$, $n_0>0$, and
+$\alpha_0\sqrt L\leq1$,
+\[
+\E W(\bm Z_n)=
+\begin{cases}
+O(n^{-1}),&\sqrt\mu\,a>1,\\
+O((\log n)/n),&\sqrt\mu\,a=1,\\
+O(n^{-\sqrt\mu a}),&\sqrt\mu\,a<1.
+\end{cases}
+\]
+Also,
+\[
+\E[f(\bm X_n)-f(\bm x^\star)]\leq\E W(\bm Z_n),
+\qquad
+\E\norm{\bm X_n-\bm x^\star}_2^2\leq\frac{2}{\mu}\E W(\bm Z_n).
+\]
+\end{theorem}
+
+\Beginproof{}
+Iterate \eqref{eq:accelerated-recursion} and apply Corollaries
+\ref{cor:stable-transfer} and \ref{cor:harmonic-rate} with forcing exponent
+$\beta=1$. The continuous accelerated flow supplies the energy inequality; the
+forward-gradient look-ahead changes the discrete conditional mean only by
+$O(\alpha_n)$, after which the generic transfer theorem supplies the finite-time
+bound. No optimality claim is made for this discrete parametrisation.
+\Endproof{}
+\end{reviewedit}
+
+\section{Discounted Q-learning}\label{sec:q-learning}
+\begin{reviewedit}{PASS1-QLEARNING}
+This section develops the rigorous Q-learning machinery needed for a later rate theorem. It does not state a final harmonic Q-learning theorem.
+
+Let $\mathcal S$ and $\mathcal A$ be finite state and action spaces, let $\gamma\in(0,1)$, and let deterministic rewards satisfy $|r(s,a)|\leq R$. Let
+\[
+\mathcal I=\mathcal S\times\mathcal A,
+\qquad d=|\mathcal I|,
+\qquad \lambda=1-\gamma.
+\]
+For $i=(s,a)\in\mathcal I$, let $P_i(y)$ denote the next-state probability. At each iteration, synchronous generative-model Q-learning uses an independent next-state sample for every $i\in\mathcal I$. With $\widehat{\mathcal T}_{n+1}$ denoting the sampled Bellman operator, the update is
+\begin{equation}\label{eq:q-learning-update}
+\bm Q_{n+1}=\bm Q_n+\alpha_n\{\widehat{\mathcal T}_{n+1}\bm Q_n-\bm Q_n\},
+\qquad 0<\alpha_n\leq1.
+\end{equation}
+The Bellman operator and its fixed point satisfy
+\[
+(\mathcal T\bm Q)_i=r_i+\gamma\sum_{y\in\mathcal S}P_i(y)\max_{a'\in\mathcal A}Q(y,a'),
+\qquad \mathcal T\bm Q^\star=\bm Q^\star.
+\]
+The sampling construction gives
+\begin{equation}\label{eq:q-learning-drift}
+\E[\widehat{\mathcal T}_{n+1}\bm Q_n\mid\mathcal F_n]=\mathcal T\bm Q_n,
+\qquad
+\bm b(\bm Q)=\mathcal T\bm Q-\bm Q.
+\end{equation}
+
+Choose a deterministic $B>0$ satisfying
+\[
+B\geq\frac{R}{1-\gamma},
+\qquad \norm{\bm Q_0}_\infty\leq B.
+\]
+
+\begin{lemma}[Invariant Q-learning cube]\label{lem:q-invariant-cube}
+Under the assumptions above,
+\[
+\norm{\bm Q_n}_\infty\leq B
+\qquad\text{for all }n.
+\]
+Moreover,
+\[
+\norm{\bm Q^\star}_\infty\leq\frac{R}{1-\gamma}\leq B,
+\qquad
+\norm{\bm Q_n-\bm Q^\star}_\infty\leq2B,
+\qquad
+\norm{\bm H_{n+1}}_\infty\leq2B,
+\]
+where $\bm H_{n+1}=\widehat{\mathcal T}_{n+1}\bm Q_n-\bm Q_n$.
+\end{lemma}
+
+\Beginproof{}
+If $\norm{\bm Q}_\infty\leq B$, then every sampled Bellman target lies in $[-B,B]$, since $R+\gamma B\leq B$. Each update is a coordinatewise convex combination of $Q_i$ and its sampled target because $0<\alpha_n\leq1$. Induction proves the invariant cube. The standard contraction bound gives $\norm{\bm Q^\star}_\infty\leq R/(1-\gamma)$, and the remaining two bounds follow from the cube and the fact that both $\bm Q_n$ and every sampled target lie in $[-B,B]$.\Endproof
+
+Define $\Pi_B$ to be coordinatewise clipping onto $[-B,B]$. For a vector $\bm Q$, set
+\[
+M_B(\bm Q,y)=\max_{a'\in\mathcal A}(\Pi_B\bm Q)(y,a'),
+\qquad
+\overline M_{B,i}(\bm Q)=\sum_{y\in\mathcal S}P_i(y)M_B(\bm Q,y).
+\]
+Use Brownian dimension $q=d|\mathcal S|$. Index the columns of $\sigma_B$ by $(i,y)\in\mathcal I\times\mathcal S$ and define
+\begin{equation}\label{eq:q-sigma-factor}
+[\sigma_B(\bm Q)]_{j,(i,y)}
+=\1_{\{j=i\}}\gamma\sqrt{P_i(y)}
+\left(M_B(\bm Q,y)-\overline M_{B,i}(\bm Q)\right).
+\end{equation}
+
+\begin{lemma}[Rectangular Q-learning covariance factor]\label{lem:q-covariance-factor}
+The matrix $A_B(\bm Q)=\sigma_B(\bm Q)\sigma_B(\bm Q)^\top$ is diagonal. On the cube $\norm{\bm Q}_\infty\leq B$, it is the conditional covariance of $\widehat{\mathcal T}_{n+1}\bm Q-\bm Q$. The map $\sigma_B:\R^d\to\R^{d\times q}$ is globally Lipschitz; for example,
+\[
+\norm{\sigma_B(\bm Q)-\sigma_B(\bm Q')}_F
+\leq2\gamma\sqrt d\,\norm{\bm Q-\bm Q'}_2.
+\]
+Finally,
+\[
+0\leq[A_B(\bm Q)]_{ii}\leq\gamma^2B^2.
+\]
+\end{lemma}
+
+\Beginproof{}
+The indicator in \eqref{eq:q-sigma-factor} makes distinct rows orthogonal, so $A_B$ is diagonal. On the invariant cube, clipping is inactive. The $i$th sampled Bellman noise is $\gamma(M_B(\bm Q,Y_i)-\overline M_{B,i}(\bm Q))$, whose variance is the $i$th diagonal entry; independence across $i$ gives the full conditional covariance. Since clipping and the maximum are both $1$-Lipschitz in the sup norm,
+\[
+|M_B(\bm Q,y)-M_B(\bm Q',y)|\leq\norm{\bm Q-\bm Q'}_\infty,
+\]
+and therefore the difference of the centered terms is at most $2\norm{\bm Q-\bm Q'}_\infty$. Summing the squared entries in \eqref{eq:q-sigma-factor} gives the displayed Frobenius bound. A random variable in $[-B,B]$ has variance at most $B^2$, proving the diagonal bound. Clipping supplies a globally bounded and Lipschitz covariance extension for the SDE; it does not change the Q-learning algorithm on the invariant cube.\Endproof
+
+The associated Q-learning SDE is
+\begin{equation}\label{eq:q-associated-sde}
+d\bm Z_t=\bm b(\bm Z_t)\,dt+\sqrt{\alpha(t)}\,\sigma_B(\bm Z_t)\,d\bm B_t,
+\end{equation}
+where $\bm B$ is $q=d|\mathcal S|$ dimensional Brownian motion. Since $\mathcal T$ is a sup-norm contraction on the finite state-action space, $\bm b$ is globally Lipschitz. Together with Lemma~\ref{lem:q-covariance-factor}, this gives a globally well-posed SDE.
+
+Set $\ell=\log(2d)$ and, for $\tau>0$,
+\begin{equation}\label{eq:q-learning-lyapunov}
+V_\tau(\bm e)=\tau\log\sum_{i=1}^d\left(e^{e_i/\tau}+e^{-e_i/\tau}\right).
+\end{equation}
+
+\begin{lemma}[Symmetric log-sum-exp calculus]\label{lem:q-log-sum-exp}
+Let $Y$ take values in $\{+\bm e_i,-\bm e_i:i=1,\ldots,d\}$ with Gibbs probabilities $p_\tau(y)$ proportional to $\exp(y^\top\bm e/\tau)$. Then
+\begin{align}
+\norm{\bm e}_\infty&\leq V_\tau(\bm e)\leq\norm{\bm e}_\infty+\tau\ell,\label{eq:q-v-bounds}\\
+\nabla V_\tau(\bm e)&=\E_\tau[Y],\qquad \norm{\nabla V_\tau(\bm e)}_1\leq1,\label{eq:q-gradient-bound}\\
+\nabla V_\tau(\bm e)^\top\bm e&=V_\tau(\bm e)-\tau H(p_\tau)\geq V_\tau(\bm e)-\tau\ell,\label{eq:q-gradient-drift}\\
+\nabla^2V_\tau(\bm e)&=\frac1\tau\Cov_\tau(Y),\label{eq:q-hessian}\\
+0\leq\bm h^\top\nabla^2V_\tau(\bm e)\bm h&\leq\frac{\norm{\bm h}_\infty^2}{\tau},\qquad
+\tr\nabla^2V_\tau(\bm e)=\frac1\tau\left(1-\norm{\E_\tau Y}_2^2\right)\leq\frac1\tau.\label{eq:q-hessian-bounds}
+\end{align}
+Moreover,
+\begin{equation}\label{eq:q-temperature-derivative}
+\frac{\partial}{\partial\tau}V_\tau(\bm e)=H(p_\tau)\geq0.
+\end{equation}
+Consequently, if $\tau_{n+1}\leq\tau_n$, then $V_{\tau_{n+1}}(\bm e)\leq V_{\tau_n}(\bm e)$.
+\end{lemma}
+
+\Beginproof{}
+The log-sum-exp bounds follow by comparing the sum with its largest summand. Differentiating $V_\tau$ with respect to $\bm e$ gives the Gibbs mean, and hence the $\ell_1$ bound. The entropy identity is
+\[
+\E_\tau[Y^\top\bm e]
+=\tau\{\log Z-H(p_\tau)\}
+=V_\tau(\bm e)-\tau H(p_\tau),
+\]
+where $Z=\sum_y\exp(y^\top\bm e/\tau)$. Differentiating once more gives the covariance Hessian. Since
+\[
+\E_\tau[(Y^\top\bm h)^2]\leq\norm{\bm h}_\infty^2,
+\]
+the quadratic-form bound follows, while the trace identity uses $\norm{Y}_2=1$. Finally, direct differentiation in $\tau$ gives the entropy formula. No third-order Taylor estimate is required below.\Endproof
+
+\begin{lemma}[Q-learning SDE drift inequality]\label{lem:q-sde-drift}
+Let $\bm e=\bm Q-\bm Q^\star$. Then
+\begin{equation}\label{eq:q-bellman-drift}
+\nabla V_\tau(\bm e)^\top\bm b(\bm Q)
+\leq-\lambda V_\tau(\bm e)+\tau\ell.
+\end{equation}
+Define
+\[
+\mathfrak d_{n,\tau}(\bm Q)=\frac{\alpha_n}{2}A_B(\bm Q):\nabla^2V_\tau(\bm Q-\bm Q^\star).
+\]
+Then, globally,
+\begin{equation}\label{eq:q-sde-lyapunov}
+\mathcal L_nV_\tau(\bm Q-\bm Q^\star)
+\leq-\lambda V_\tau(\bm Q-\bm Q^\star)+\tau\ell+\mathfrak d_{n,\tau}(\bm Q),
+\end{equation}
+and
+\[
+0\leq\mathfrak d_{n,\tau}(\bm Q)\leq\frac{\alpha_n\gamma^2B^2}{2\tau}.
+\]
+\end{lemma}
+
+\Beginproof{}
+Bellman contraction gives $\norm{\mathcal T\bm Q-\mathcal T\bm Q^\star}_\infty\leq\gamma\norm{\bm e}_\infty$. Using $\norm{\nabla V_\tau}_1\leq1$ and the entropy drift bound,
+\[
+\nabla V_\tau(\bm e)^\top\bm b(\bm Q)
+=\nabla V_\tau(\bm e)^\top\{\mathcal T\bm Q-\mathcal T\bm Q^\star-\bm e\}
+\leq\gamma\norm{\bm e}_\infty-\nabla V_\tau(\bm e)^\top\bm e
+\leq-\lambda V_\tau(\bm e)+\tau\ell.
+\]
+The generator formula and \eqref{eq:q-hessian-bounds} give \eqref{eq:q-sde-lyapunov}; the final bound follows from the diagonal covariance bound, positive semidefiniteness of the Hessian, and $\tr\nabla^2V_\tau\leq1/\tau$.\Endproof
+
+On the invariant cube, Lemma~\ref{lem:smooth-upper-consistency} applies with $\phi=V_\tau$ and $L_\phi=1/\tau$. Since $\norm{\bm H_{n+1}}_\infty\leq2B$ and $A_B(\bm Q_n)$ is the true conditional covariance,
+\begin{equation}\label{eq:q-consistency-cancellation}
+\frac{\E[V_\tau(\bm Q_{n+1}-\bm Q^\star)\mid\mathcal F_n]-V_\tau(\bm Q_n-\bm Q^\star)}{\alpha_n}
+-\mathcal L_nV_\tau(\bm Q_n-\bm Q^\star)
+\leq\frac{2\alpha_nB^2}{\tau}-\mathfrak d_{n,\tau}(\bm Q_n).
+\end{equation}
+Combining this with \eqref{eq:q-sde-lyapunov} cancels the Itô correction and gives
+\begin{equation}\label{eq:q-one-step-before-temperature}
+\frac{\E[V_\tau(\bm e_{n+1})\mid\mathcal F_n]-V_\tau(\bm e_n)}{\alpha_n}
+\leq-\lambda V_\tau(\bm e_n)+\tau\ell+\frac{2\alpha_nB^2}{\tau}.
+\end{equation}
+For a decreasing positive sequence $\tau_n$, the monotone-family argument then yields
+\begin{equation}\label{eq:q-one-step}
+\E[V_{\tau_{n+1}}(\bm e_{n+1})\mid\mathcal F_n]
+\leq(1-\lambda\alpha_n)V_{\tau_n}(\bm e_n)
++\alpha_n\left(\tau_n\ell+\frac{2\alpha_nB^2}{\tau_n}\right).
+\end{equation}
+
+Choose
+\begin{equation}\label{eq:q-temperature-choice}
+\tau_n=B\sqrt{\frac{2\alpha_n}{\ell}}.
+\end{equation}
+If the stepsizes are nonincreasing, then $\tau_n$ is positive and nonincreasing. Moreover,
+\[
+\tau_n\ell=B\sqrt{2\ell\alpha_n},
+\qquad
+\frac{2\alpha_nB^2}{\tau_n}=B\sqrt{2\ell\alpha_n},
+\]
+so that
+\[
+\tau_n\ell+\frac{2\alpha_nB^2}{\tau_n}=2\sqrt2\,B\sqrt{\ell}\,\alpha_n^{1/2}.
+\]
+Thus \eqref{eq:q-one-step} becomes
+\begin{equation}\label{eq:q-optimized-one-step}
+\E[V_{\tau_{n+1}}(\bm e_{n+1})\mid\mathcal F_n]
+\leq(1-\lambda\alpha_n)V_{\tau_n}(\bm e_n)
++2\sqrt2\,B\sqrt{\ell}\,\alpha_n^{3/2}.
+\end{equation}
+
+\begin{theorem}[Synchronous discounted Q-learning]\label{thm:q-learning-rate}
+Under the finite-state, finite-action, deterministic-reward, and independent synchronous sampling assumptions above, suppose that $0<\alpha_n\leq1$ and that $\alpha_n$ is nonincreasing. Choose $B>0$ such that
+\[
+B\geq\max\left\{\frac{R}{1-\gamma},\norm{\bm Q_0}_\infty\right\},
+\qquad
+\ell=\log(2d),
+\qquad
+\tau_n=B\sqrt{\frac{2\alpha_n}{\ell}},
+\]
+and let
+\[
+u_n=\E V_{\tau_n}(\bm Q_n-\bm Q^\star).
+\]
+Then, for every $N\geq1$,
+\begin{align}
+\E\norm{\bm Q_N-\bm Q^\star}_\infty
+\leq u_N
+\leq{}&u_0\prod_{j=0}^{N-1}(1-\lambda\alpha_j)\notag\\
+&+2\sqrt2\,B\sqrt{\ell}\sum_{k=0}^{N-1}\alpha_k^{3/2}
+\prod_{j=k+1}^{N-1}(1-\lambda\alpha_j).
+\label{eq:q-learning-finite-time}
+\end{align}
+The factors are positive because $0<\lambda<1$ and $0<\alpha_n\leq1$. Also,
+\[
+u_0\leq\norm{\bm Q_0-\bm Q^\star}_\infty+B\sqrt{2\ell\alpha_0}.
+\]
+If, in addition,
+\[
+\alpha_n=\frac{a}{n+n_0},
+\qquad a>0,
+\qquad n_0\geq a,
+\]
+then
+\begin{equation}\label{eq:q-learning-harmonic-rate}
+\E\norm{\bm Q_n-\bm Q^\star}_\infty
+=\begin{cases}
+O(n^{-1/2}),&(1-\gamma)a>\frac12,\\
+O(n^{-1/2}\log n),&(1-\gamma)a=\frac12,\\
+O(n^{-(1-\gamma)a}),&(1-\gamma)a<\frac12.
+\end{cases}
+\end{equation}
+The hidden constants may depend on $B$, $a$, $n_0$, and $\gamma$; the explicit dimension dependence entering through the smoothing argument is $\sqrt{\log(2d)}$.
+\end{theorem}
+
+\Beginproof{}
+The invariant-cube lemma and the Pass 2A covariance and SDE machinery give \eqref{eq:q-optimized-one-step}. Taking expectations and iterating the resulting scalar recursion gives \eqref{eq:q-learning-finite-time}; the lower bound follows from $\norm{\bm e}_\infty\leq V_\tau(\bm e)$. The initial bound follows from the upper log-sum-exp bound. For the harmonic stepsize, Corollary~\ref{cor:harmonic-rate} applies with $c=0$, $\beta=1/2$, and $r_n=2\sqrt2\,B\sqrt{\ell}\,\alpha_n^{1/2}$. Since $n_0\geq a$, the stepsize condition $\alpha_0\leq1$ holds, and the three regimes give \eqref{eq:q-learning-harmonic-rate}.\Endproof
+
+\begin{corollary}[Tuned Q-learning specialization]\label{cor:q-learning-tuned}
+If $R>0$, $\bm Q_0=0$, $B=R/(1-\gamma)$, $a=c/(1-\gamma)$, and
+\[
+n_0=\lceil a\rceil
+\]
+for fixed $c>1/2$, then
+\[
+\E\norm{\bm Q_n-\bm Q^\star}_\infty
+=O\left(\frac{R\sqrt{\log(2d)}}{(1-\gamma)^{5/2}\sqrt n}\right),
+\]
+where the hidden constant may depend on $c$ but not on $\gamma$ or $d$. If $R=0$, the result is trivial.
+\end{corollary}
+
+\Beginproof{}
+Use the finite-time convolution in \eqref{eq:q-learning-finite-time}. With $\lambda=1-\gamma$ and $a=c/\lambda$, the contraction exponent is $\lambda a=c>1/2$. The forcing coefficient has scale
+\[
+B a^{3/2}\sqrt{\log(2d)}
+=\frac{R c^{3/2}\sqrt{\log(2d)}}{(1-\gamma)^{5/2}}.
+\]
+Since $n_0=\lceil a\rceil$ and $a>c>1/2$, the ratio $n_0/a$ is bounded by a constant depending only on $c$, so the homogeneous initial term is no larger in discount order than the displayed bound. The convolution is therefore $O(n^{-1/2})$, with a constant depending only on $c$.\Endproof
+
+The Q-learning argument has three application-specific ingredients. Bellman contraction gives the SDE drift, symmetric log-sum-exp gives a smooth approximation to the sup norm, and the covariance-matched SDE absorbs the conditional covariance term, which cancels against the corresponding local consistency correction. The remaining finite-time argument is the generic transfer recursion established above.
+
+\end{reviewedit}
+
+\section{Discussion}\label{sec:discussion}
+\begin{reviewedit}{PASS1-DISCUSSION}
+\commentedit{The discussion is deferred until the mathematical and literature audits are complete.}
+\end{reviewedit}
+
+% BEGIN AUTHOR-ONLY NOTATION REGISTER
+\ifshownotationregister
+\section*{Notation register}
+\begin{itemize}
+\item $\bm X_n$: stochastic approximation; $\alpha_n$: stepsize; $t_n$: physical time.
+\item $\bm H_{n+1}$: normalized stochastic-approximation increment; $\bm b$: mean drift.
+\item $A$: conditional covariance; $\sigma$: diffusion factor; $q$: Brownian dimension; $\mathcal L_n$: SDE generator.
+\item $V_n$: Lyapunov function; $D_n$: dissipation term; $g_n$: SDE forcing term.
+\item $\varepsilon_n$: local consistency defect; $u_n$: expected Lyapunov value.
+\end{itemize}
+\fi
+% END AUTHOR-ONLY NOTATION REGISTER
+
+\bibliographystyle{informs2014}
+\bibliography{mybib}
+
+\end{document}

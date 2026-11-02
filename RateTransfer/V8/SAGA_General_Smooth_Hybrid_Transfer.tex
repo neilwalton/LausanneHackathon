@@ -1,0 +1,319 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=26mm,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs,array,microtype,enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{question}[theorem]{Open problem}
+\newcommand{\E}{\mathbb E}
+\newcommand{\R}{\mathbb R}
+\newcommand{\F}{\mathcal F}
+\newcommand{\Q}{\mathcal Q}
+\newcommand{\Pp}{\mathcal P}
+\newcommand{\Lop}{\mathcal L}
+\newcommand{\Aop}{\mathcal A}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\dd}{\mathrm d}
+\newcommand{\tr}{\operatorname{tr}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{3em}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small General smooth SAGA: hybrid rate transfer}
+\fancyhead[R]{\small Research addendum, 29 October 2026}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\hypersetup{pdftitle={General Smooth SAGA: Hybrid Generator and Genuine Finite-Window Rate Transfer},pdfauthor={SGD-SDE research working note}}
+\title{\vspace{-7mm}\bfseries General Smooth SAGA: Hybrid Generator and\\Genuine Finite-Window Comparison\\[5pt]
+\large A nonlinear extension beyond quadratic finite sums}
+\author{SGD\_SDE project -- mathematical research addendum}
+\date{29 October 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+The earlier SAGA research checkpoint proved an exact local generator comparison for general smooth convex finite sums, but restricted the genuine moving-state finite-window comparison to quadratics. We remove this restriction. For convex component functions with globally Lipschitz gradients, we couple both the exact i.i.d.-sampled SAGA chain and a fast-jump/slow-diffusion hybrid reference to the deterministic gradient flow and its moving equilibrium gradient table. A tracking test against this \emph{deterministic moving table} avoids differentiating the component gradients twice. We derive an $O(h)$ fixed-slow-time mixed endpoint/dissipation semigroup comparison and a full-state Lipschitz-test comparison with an exponentially decaying initial-memory boundary layer. No quadratic-gradient or $C^3$ assumption is used. Independently, the original exact local generator transfer gives geometric convergence for strongly convex finite sums and a $O(1/N)$ averaged objective bound for general convex finite sums. The fixed-window result is genuine but does not yet yield the geometric rate by restarts alone, because its bound uses an initial stale-table norm not uniformly comparable to the $h^2$-weighted Lyapunov energy.
+\end{abstract}
+\textbf{Status.} New source-level derivation and proof draft. Not independently audited, refereed or Lean-certified. No claimed new SAGA rates. It is an addendum, not a replacement of the previous quadratic checkpoint. The continuous reference is a \emph{jump--diffusion}, not an ordinary SDE on every state coordinate. No repository files have been edited.
+
+\section{Exact SAGA and its hybrid reference}
+Let $m,d\ge1$. Write $f=m^{-1}\sum_{i=1}^m f_i$ on $\R^d$. Suppose each $f_i$ is differentiable, convex, and $\nabla f_i$ is globally $L$-Lipschitz for a common $L>0$. Suppose $f$ attains a minimum at $x^*$; strong convexity is \emph{not} required until the geometric-rate corollary. Put $q_i=\nabla f_i$, $q=m^{-1}\sum_iq_i$, and $b_i=q_i(x^*)$. Thus $q(x^*)=m^{-1}\sum_i b_i=0$.
+
+At iteration $k$, independently of the past, choose $I_k$ uniformly from $\{1,\dots,m\}$. Given $U_k=(x_k,a_{1,k},\dots,a_{m,k})$, define
+\begin{equation}\label{eq:saga}
+ g_i(x,a)=q_i(x)-a_i+\bar a,\qquad
+ x_{k+1}=x_k-hg_{I_k}(x_k,a_k),\qquad
+ a_{j,k+1}=\begin{cases}q_j(x_k),&j=I_k,\\a_{j,k},&j\ne I_k,\end{cases}
+\end{equation}
+where $\bar a=m^{-1}\sum_j a_j$. Both changes use the \emph{same} sampled index, and the replacement uses the old position. We take deterministic $U_0=u=(x,a)$ for conditional kernel bounds, with extension to square-integrable random initial data by conditioning.
+
+Define the table errors and energies
+\begin{align}\label{eq:energydefs}
+ e_i&=a_i-q_i(x),& \xi_i&=g_i-q(x)=\bar e-e_i,\\
+ D_x(a)&=\frac1m\sum_i\norm{e_i}^2,&
+ A_*(a)&=\frac1m\sum_i\norm{a_i-b_i}^2,&
+ H(x)&=\frac1m\sum_i\norm{q_i(x)-b_i}^2,\notag\\
+ v(x,a)&=\frac1m\sum_i\norm{\xi_i}^2,&
+ M(u)&=\norm{x-x^*}^2+D_x(a).\notag
+\end{align}
+Here $\xi_i$ is conditionally centred: $m^{-1}\sum_i\xi_i=0$. In particular
+\begin{equation}\label{eq:var}
+\E[g_{I_k}\mid\F_k]=q(x_k),\qquad \E\big[\norm{g_{I_k}-q(x_k)}^2\mid\F_k\big]=v(x_k,a_k)
+\le D_{x_k}(a_k)\le2(A_*(a_k)+H(x_k)).
+\end{equation}
+
+The exact SAGA transition operator is
+\begin{equation}\label{eq:Q}
+ Q_h\psi(x,a)=\frac1m\sum_{i=1}^m\psi(x-hg_i(x,a),R_{i,x}a),\quad
+ \Aop_h=(Q_h-I)/h,
+\end{equation}
+where $R_{i,x}a$ replaces $a_i$ by $q_i(x)$. The continuous-time reference has position
+\begin{equation}\label{eq:hybrid}
+ \dd X_t=-q(X_t)\,\dd t+\sqrt{\frac hm}\sum_{i=1}^m\xi_i(X_t,\mathsf a_{t-})\,\dd B_t^i,
+\end{equation}
+with independent Brownian motions $B^i$; independently, at total Poisson rate $h^{-1}$, a uniform index is refreshed according to $\mathsf a_i\leftarrow q_i(X_{t-})$ without changing $X$. Its semigroup is $P_t^h$, generated on appropriate tests by
+\begin{equation}\label{eq:gen}
+ \Lop_h\psi=-\ip{q(x)}{\nabla_x\psi}
+ +\frac h2 C(x,a):\nabla_{xx}^2\psi
+ +\frac1h(K_x-I)\psi,\quad
+ C=\frac1m\sum_i\xi_i\xi_i^\top,\quad
+ K_x\psi=\frac1m\sum_i\psi(x,R_{i,x}a).
+\end{equation}
+For fixed $h>0$, globally Lipschitz $q_i$ and the finite-rate jump mechanism give a nonexplosive strong process and finite second moments on finite horizons, by standard jump interlacing and localisation.
+
+\section{General-function local generator transfer: two output rates}
+Set $p=x-x^*$, $\Phi(x)=\ip p{q(x)}\ge0$ and
+\begin{equation}\label{eq:W}
+ W_h(x,a)=\norm p^2+4mh^2A_*(a),\qquad
+ \Phi_h(x,a)=\Phi(x)+2hA_*(a).
+\end{equation}
+All quantities are nonnegative. The following theorem gathers the result already implicit in the previous SAGA checkpoint and adds the non-strongly-convex consequence explicitly.
+
+\begin{theorem}[Exact generator comparison and local rate transfer]\label{thm:local}
+Under the assumptions of Section 1, if $0<h\le1/(13L)$ then
+\begin{equation}\label{eq:generator}
+ \Lop_hW_h=-2\Phi+hv+4h(H-A_*),\qquad
+ \Aop_hW_h=\Lop_hW_h+h\norm{q(x)}^2,
+\end{equation}
+and both $\Lop_hW_h\le-\Phi_h$ and $\Aop_hW_h\le-\Phi_h$. Consequently,
+\begin{equation}\label{eq:certs}
+ P_t^hW_h+\int_0^tP_s^h\Phi_h\,\dd s\le W_h,
+\qquad Q_h^N W_h+h\sum_{k=0}^{N-1}Q_h^k\Phi_h\le W_h.
+\end{equation}
+If, additionally, $f$ is $\mu$-strongly convex for $\mu>0$, then with $\lambda_h=\min\{\mu,(2mh)^{-1}\}$,
+\begin{equation}\label{eq:geo}
+ Q_h^N W_h(u)\le(1-h\lambda_h)^N W_h(u),\quad
+ P_t^h W_h(u)\le e^{-\lambda_ht}W_h(u).
+\end{equation}
+Without strong convexity, for $\bar x_N=N^{-1}\sum_{k=0}^{N-1}x_k$,
+\begin{equation}\label{eq:convex}
+ \E[f(\bar x_N)-f(x^*)]\le\frac{W_h(u)}{Nh}
+ =\frac{\norm{x-x^*}^2}{Nh}+\frac{4mh}{N}A_*(a).
+\end{equation}
+\end{theorem}
+\begin{proof}
+The jump generator changes $A_*$ by $(H-A_*)/(mh)$; the diffusion of $\norm p^2$ contributes $hv$. The exact sampled quadratic expansion adds $h\norm q^2$ to $\Aop_hW_h$ relative to $\Lop_hW_h$. For smooth convex components the Baillon--Haddad inequality gives $H(x)\le2L[f(x)-f(x^*)]\le2L\Phi(x)$, while smoothness of the convex average gives $\norm{q(x)}^2\le L\Phi(x)$. The variance estimate \eqref{eq:var} therefore yields
+\[
+ \Lop_hW_h\le-(2-12Lh)\Phi-2hA_*,\qquad
+ \Aop_hW_h\le-(2-13Lh)\Phi-2hA_*.
+\]
+For the stated $h$ both are at most $-\Phi_h$. Dynkin's formula and the exact discrete kernel identity $Q_hW_h=W_h+h\Aop_hW_h$ give \eqref{eq:certs}, with standard stopped-martingale passage justified by second-moment bounds. For strongly convex $f$, $\Phi\ge\mu\norm p^2$ and thus $\Phi_h\ge\lambda_h W_h$, which gives \eqref{eq:geo}. For general convex $f$, $f(x_k)-f(x^*)\le\Phi(x_k)\le\Phi_h(U_k)$; drop the terminal energy, divide \eqref{eq:certs} by $Nh$ and apply Jensen to get \eqref{eq:convex}.
+\end{proof}
+\begin{remark}[Role of the SDE]
+The certificate is obtained from the genuine hybrid generator and an \emph{exact test-specific} consistency identity. This is the \emph{local} SDE-to-SA transfer route; the same quadratic expansion can be reorganised into a short direct discrete Lyapunov proof. No claim of a new rate or proof compression is made.
+\end{remark}
+
+\section{Nonlinear finite-window tracking around a moving table}
+Fix $T>0$ and $N\in\mathbb N$ with $Nh=T$. Define the deterministic gradient flow
+\begin{equation}\label{eq:ode}
+ \dot z_t=-q(z_t),\qquad z_0=x,\qquad
+ \zeta_t=(z_t,q_1(z_t),\dots,q_m(z_t)).
+\end{equation}
+By monotonicity of $q$ and $q(x^*)=0$,
+\begin{equation}\label{eq:flowbound}
+ \norm{z_t-x^*}\le\norm{x-x^*},\quad
+ \norm{\dot z_t}\le L\norm{x-x^*},\quad
+ \norm{q_i(z_t)-q_i(z_s)}\le L^2\norm{x-x^*}\lvert t-s\rvert.
+\end{equation}
+Crucially, $t\mapsto q_i(z_t)$ is absolutely continuous even if $q_i$ is merely Lipschitz; its a.e. derivative is bounded by $L^2\norm{x-x^*}$. We measure table error relative to this \emph{deterministic moving target}, rather than the random current position.
+
+\begin{lemma}[Discrete nonlinear tracking]\label{lem:discrete}
+Assume $0<h\le h_0:=\min\{1,(13L)^{-1}\}$ and set
+\[
+ V_k=\E\norm{x_k-z_{kh}}^2,\qquad
+ b_k=\E\frac1m\sum_i\norm{a_{i,k}-q_i(z_{kh})}^2,\qquad r=1-\frac1{2m}.
+\]
+Then, with $p_0=x-x^*$,
+\begin{align}\label{eq:brec}
+ b_{k+1}&\le r b_k+\frac{(1+1/(2m))L^2}{m}V_k+(1+2m)L^4h^2\norm{p_0}^2,\\
+ V_{k+1}&\le(1+h+2L^2h^2)V_k+2h^2b_k+\tfrac12L^4h^3\norm{p_0}^2.\label{eq:vrec}
+\end{align}
+There is a finite $C_{T,m,L}$, independent of $N,h$ and $u$, such that, for $kh\le T$,
+\begin{equation}\label{eq:discreteout}
+ V_k\le C_{T,m,L}h^2M(u),\qquad
+ b_k\le e^{-k/(2m)}D_x(a)+C_{T,m,L}h^2M(u).
+\end{equation}
+\end{lemma}
+\begin{proof}
+Hold $z=z_{kh}$ fixed during the actual table update. Conditional averaging over the sampled index gives exactly
+\[
+ \E_k\frac1m\sum_i\norm{a_{i,k+1}-q_i(z)}^2
+ =\left(1-\frac1m\right)\frac1m\sum_i\norm{a_{i,k}-q_i(z)}^2
+ +\frac1{m^2}\sum_i\norm{q_i(x_k)-q_i(z)}^2.
+\]
+The last term is at most $(L^2/m)\norm{x_k-z}^2$. Moving the deterministic target from $q_i(z_{kh})$ to $q_i(z_{(k+1)h})$ and using $\norm{v+w}^2\le(1+\theta)\norm v^2+(1+\theta^{-1})\norm w^2$ with $\theta=(2m)^{-1}$ yields \eqref{eq:brec}, since $(1+1/(2m))(1-1/m)\le r$ and \eqref{eq:flowbound} bounds the target displacement.
+
+For $h\le2/L$, the deterministic map $T_h(y)=y-hq(y)$ is nonexpansive, by co-coercivity of the gradient of the convex $L$-smooth function $f$. The gradient-flow local truncation residual satisfies
+\[
+ \norm{z_{(k+1)h}-T_h(z_{kh})}
+ =\norm{\int_{kh}^{(k+1)h}\bigl(q(z_{kh})-q(z_s)\bigr)\,\dd s}
+ \le\tfrac12L^2h^2\norm{p_0}.
+\]
+The sampled position noise is a conditionally centred martingale increment, with variance $v\le D_{x_k}(a_k)\le 2m^{-1}\sum_i\norm{a_{i,k}-q_i(z_{kh})}^2+2L^2\norm{x_k-z_{kh}}^2$. Conditional expansion of its squared displacement, followed by the same Young inequality with $\theta=h\le1$, proves \eqref{eq:vrec}.
+
+Put $S_k=\max_{0\le j\le k}V_j$. Iterating \eqref{eq:brec} gives
+\[
+ b_k\le r^kD_x(a)+2m c_b S_{k-1}+2mc_rh^2\norm{p_0}^2,
+ \quad c_b=\frac{(1+1/(2m))L^2}{m},\quad c_r=(1+2m)L^4.
+\]
+Inserting this into \eqref{eq:vrec} (and using $h\le1$) gives, for constants $c_1,c_2$ depending only on $m,L$,
+\[
+ S_{k+1}\le(1+c_1h)S_k+2h^2r^kD_x(a)+c_2h^3\norm{p_0}^2.
+\]
+Since $S_0=0$, $\sum_{j\ge0}r^j=2m$, and $kh\le T$, discrete Gronwall yields
+\[
+ S_k\le e^{c_1T}\bigl(4mh^2D_x(a)+c_2Th^2\norm{p_0}^2\bigr).
+\]
+Substitution into the geometric expression for $b_k$, together with $r^k\le e^{-k/(2m)}$, proves \eqref{eq:discreteout}. The case $k=0$ is immediate and the same estimates hold when $m=1$.
+\end{proof}
+
+\begin{lemma}[Hybrid nonlinear tracking with no higher derivatives]\label{lem:hybrid}
+For the jump--diffusion \eqref{eq:hybrid}, define
+\[
+ V(t)=\E\norm{X_t-z_t}^2,\qquad
+ b(t)=\E\frac1m\sum_i\norm{\mathsf a_{i,t}-q_i(z_t)}^2.
+\]
+Then, for a.e. $t\ge0$,
+\begin{align}\label{eq:hybridrec}
+ b'(t)&\le-\frac{b(t)}{2mh}+\frac{L^2}{mh}V(t)+2mhL^4\norm{p_0}^2,\\
+ V'(t)&\le2h b(t)+2hL^2V(t).\label{eq:hybridpos}
+\end{align}
+Consequently, for all $0\le t\le T$,
+\begin{equation}\label{eq:hybridout}
+ V(t)\le C_{T,m,L}h^2M(u),\qquad
+ b(t)\le e^{-t/(2mh)}D_x(a)+C_{T,m,L}h^2M(u),
+\end{equation}
+with $C_{T,m,L}$ independent of $h$ and $u$ for $0<h\le h_0$.
+\end{lemma}
+\begin{proof}
+For each fixed $t$, the moving-table test $m^{-1}\sum_i\norm{\mathsf a_i-q_i(z_t)}^2$ depends on $\mathsf a$ and deterministic time, \emph{not on the stochastic position $X$}. Its Brownian generator term is thus zero, even though the component gradients need not have second derivatives. Conditional on $(X_t,\mathsf a_{t-})$, a uniform refresh changes its expectation at rate
+\[
+ \frac1{mh}\left(\frac1m\sum_i\norm{q_i(X_t)-q_i(z_t)}^2
+ -\frac1m\sum_i\norm{\mathsf a_{i,t-}-q_i(z_t)}^2\right).
+\]
+The first average is at most $L^2\norm{X_t-z_t}^2$. By \eqref{eq:flowbound}, the deterministic time derivative of the table test is bounded above by $2L^2\norm{p_0}\sqrt{B_t}$, where $B_t$ is that pathwise table test. Young's inequality $2ab\le a^2+b^2$ with scale $(2mh)^{-1}$ gives
+$2L^2\norm{p_0}\sqrt{B_t}\le B_t/(2mh)+2mhL^4\norm{p_0}^2$. Taking expectations establishes \eqref{eq:hybridrec}; the time derivative exists a.e., which suffices for the absolutely continuous Dynkin identity. Localisation and second-moment estimates justify the passage to expectations.
+
+It\^o's formula for $\norm{X_t-z_t}^2$ and monotonicity of $q$ give
+\[
+ V'(t)=-2\E\ip{X_t-z_t}{q(X_t)-q(z_t)}+h\E v(X_t,\mathsf a_t)
+ \le h\E D_{X_t}(\mathsf a_t)\le2h b(t)+2hL^2V(t),
+\]
+proving \eqref{eq:hybridpos}. Variation of constants in \eqref{eq:hybridrec} yields
+\[
+ b(t)\le e^{-t/(2mh)}D_x(a)+2L^2\sup_{s\le t}V(s)+4m^2h^2L^4\norm{p_0}^2.
+\]
+Thus with $S(t)=\sup_{s\le t}V(s)$ and $V(0)=0$,
+\[
+ S(t)\le4mh^2D_x(a)+8m^2h^3L^4T\norm{p_0}^2
+ +6hL^2\int_0^tS(s)\,\dd s.
+\]
+Gronwall yields $S(t)\le e^{6hL^2T}(4mh^2D_x(a)+8m^2h^3L^4T\norm{p_0}^2)$, which is bounded by $C_{T,m,L}h^2M(u)$ for $h\le1$. Substitution gives the corresponding bound on $b(t)$. This argument uses no Hessian or third derivative of any $f_i$.
+\end{proof}
+
+\section{The full nonlinear fixed-window mixed comparison}
+Give the augmented state the norm
+\[
+ \norm{(x,a)}_\oplus^2=\norm x^2+\frac1m\sum_i\norm{a_i}^2.
+\]
+\begin{theorem}[Genuine nonlinear fixed-slow-time comparison]\label{thm:window}
+Assume the smooth convex finite-sum hypotheses of Section 1, without requiring strongly convex $f$. Fix $T>0$, and let $h=T/N$ satisfy $0<h\le h_0$. Then for every globally 1-Lipschitz test $\psi$ on the full augmented state,
+\begin{equation}\label{eq:allstate}
+ \boxed{\bigl|Q_h^N\psi(u)-P_T^h\psi(u)\bigr|
+ \le C_{T,m,L}\Bigl(h\sqrt{M(u)}+e^{-T/(4mh)}\sqrt{D_x(a)}\Bigr).}
+\end{equation}
+For the nonnegative Lyapunov test $W_h$ and running dissipation $\Phi(x)=\ip{x-x^*}{q(x)}$,
+\begin{equation}\label{eq:mixed}
+ \boxed{\begin{aligned}
+ \Big|Q_h^N W_h(u)&+h\sum_{k=0}^{N-1}Q_h^k\Phi(u)
+ -P_T^hW_h(u)-\int_0^TP_s^h\Phi(u)\,\dd s\Big|\\
+ &\le C_{T,m,L}\,h\,M(u).
+ \end{aligned}}
+\end{equation}
+The constants are independent of $u,h,N$ at fixed $T,m,L$. These compare the \emph{actual moving-state SAGA chain} with the \emph{actual hybrid Markov semigroup}, over a fixed interval of the \emph{slow} clock. The comparison is not obtained by assuming a small one-step error on every full-state test; indeed such an error need not vanish for the table coordinates.
+\end{theorem}
+\begin{proof}
+The deterministic moving state is $\zeta_t=(z_t,q_1(z_t),\dots,q_m(z_t))$. Lemmas~\ref{lem:discrete} and \ref{lem:hybrid} imply
+\begin{align*}
+ \E\norm{U_N-\zeta_T}_\oplus^2&\le C_{T,m,L}h^2M(u)+e^{-N/(2m)}D_x(a),\\
+ \E\norm{(X_T,\mathsf a_T)-\zeta_T}_\oplus^2&\le C_{T,m,L}h^2M(u)+e^{-T/(2mh)}D_x(a).
+\end{align*}
+For 1-Lipschitz $\psi$, compare each random variable to the \emph{same deterministic} $\psi(\zeta_T)$ and use Cauchy--Schwarz. Since $N=T/h$ this gives \eqref{eq:allstate}.
+
+For the mixed cost, write $\Phi(y)=\ip{y-x^*}{q(y)}$. Lipschitz gradients and $q(x^*)=0$ give
+\begin{equation}\label{eq:philipschitz}
+ |\Phi(y)-\Phi(z)|\le L\norm{y-z}
+ (\norm{y-x^*}+\norm{z-x^*}).
+\end{equation}
+The position $L^2$ tracking bounds imply, uniformly on $[0,T]$,
+$\E\norm{x_k-x^*}^2+\E\norm{X_t-x^*}^2\le C_{T,m,L}M(u)$,
+so \eqref{eq:philipschitz} and Cauchy--Schwarz give
+\[
+ |\E\Phi(x_k)-\Phi(z_{kh})|
+ +|\E\Phi(X_t)-\Phi(z_t)|\le C_{T,m,L}hM(u).
+\]
+The deterministic function $t\mapsto\Phi(z_t)$ is Lipschitz with constant at most $2L^2\norm{x-x^*}^2$ by \eqref{eq:flowbound} and \eqref{eq:philipschitz}. Hence its left Riemann sum differs from the integral by at most $TL^2h\norm{x-x^*}^2$. Together these estimates bound the running-cost discrepancy by $C_{T,m,L}hM(u)$.
+
+For terminal energy, the squared-distance terms of both $W_h$ tests differ from $\norm{z_T-x^*}^2$ by at most $C_{T,m,L}hM(u)$, by Cauchy--Schwarz and the position tracking bounds. Finally, for either process at terminal time,
+\[
+ A_*(a_{\rm term})\le2\frac1m\sum_i\norm{a_{i,\rm term}-q_i(z_T)}^2+2H(z_T)
+ \le2\frac1m\sum_i\norm{a_{i,\rm term}-q_i(z_T)}^2+2L^2\norm{x-x^*}^2.
+\]
+Lemmas~\ref{lem:discrete}--\ref{lem:hybrid} therefore bound the \emph{sum} of the terminal expected table energies by $C_{T,m,L}M(u)$. They have coefficient $4mh^2$ in $W_h$, so their entire endpoint contribution is $O(h^2M(u))$, absorbed by $O(hM(u))$ because $h\le1$. Combining terminal and running-cost estimates proves \eqref{eq:mixed}.
+\end{proof}
+
+\begin{remark}[Why this is not quadratic-specific]
+The argument never used a fixed Hessian, a linear variation-of-constants formula, or differentiability of $q_i$ beyond global Lipschitz continuity. In particular, the potentially awkward It\^o correction for $D_{X_t}(\mathsf a_t)$ is avoided by tracking against the deterministic table $q_i(z_t)$. The fast layer is a genuine Markov jump process, and the limit $N=T/h\to\infty$ removes its order-one one-step inconsistency on full-state table tests. The bound is source-level, not independently certified.
+\end{remark}
+
+\section{What is now resolved and what is still open}
+The original SAGA paper treats nonlinear strongly convex, non-strongly-convex, and composite/proximal problems. Our current \emph{unprojected and noncomposite} scope now has both a local hybrid-generator transfer proof for nonlinear convex components and a nonlinear genuine finite-window weak comparison. The geometric result requires strong convexity of the average $f$; the convex averaged-gap result does not. The finite-window theorem itself needs neither strong convexity nor third derivatives.
+
+The finite-window result is \emph{not yet rate-bearing by itself}. Combining the SDE Lyapunov envelope and \eqref{eq:mixed} gives
+\begin{equation}\label{eq:weakblock}
+ Q_h^NW_h(u)+h\sum_{k<N}Q_h^k\Phi(u)
+ \le W_h(u)+C_{T,m,L}hM(u).
+\end{equation}
+However, $M(u)$ is not uniformly dominated by $W_h(u)$ as $h\downarrow0$: at $x=x^*$ with a stale table, $M(u)=D_x(a)$ and $W_h(u)=4mh^2D_x(a)$. Consequently a naive restart of \eqref{eq:weakblock} cannot establish geometric decay. The \emph{local generator transfer} in Theorem~\ref{thm:local} already does establish the geometric rate for general smooth strongly convex functions. It would be misleading to call \eqref{eq:weakblock} an alternative window-only proof of that rate.
+
+\begin{question}[Rate-bearing backward mixed window comparison]
+Can a boundary-layer-corrected backward test or fast-memory Poisson compensator improve \eqref{eq:mixed} so that its residual is chargeable to $W_h$, perhaps with an exponentially small initial-memory remainder? Such a theorem should derive a general rate from a genuine window-only comparison, not conceal the local discrete-generator contraction in a hypothesis. It could be relevant to SVRG, SARAH and other fast-filter stochastic approximations.
+\end{question}
+
+\begin{remark}[Priority]
+The nonlinear SAGA coverage requested by the project is now obtained at the \emph{research-draft} level. A window-only geometric-rate proof is an optional methodological strengthening, not a prerequisite for a useful SDE-based rate transfer theorem for general smooth SAGA. An independent proof audit should check the tracking recurrences, normalisation of jump and diffusion intensities, and exact stochastic update order before promoting the nonlinear theorem. No cyclic or without-replacement sampling model has been considered.
+\end{remark}
+
+\begin{thebibliography}{9}
+\bibitem{Defazio2014} A. Defazio, F. Bach, and S. Lacoste-Julien (2014), \emph{SAGA: A Fast Incremental Gradient Method With Support for Non-Strongly Convex Composite Objectives}, Advances in Neural Information Processing Systems 27, \url{https://proceedings.neurips.cc/paper_files/paper/2014/hash/937964195d6fb3a55cd7cc578165f058-Abstract.html}.
+\bibitem{SAGAprior} SGD\_SDE project (29 October 2026), \emph{SAGA as a Fast-Jump / Slow-Diffusion Rate-Transfer Problem}, standalone prior research checkpoint; general generator and quadratic finite-window derivations.
+\end{thebibliography}
+\end{document}

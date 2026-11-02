@@ -1,0 +1,93 @@
+% Macros for marking substantive edits for human review in the compiled
+% PDF, in dark purple. Accepting all edits removes these macros while
+% preserving the final text (see the repository's AGENTS.md, "Accepting
+% edits").
+%
+% Requires:
+%   \usepackage{xcolor}
+%   \usepackage[normalem]{ulem}
+
+\definecolor{editpurple}{HTML}{5B2C83}
+\definecolor{deletedbrown}{HTML}{8B2E2E}
+
+% Reuse the switch from revision-notes.tex when that file is loaded. This
+% fallback lets review.tex also be used on its own.
+\makeatletter
+\@ifundefined{ifshowedits}{%
+  \newif\ifshowedits
+  \showeditstrue
+}{}
+\makeatother
+
+% Superseded wording is hidden in review mode by default. Enable this switch
+% only when a detailed comparison PDF is useful.
+\newif\ifshowpreviousedits
+\showpreviouseditsfalse
+
+% Optional build-time profiles. Define one of these before inputting the main
+% document, for example:
+%   pdflatex "\def\NeilCleanPreview{}\input{main.tex}"
+% Clean and submission previews hide review markup but do not accept edits.
+\ifdefined\NeilDetailedReview
+  \showeditstrue
+  \showpreviouseditstrue
+\fi
+\ifdefined\NeilCleanPreview
+  \showeditsfalse
+  \showpreviouseditsfalse
+\fi
+\ifdefined\NeilSubmissionMode
+  \showeditsfalse
+  \showpreviouseditsfalse
+\fi
+
+\newcommand{\added}[1]{%
+  \ifshowedits
+    {\color{editpurple}#1}%
+  \else
+    #1%
+  \fi
+}
+
+\newcommand{\replaced}[2]{%
+  \ifshowedits
+    \ifshowpreviousedits
+      {\color{deletedbrown}\sout{#2}}\space
+    \fi
+    {\color{editpurple}#1}%
+  \else
+    #1%
+  \fi
+}
+
+\newcommand{\deleted}[1]{%
+  \ifshowedits
+    \ifshowpreviousedits
+      {\color{deletedbrown}\sout{#1}}%
+    \else
+      {\color{deletedbrown}\textnormal{[deleted]}}%
+    \fi
+  \fi
+}
+
+\newcommand{\commentedit}[1]{%
+  \ifshowedits
+    {\color{editpurple}\textbf{[Comment: #1]}}%
+  \fi
+}
+
+% Link a block of manuscript text to a stable editor or referee comment ID.
+% In review modes the ID and contents are purple. In clean-preview mode the ID
+% is hidden and the contents remain as ordinary text. This environment records
+% provenance; use \added/\replaced/\deleted inside it when old wording must be
+% retained for acceptance or rejection.
+\newenvironment{reviewedit}[1]{%
+  \begingroup
+  \ifshowedits
+    \color{editpurple}\textbf{[Review #1]}\space
+  \fi
+  \ignorespaces
+}{%
+  \unskip
+  \endgroup
+}

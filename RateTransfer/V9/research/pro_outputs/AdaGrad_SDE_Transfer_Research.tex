@@ -1,0 +1,1016 @@
+% Independent research note. GitHub was read-only. No manuscript was changed.
+% Source checkpoint neilwalton/SGD_SDE at 1d23c776050dd0366068745450ed6d01a2ec5bc4.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+\usepackage{microtype,booktabs,array}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{3em}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\numberwithin{equation}{section}
+\newcommand{\E}{\mathbb E}
+\newcommand{\F}{\mathcal F}
+\newcommand{\R}{\mathbb R}
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\newcommand{\cL}{\mathcal L}
+\newcommand{\bG}{\overline G}
+\DeclareMathOperator{\Cov}{Cov}
+\title{A Compensated SDE Dissipation-Transfer Theorem\\for Diagonal Dual-Averaging AdaGrad}
+\author{Standalone mathematical research note}
+\date{19 October 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+The mixed SDE Lyapunov rate-transfer theorem for a nonnegative potential does
+not directly apply to AdaGrad: the natural adaptive Lyapunov function is a
+signed compensated energy and its accumulator coordinates grow.  We prove a
+separate compensated SDE-generator transfer principle whose error budget is
+paid by monotone adaptive-metric increments rather than a uniform polynomial
+moment bound.  Applied to the diagonal primal--dual/dual-averaging AdaGrad
+scheme previously considered in V6, it yields a complete finite-sample
+convex-objective bound, an $O(N^{-1/2})$ averaged-iterate rate, and a
+coordinatewise accumulated-gradient estimate.  A nonnegative SDE surplus
+absorbs the structured local comparison error.  An exact one-step identity provides the needed defect bound
+without a small-relative-increment restriction; a second, independent
+generator--Taylor verification is supplied under a stronger relative-gradient
+condition.  The result is not a black-box application of V7's fixed-window
+weak-comparison theorem, nor is it the full Duchi--Hazan--Singer adversarial
+regret theorem; these boundaries are made explicit.
+\end{abstract}
+\noindent\textbf{Status.} Complete mathematical proof for the precise
+algorithm and assumptions stated below; first-pass self-audit only, not an
+independent certification. This note is separate from the published/preprint
+manuscript; no repository files were modified.\par
+\noindent\textbf{Source relationship.} The compensated AdaGrad model and
+its two earlier proof routes occur in \texttt{V6/main.tex}, section
+\emph{Diagonal AdaGrad through SDE dissipation transfer}; the main
+nonnegative-potential finite-window theory is in \texttt{V7/main.tex}.
+GitHub checkpoint \texttt{1d23c776050dd0366068745450ed6d01a2ec5bc4}.
+The immediately preceding standalone development is
+\texttt{generalised\_dissipative\_rate\_transfer.tex}.\par
+\tableofcontents
+
+\section{Statement of the problem and the obstruction}
+The established mixed SDE inequality has the form
+\begin{equation}\label{eq:mixed-old}
+ \cL_t V\leq-\lambda(t)V-\Phi+g(t),\qquad V,\Phi\geq0.
+\end{equation}
+For the adaptive diagonal method below one instead finds a \emph{signed}
+function $W=F-B$, with $F,B\geq0$ and $B$ an increasing metric budget, such
+that
+\begin{equation}\label{eq:target-gen}
+ \cL_h W=-\Phi-\Psi,\qquad \Phi,\Psi\geq0.
+\end{equation}
+The existing V7 theorem assumes a nonnegative rate potential and a uniform
+moment bound for the full stochastic-approximation state. Neither assumption
+should be silently imposed on the growing AdaGrad accumulator. A further
+issue is that the first-order augmented SDE below captures the conditional
+\emph{mean} of the accumulator, but not its fluctuations or cross-covariance
+with the parameter increment. It is therefore not the covariance-matched V7
+SDE for the full augmented state.
+
+The replacement is a compensated transfer principle. It takes the SDE
+generator inequality as the source of dissipation, bounds the local
+SDE--discrete generator mismatch by the SDE's \emph{surplus} $\Psi$ plus an
+adaptive budget increment, and then composes the comparison. Its final bound
+needs neither nonnegativity of $W$ nor a uniform moment of the accumulator.
+
+\section{An abstract compensated SDE-generator transfer}
+\label{sec:abstract}
+Let $\mathsf D$ be an open state domain.  Let $\mathsf U_n$ be an
+$\F_n$-adapted $\mathsf D$-valued recursion with a constant time increment
+$h>0$.  Let an associated, nonexplosive diffusion on $\mathsf D$ have
+generator $\cL_h$.  The letter $h$ is retained in the notation because the
+continuous model may depend on the discrete stepsize.  A one-step local
+generator defect, rather than a long-time pathwise coupling, is all that the
+transfer argument will use.
+
+\begin{theorem}[Compensated generator and budget transfer]
+\label{thm:abstract}
+Suppose $F,B_1,\ldots,B_d:\mathsf D\to[0,\infty)$ and
+$\beta_i,c_i\geq0$ are constants. Put
+\[
+ W=F-\sum_{i=1}^d\beta_i B_i.
+\]
+Suppose $W\in C^2(\mathsf D)$ and $\Phi,\Psi:\mathsf D\to[0,\infty)$
+are measurable. Suppose the \emph{continuous certificate} satisfies
+\begin{equation}\label{eq:continuous-certificate}
+ \cL_h W(u)\leq-\Phi(u)-\Psi(u)+g(u),\qquad g(u)\geq0.
+\end{equation}
+Suppose the \emph{local comparison} satisfies, for every $k$,
+\begin{align}
+ &\E[W(\mathsf U_{k+1})-W(\mathsf U_k)\mid\F_k]
+       -h\cL_h W(\mathsf U_k)\notag\\
+ &\quad\leq h\Psi(\mathsf U_k)
+ +\sum_{i=1}^d c_i\E[B_i(\mathsf U_{k+1})-B_i(\mathsf U_k)\mid\F_k]
+ +h r_k,                                                   \label{eq:defect}
+\end{align}
+where $r_k\geq0$ is $\F_k$-measurable. Assume all quantities in the
+conditional expectations and the following finite-prefix sums are integrable.
+Then for integers $0\leq m\leq N$,
+\begin{align}
+ &\E[F(\mathsf U_N)\mid\F_m]
+ +h\sum_{k=m}^{N-1}\E[\Phi(\mathsf U_k)\mid\F_m]
+ \notag\\
+ &\quad\leq F(\mathsf U_m)
+ +\sum_{i=1}^d(\beta_i+c_i)
+       \E[B_i(\mathsf U_N)-B_i(\mathsf U_m)\mid\F_m]
+ +h\sum_{k=m}^{N-1}\E[g(\mathsf U_k)+r_k\mid\F_m].
+ \label{eq:abstract-conclusion}
+\end{align}
+There is no assumption that
+$\sup_N\E B_i(\mathsf U_N)$ is finite.  If the $B_i(\mathsf U_n)$ are
+nondecreasing, the budget terms are nonnegative, but monotonicity is not
+needed for the algebraic conclusion.
+\end{theorem}
+\begin{proof}
+Combining \eqref{eq:continuous-certificate} and \eqref{eq:defect}
+gives the conditional inequality
+\begin{align*}
+ &\E[W(\mathsf U_{k+1})\mid\F_k]+h\Phi(\mathsf U_k)\\
+ &\quad\leq W(\mathsf U_k)+h(g(\mathsf U_k)+r_k)
+ +\sum_i c_i\E[B_i(\mathsf U_{k+1})-B_i(\mathsf U_k)\mid\F_k].
+\end{align*}
+The term $+h\Psi$ in the local defect cancels the term $-h\Psi$
+provided by the SDE certificate.  Condition on $\F_m$, use the tower
+property, and sum from $k=m$ to $N-1$.  The $W$ terms and the $B_i$
+increments telescope, yielding
+\begin{align*}
+ &\E[W(\mathsf U_N)\mid\F_m]
+ +h\sum_{k=m}^{N-1}\E[\Phi(\mathsf U_k)\mid\F_m]\\
+ &\quad\leq W(\mathsf U_m)
+  +\sum_i c_i\E[B_i(\mathsf U_N)-B_i(\mathsf U_m)\mid\F_m]
+  +h\sum_{k=m}^{N-1}\E[g(\mathsf U_k)+r_k\mid\F_m].
+\end{align*}
+Substitute $W=F-\sum_i\beta_i B_i$ on both sides and rearrange. This
+proves \eqref{eq:abstract-conclusion}, including the case $m=N$.
+The argument needs integrability on each finite prefix, not uniformly as
+$N\to\infty$.
+\end{proof}
+
+\begin{remark}[Comparison with the previous mixed theorem]
+Theorem~\ref{thm:abstract} is a genuine \emph{additional} transfer rule,
+not a corollary of \eqref{eq:mixed-old}. It relaxes the sign of the
+Lyapunov function by explicitly accounting for its negative budget and
+replaces a uniform polynomial weak defect by a structured increment defect.
+The local computation is application-specific. Its ability to produce
+all-iteration bounds does not establish uniform-in-time approximation of
+the full recursion by the associated SDE.
+\end{remark}
+
+\section{Diagonal dual-averaging AdaGrad: assumptions and recursion}
+\label{sec:setup}
+\begin{assumption}[Convex stochastic objective and regularity]
+\label{ass:oracle}
+Let $f:\R^d\to\R$ be convex and continuously differentiable, and let
+$x^\star\in\R^d$ be a minimizer.  Let $(\F_n)$ be a filtration and let
+$G_{n+1}\in\R^d$ be a stochastic gradient for the current iterate
+$X_n\in\R^d$, with
+\begin{equation}\label{eq:oracle}
+ \E[G_{n+1}\mid\F_n]=m(X_n),\qquad m=\nabla f,
+\end{equation}
+\begin{equation}\label{eq:secondmoment}
+ \E[G_{n+1,i}^2\mid\F_n]=a_i(X_n),\qquad
+ \E[(G_{n+1}-m(X_n))(G_{n+1}-m(X_n))^\top\mid\F_n]
+ =\Sigma(X_n),
+\end{equation}
+where $a_i=m_i^2+\Sigma_{ii}$.
+Assume global coordinatewise bounds for the oracle's moment functions
+\emph{and} its realized increments:
+\begin{equation}\label{eq:gradientbound}
+\begin{aligned}
+ |G_{n+1,i}|&\leq\bG_i\quad\text{a.s. for all $n$},\qquad
+ 0\leq\bG_i<\infty,\\
+ |m_i(x)|&\leq\bG_i,\qquad 0\leq a_i(x)\leq\bG_i^2
+ \quad\text{for every $x\in\R^d$}.
+\end{aligned}
+\end{equation}
+A uniformly bounded oracle kernel $G(x,\xi)$ for every $x$ is one
+sufficient way to ensure both conditions.  The bound along the realized
+iterates alone would not justify bounds on the SDE coefficients at states
+that the recursion has not visited.  For the continuous-time
+interpretation, assume $m,a_i$ and a factor
+$\sigma:\R^d\to\R^{d\times q}$ are locally Lipschitz and
+$\sigma\sigma^\top=\Sigma$.  The moment-function bounds imply that
+$\sigma$ is bounded in Frobenius norm. No independence across gradient
+coordinates is assumed.
+\end{assumption}
+
+Fix $\eta>0$ and $\delta_i>0$, and set $h=\eta^2$. Define
+\begin{equation}\label{eq:algorithm}
+ \begin{aligned}
+ Q_{0,i}&=0,&H_{0,i}&=\delta_i,\\
+ Q_{n+1,i}&=Q_{n,i}+G_{n+1,i},&
+ H_{n+1,i}&=\sqrt{H_{n,i}^2+G_{n+1,i}^2},\\
+ X_{n,i}&=-\eta\frac{Q_{n,i}}{H_{n,i}}.
+ \end{aligned}
+\end{equation}
+The denominator at $X_n$ uses gradients only through iteration $n$;
+$G_{n+1}$ is evaluated at this $X_n$.  This is the \emph{unconstrained
+diagonal primal--dual/dual-averaging AdaGrad form} considered in V6, not
+the standard preconditioned SGD update $X_{n+1}=X_n-\eta G_{n+1}/H_{n+1}$.
+All its finite-prefix moments are finite under \eqref{eq:gradientbound}.
+
+Introduce the exactly equivalent augmented stochastic approximation
+\begin{equation}\label{eq:augmentation}
+ Y_{n,i}=-hQ_{n,i},\qquad
+ Z_{n,i}=hH_{n,i}^2,\qquad
+ D_{n,i}=\sqrt{Z_{n,i}}=\eta H_{n,i},\qquad
+ X_{n,i}=Y_{n,i}/D_{n,i}.
+\end{equation}
+Then
+\begin{equation}\label{eq:aug-updates}
+ Y_{n+1,i}=Y_{n,i}-hG_{n+1,i},\qquad
+ Z_{n+1,i}=Z_{n,i}+hG_{n+1,i}^2.
+\end{equation}
+The augmented state is $\mathsf U_n=(Y_n,Z_n)$ in
+$\mathsf D=\R^d\times(0,\infty)^d$, with
+$\mathsf U_0=(0,(h\delta_i^2)_{i=1}^d)$.
+
+\section{The associated SDE and its dissipative certificate}
+\label{sec:sde}
+Write $D_i=\sqrt{Z_i}$ and $X_i=Y_i/D_i$ for a continuous state
+$\mathsf U=(Y,Z)\in\mathsf D$. Consider the \emph{first-order} augmented SDE
+\begin{equation}\label{eq:adagrad-sde}
+ dY_t=-m(X_t)\,dt+\sqrt h\,\sigma(X_t)\,dB_t,\qquad
+ dZ_{i,t}=a_i(X_t)\,dt,
+ \qquad X_{i,t}=Y_{i,t}/\sqrt{Z_{i,t}},
+\end{equation}
+started at $(Y_0,Z_0)=(0,(h\delta_i^2))$.  Its transition
+operator is denoted by
+$P^{(h)}_{s,t}u(y,z)=\E_{s,(y,z)}u(Y_t,Z_t)$.
+The covariance in the $Y$ coordinates is matched. The $Z$ coordinates
+are modeled by their mean drift rather than by an additional Brownian term.
+We quantify the effect of this choice in the discrete generator defect.
+
+\begin{lemma}[Well-posedness and finite-time integrability]
+\label{lem:wellposed}
+Under Assumption~\ref{ass:oracle}, for each fixed $h>0$ the SDE
+\eqref{eq:adagrad-sde} has a unique global strong solution in $\mathsf D$.
+For each $T<\infty$,
+\[
+ h\delta_i^2\leq Z_{i,t}\leq h\delta_i^2+T\bG_i^2
+ \quad(0\leq t\leq T),\qquad
+ \E\sup_{0\leq t\leq T}\norm{Y_t}^2<\infty.
+\]
+The It\^o formula and all expectations used below for the compensated
+potential and its generator are justified on finite horizons.
+\end{lemma}
+\begin{proof}
+The coordinate bounds imply $|m_i(x)|\leq\bG_i$,
+$0\leq a_i(x)\leq\bG_i^2$, and
+$\norm{\sigma(x)}_F^2=\operatorname{tr}\Sigma(x)
+\leq\sum_i\bG_i^2$.  On $\mathsf D$ the coefficients of
+\eqref{eq:adagrad-sde} are locally Lipschitz as compositions of locally
+Lipschitz maps with $Y_i/\sqrt{Z_i}$. Local existence and pathwise
+uniqueness follow.  Each $Z_i$ is absolutely continuous, has a
+nonnegative derivative, and lies between the deterministic bounds in the
+statement.  In particular no $Z_i$ can reach zero.  The $Y$ drift and
+diffusion coefficients are bounded, preventing finite-time explosion;
+therefore the solution is global.
+
+The integral equation for $Y$ and Doob's $L^2$ inequality for stochastic
+integrals give, for a finite constant $C$,
+\[
+ \E\sup_{t\leq T}\norm{Y_t}^2
+ \leq C\left(T^2\sum_i\bG_i^2
+                  +hT\sum_i\bG_i^2\right)<\infty.
+\]
+The lower bounds $D_{i,t}\geq\sqrt h\,\delta_i$ control all negative
+powers of $D$ appearing in the potential's derivatives; the upper bounds
+control positive powers.  The potential below grows at most quadratically
+in $Y$ on $[0,T]$. Its drift and generator terms are dominated by
+$C_{T,h,\delta}(1+\norm{Y}^2)$ and thus integrable. The martingale part in
+It\^o's formula has integrand $\sqrt h\,\sigma(X_t)^\top(X_t-x^\star)$.
+Its expected quadratic variation is bounded by
+\[
+ h\left(\sum_i\bG_i^2\right)
+ \int_0^T \E\norm{X_t-x^\star}^2\,dt<\infty,
+\]
+using the bounds above.  It is therefore a square-integrable martingale,
+not merely a local martingale, on each finite interval.  This proves the
+last assertion.
+\end{proof}
+
+Define the nonnegative energy $F$, the growing budget $B$, and the signed
+compensated potential $W$ by
+\begin{align}
+ F(Y,Z)&=\frac12\sum_{i=1}^dD_i(X_i-x_i^\star)^2,
+ \label{eq:F}\\
+ \beta_i&=\frac{(x_i^\star)^2}{2}+h,
+ \qquad B(Y,Z)=\sum_i\beta_iD_i,\label{eq:budget}\\
+ W(Y,Z)&=F(Y,Z)-B(Y,Z)
+ =\sum_i\left\{\frac{Y_i^2}{2D_i}-Y_ix_i^\star-hD_i\right\}.
+ \label{eq:W}
+\end{align}
+Thus $F\geq0$ and $B\geq0$, while $W$ can be negative without a
+state-independent lower bound.  Let
+\begin{equation}\label{eq:PhiPsi}
+ \Phi(Y,Z)=\sum_{i=1}^d(X_i-x_i^\star)m_i(X),\qquad
+ \Psi(Y,Z)=\sum_{i=1}^d
+ \left\{\frac{X_i^2a_i(X)}{4D_i}
+          +\frac{h m_i(X)^2}{2D_i}\right\}.
+\end{equation}
+Convexity and minimality give
+\begin{equation}\label{eq:convexity}
+ \Phi(Y,Z)=\langle X-x^\star,\nabla f(X)\rangle
+ \geq f(X)-f(x^\star)\geq0,
+ \qquad \Psi\geq0.
+\end{equation}
+
+\begin{theorem}[Exact associated-SDE dissipation]
+\label{thm:sde}
+Under Assumption~\ref{ass:oracle}, the generator of
+\eqref{eq:adagrad-sde} satisfies, at every state in $\mathsf D$,
+\begin{equation}\label{eq:gen-identity}
+ \boxed{\cL_hW=-\Phi-\Psi.}
+\end{equation}
+For each $T<\infty$ the continuous process consequently satisfies
+\begin{equation}\label{eq:sde-dissipation}
+ \boxed{\begin{aligned}
+ \E F(Y_T,Z_T)
+ &+\E\int_0^T\bigl[\Phi(Y_s,Z_s)+\Psi(Y_s,Z_s)\bigr]ds\\
+ &=F(Y_0,Z_0)
+ +\sum_i\beta_i\E[D_{i,T}-D_{i,0}].
+ \end{aligned}}
+\end{equation}
+In particular, the continuous-time SDE already supplies a
+budget-compensated convergence/dissipation estimate, before any discrete
+argument is made.
+\end{theorem}
+\begin{proof}
+The only second-order part of the generator is in the $Y$ coordinates:
+\[
+ \cL_h u=-m(X)^\top\nabla_Yu
+ +\sum_i a_i(X)\partial_{Z_i}u
+ +\frac h2\operatorname{tr}
+ [\Sigma(X)\nabla_Y^2u].
+\]
+For $W_i=Y_i^2/(2D_i)-Y_ix_i^\star-hD_i$,
+\[
+ \partial_{Y_i}W_i=X_i-x_i^\star,\qquad
+ \partial_{Y_iY_i}W_i=1/D_i,\qquad
+ \partial_{Z_i}W_i=-\frac{X_i^2+2h}{4D_i}.
+\]
+All mixed-$Y$ Hessian entries vanish, so correlations across gradient
+coordinates cause no extra generator terms. Hence
+\begin{align*}
+ \cL_hW
+ &=-\sum_i(X_i-x_i^\star)m_i(X)
+   -\sum_i\frac{(X_i^2+2h)a_i(X)}{4D_i}
+   +\frac h2\sum_i\frac{\Sigma_{ii}(X)}{D_i}\\
+ &=-\Phi-\sum_i\frac{X_i^2a_i(X)}{4D_i}
+  -\frac h2\sum_i\frac{a_i(X)-\Sigma_{ii}(X)}{D_i}\\
+ &=-\Phi-\Psi,
+\end{align*}
+using $a_i=m_i^2+\Sigma_{ii}$.  Lemma~\ref{lem:wellposed} permits
+It\^o's formula for $W$ and taking expectations without an unjustified
+local-martingale-to-martingale step. We obtain
+\[
+ \E W(Y_T,Z_T)+\E\int_0^T(\Phi+\Psi)(Y_s,Z_s)\,ds=W(Y_0,Z_0).
+\]
+Substitute $W=F-\sum_i\beta_iD_i$ and rearrange to get
+\eqref{eq:sde-dissipation}.
+\end{proof}
+
+\section{An exact, compensated one-step generator comparison}
+\label{sec:local}
+Write $g_i=G_{n+1,i}$ temporarily, and condition on $\F_n$. Define
+\begin{equation}\label{eq:q}
+ q_{n,i}=\frac{D_{n+1,i}}{D_{n,i}}
+ =\sqrt{1+\frac{h g_i^2}{D_{n,i}^2}}
+ =\sqrt{1+\frac{g_i^2}{H_{n,i}^2}},
+ \qquad \Delta D_{n,i}=D_{n+1,i}-D_{n,i}\geq0.
+\end{equation}
+Put
+\begin{equation}\label{eq:kappa}
+ \kappa_i:=\frac12\left(\sqrt{1+\frac{\bG_i^2}{\delta_i^2}}-1\right).
+\end{equation}
+Since $H_{n,i}\geq\delta_i$ and $|g_i|\leq\bG_i$,
+\begin{equation}\label{eq:q-bound}
+ 0\leq\frac{q_{n,i}-1}{2}\leq\kappa_i
+ \qquad\text{almost surely for all $n$.}
+\end{equation}
+
+\begin{lemma}[Exact coordinatewise identity]
+\label{lem:identity}
+For every state $(Y,Z)\in\mathsf D$, every scalar $g$, and the update
+$Y_i'=Y_i-hg$, $Z_i'=Z_i+hg^2$, $D_i'=\sqrt{Z_i'}$, put
+$q=D_i'/D_i\geq1$. Then
+\begin{equation}\label{eq:local-exact}
+\boxed{\begin{aligned}
+ W_i(Y_i',Z_i')-W_i(Y_i,Z_i)
+ &+h(X_i-x_i^\star)g\\
+ &=-\frac{h g^2}{2D_iq(q+1)}
+          \left(X_i-\frac{hg}{D_i}\right)^2
+   +\frac{h}{2D_i}(D_i'-D_i)^2.
+\end{aligned}}
+\end{equation}
+This identity is deterministic: no Markov property, bounded gradient,
+or convexity is required.
+\end{lemma}
+\begin{proof}
+Set $x=Y_i/D_i$, $\zeta=hg/D_i$, $\Delta D=D_i(q-1)$.
+Expanding the left-hand side of \eqref{eq:local-exact}, and cancelling
+terms containing $x_i^\star$, gives
+\[
+ \frac{D_i}{2}\left\{\frac{(x-\zeta)^2}{q}-x^2+2x\zeta\right\}
+ -hD_i(q-1).
+\]
+Use $\zeta^2=h(q^2-1)$, which follows from
+$q^2=1+hg^2/D_i^2$.  Completing the square transforms the expression into
+\[
+ -\frac{D_i(q-1)}{2q}(x-\zeta)^2
+ +\frac{hD_i}{2}(q-1)^2.
+\]
+Finally $D_i(q-1)/q=hg^2/[D_iq(q+1)]$ and
+$hD_i(q-1)^2/2=h(\Delta D)^2/(2D_i)$, proving the identity.
+\end{proof}
+
+\begin{proposition}[Structured SDE-generator defect]
+\label{prop:structured-defect}
+For the recursion \eqref{eq:aug-updates} under
+Assumption~\ref{ass:oracle}, the discrepancy between the discrete
+one-step operator and the \emph{continuous} generator of
+Theorem~\ref{thm:sde} satisfies
+\begin{align}
+&\E[W(\mathsf U_{n+1})-W(\mathsf U_n)\mid\F_n]
+   -h\cL_hW(\mathsf U_n) \notag\\
+&\quad\leq h\Psi(\mathsf U_n)
+ +h\sum_i\kappa_i\E[\Delta D_{n,i}\mid\F_n].
+\label{eq:adagrad-defect}
+\end{align}
+No condition such as $\bG_i^2/\delta_i^2\leq1/2$ is needed.
+\end{proposition}
+\begin{proof}
+The negative square in \eqref{eq:local-exact} is nonpositive. The
+remaining positive term satisfies
+\[
+ \frac{(\Delta D_{n,i})^2}{2D_{n,i}}
+ =\frac{q_{n,i}-1}{2}\Delta D_{n,i}
+ \leq\kappa_i\Delta D_{n,i}
+\]
+by \eqref{eq:q-bound}.  Sum the exact identity over coordinates,
+condition on $\F_n$, and use \eqref{eq:oracle}. This gives
+\begin{align}
+ &\E[W(\mathsf U_{n+1})-W(\mathsf U_n)\mid\F_n]
+ \notag\\
+ &\quad\leq-h\Phi(\mathsf U_n)
+ +h\sum_i\kappa_i\E[\Delta D_{n,i}\mid\F_n].
+ \label{eq:local-comparison-aux}
+\end{align}
+\emph{For purposes of transfer,} subtract
+$h\cL_hW=-h\Phi-h\Psi$ from the left-hand side. This gives the
+claimed generator-defect bound \eqref{eq:adagrad-defect}.  More precisely,
+the \emph{exact} defect, before discarding the nonpositive square, is
+\begin{align*}
+ &\frac1h\E[W(\mathsf U_{n+1})-W(\mathsf U_n)\mid\F_n]
+ -\cL_hW(\mathsf U_n)\\
+ &=\Psi(\mathsf U_n)
+ -\sum_i\E\left[
+ \frac{g_i^2}{2D_{n,i}q_{n,i}(q_{n,i}+1)}
+ \left(X_{n,i}-\frac{hg_i}{D_{n,i}}\right)^2
+ \middle|\F_n\right]
+ +\sum_i\E\left[\frac{(\Delta D_{n,i})^2}{2D_{n,i}}
+ \middle|\F_n\right].
+\end{align*}
+Thus the comparison error is decomposed into (i) a term paid exactly
+by the SDE surplus $\Psi$, (ii) a nonpositive square, and (iii) an
+adaptive-metric increment charge. This is a local comparison; no
+all-iteration rate has been derived in this proposition.
+\end{proof}
+
+\section{A second, purely generator--Taylor verification route}
+\label{sec:taylor-route}
+The exact identity in Section~\ref{sec:local} is the sharper and more
+flexible way to verify the local defect. For methodological completeness,
+we now give a separate verification by Taylor-expanding the discrete
+one-step kernel around the SDE generator.  This calculation does
+\emph{not} invoke Lemma~\ref{lem:identity}. It shows directly that the
+surplus $\Psi$ from the continuous generator pays the otherwise harmful
+second-order terms.  Its price is the sufficient restriction
+\begin{equation}\label{eq:chi}
+ \chi:=\max_i\frac{\bG_i^2}{\delta_i^2}\leq\frac12.
+\end{equation}
+Define the explicit nonnegative polynomials
+\begin{equation}\label{eq:theta-K}
+ \theta(\chi)=\frac1{16}+\frac{3\chi}{16}+\frac{5\chi^2}{16},
+ \qquad
+ K(\chi)=\frac{19\chi}{8}+\frac{7\chi^2}{16}
+           +\frac{23\chi^3}{16},
+\end{equation}
+and put
+\begin{equation}\label{eq:cwk}
+ C_{\mathrm{wk}}(\chi)
+ =\bigl(1+\sqrt{1+\chi}\bigr)K(\chi).
+\end{equation}
+
+\begin{proposition}[Generator--Taylor AdaGrad transfer, without the exact identity]
+\label{prop:taylor-route}
+Under Assumption~\ref{ass:oracle} and \eqref{eq:chi}, the local generator
+defect obeys
+\begin{equation}\label{eq:taylor-defect}
+ \E[W(\mathsf U_{n+1})-W(\mathsf U_n)\mid\F_n]
+ -h\cL_hW(\mathsf U_n)
+ \leq h\Psi(\mathsf U_n)
+ +hC_{\mathrm{wk}}(\chi)
+       \E\!\left[\sum_i\Delta D_{n,i}\mid\F_n\right].
+\end{equation}
+Consequently, the all-iteration transfer bound
+\eqref{eq:strong-budget} and the AdaGrad objective bound
+\eqref{eq:adagrad-simple} also hold with every $\kappa_i$ replaced by
+$C_{\mathrm{wk}}(\chi)$. This bound is generally weaker than that of
+Theorem~\ref{thm:adagrad}, but its local verification is a direct
+comparison of the discrete generator and the associated SDE generator.
+\end{proposition}
+\begin{proof}
+It is enough to analyse one coordinate.  Condition on $\F_n$ and
+suppress the index $n,i$.  Put $D=\sqrt z$, $x=y/D$, let $g$ be its
+conditionally distributed gradient with conditional mean $m$ and
+second moment $a$, and let $v=a-m^2$.  Write
+\[
+ w(y,z)=\frac{y^2}{2\sqrt z}-yx^\star-h\sqrt z,
+ \qquad \Delta y=-hg,\quad\Delta z=hg^2.
+\]
+All derivatives below are evaluated at $(y,z)$ unless indicated. Direct
+calculus gives
+\begin{align*}
+ w_y&=x-x^\star,&w_z&=-\frac{x^2+2h}{4D},&
+ w_{yy}&=\frac1D,&w_{yz}&=-\frac{x}{2D^2},\\
+ w_{zz}&=\frac{3x^2+2h}{8D^3},&
+ w_{yyz}&=-\frac1{2D^3},&
+ w_{yzz}&=\frac{3x}{4D^4},&
+ w_{zzz}&=-\frac{15x^2+6h}{16D^5}.
+\end{align*}
+Taylor's formula along the straight segment
+$(y-shg,z+shg^2)$, $0\leq s\leq1$, yields exactly
+\begin{align}
+ w(y-hg,z+hg^2)-w(y,z)
+={}&-hg w_y+hg^2 w_z+\frac{h^2g^2}2w_{yy}
+ -h^2g^3w_{yz}+\frac{h^2g^4}2w_{zz}+R_3.
+ \label{eq:direct-taylor}
+\end{align}
+Since $\cL_hw=-m w_y+a w_z+(h/2)v w_{yy}$, taking conditional
+expectations in \eqref{eq:direct-taylor} and dividing by $h$ gives the
+exact generator-defect decomposition
+\begin{align}
+ \frac1h\E[\Delta w\mid\F_n]-\cL_hw
+ &=\frac{hm^2}{2D}
+   +\frac{hx\E[g^3\mid\F_n]}{2D^2}
+   +\frac{h(3x^2+2h)\E[g^4\mid\F_n]}{16D^3}
+   +\frac{\E[R_3\mid\F_n]}h.
+ \label{eq:taylor-decomposition}
+\end{align}
+This comparison uses the \emph{variance} $v$ in the SDE, whereas the
+quadratic discrete increment has second moment $a$. Their difference is
+$hm^2/(2D)$, precisely one of the nonnegative components of $\Psi$.
+
+Because $D^2=hH_{n,i}^2\geq h\delta_i^2$, put
+$r=h\bG_i^2/D^2\leq\chi$.  We have
+$\E[|g|^j\mid\F_n]\leq\bG_i^{j-2}a$ for $j\geq2$.
+The first two nontrivial terms in \eqref{eq:taylor-decomposition} are
+bounded, by Young's inequality, as
+\begin{align}
+ \left|\frac{hx\E[g^3\mid\F_n]}{2D^2}\right|
+ &\leq\frac aD\left(\frac{x^2}{32}+2h\chi\right),
+ \label{eq:third-moment-taylor}\\
+ \frac{h(3x^2+2h)\E[g^4\mid\F_n]}{16D^3}
+ &\leq\frac aD\left(\frac{3\chi}{16}x^2
+                                  +\frac{\chi}{8}h\right).
+ \label{eq:fourth-moment-taylor}
+\end{align}
+For clarity, the first estimate follows by writing
+$h\bG_i/D=\sqrt{hr}\leq\sqrt{h\chi}$ and applying
+$|x|\sqrt{h\chi}/2\leq x^2/32+2h\chi$.
+
+It remains to control $R_3$; this is the step for which the third
+partial derivatives above are required. Along the Taylor segment set
+$D_s=\sqrt{z+shg^2}$ and $x_s=(y-shg)/D_s$.
+Then $D_s\geq D$ and
+$|x_s|\leq|x|+h|g|/D\leq|x|+\sqrt{h\chi}$.
+Applying the chain rule three times to
+$\ell(s)=w(y-shg,z+shg^2)$, we obtain
+\begin{equation}\label{eq:third-directional}
+ |\ell'''(s)|\leq h^3\left\{
+ \frac{3|g|^4}{2D^3}
+ +\frac{9|x_s||g|^5}{4D^4}
+ +\frac{(15x_s^2+6h)|g|^6}{16D^5}
+ \right\}.
+\end{equation}
+The second-order integral remainder is bounded by
+$|R_3|\leq\frac16\sup_{0\leq s\leq1}|\ell'''(s)|$.
+The three displayed terms contribute to $\E|R_3|/h$, respectively,
+\begin{align*}
+ &\frac aD\left\{\frac{\chi}{4}h\right\},\\
+ &\frac aD\left\{\frac{x^2}{32}
+        +\frac{3\chi^2}{8}h+\frac{9\chi^3}{8}h\right\},\\
+ &\frac aD\left\{\frac{5\chi^2}{16}x^2
+        +\frac{\chi^2}{16}h+\frac{5\chi^3}{16}h\right\}.
+\end{align*}
+For the middle line use
+$\frac38\sqrt h\chi^{3/2}|x|
+\leq x^2/32+(9/8)h\chi^3$.
+For the final line use
+$x_s^2\leq 2x^2+2h\chi$.
+We have thereby proved, with every factor explicit,
+\begin{align}
+ \frac{\E[|R_3|\mid\F_n]}h
+ &\leq\frac aD\left\{
+ \left(\frac1{32}+\frac{5\chi^2}{16}\right)x^2
+ +h\left(\frac\chi4+\frac{7\chi^2}{16}
+                     +\frac{23\chi^3}{16}\right)\right\}.
+ \label{eq:taylor-R3}
+\end{align}
+Substituting \eqref{eq:third-moment-taylor},
+\eqref{eq:fourth-moment-taylor}, and \eqref{eq:taylor-R3}
+into \eqref{eq:taylor-decomposition} and summing the coefficients gives
+\begin{equation}\label{eq:theta-K-est}
+ \frac1h\E[\Delta w\mid\F_n]-\cL_hw
+ \leq\frac{hm^2}{2D}
+      +\theta(\chi)\frac{x^2a}{D}
+      +K(\chi)\frac{ha}{D}.
+\end{equation}
+The polynomial $\theta$ is increasing on $[0,1/2]$ and
+$\theta(1/2)=15/64<1/4$. Thus the first two terms on the
+right of \eqref{eq:theta-K-est} are bounded by
+$\frac{hm^2}{2D}+\frac{x^2a}{4D}$, which is the coordinatewise
+SDE surplus $\Psi_i$.  This is the quantitative absorption step.
+
+Finally the adaptive metric increment obeys
+\[
+ \Delta D=\frac{hg^2}{D(q+1)},\qquad
+ q=\sqrt{1+hg^2/D^2}\leq\sqrt{1+\chi},
+\]
+so conditional expectations give
+\[
+ \frac{ha}{D}
+ =\E[(q+1)\Delta D\mid\F_n]
+ \leq(1+\sqrt{1+\chi})\E[\Delta D\mid\F_n].
+\]
+Substitute this into \eqref{eq:theta-K-est} and sum over all
+coordinates to prove \eqref{eq:taylor-defect}.  The stated
+all-iteration bounds follow by applying Theorem~\ref{thm:abstract}
+with $c_i=hC_{\mathrm{wk}}(\chi)$, $B_i=D_i$ and the same
+$\beta_i$ as before; all assumptions were already checked in
+Sections~\ref{sec:setup}--\ref{sec:sde}.
+\end{proof}
+
+\begin{remark}[Role of the two verifications]
+Theorem~\ref{thm:adagrad} uses the \emph{exact metric identity} to give
+sharper constants for arbitrary $\chi<\infty$. Proposition~\ref{prop:taylor-route}
+instead establishes the \emph{local generator defect} directly from
+stochastic calculus derivatives and conditional gradient moments.
+It demonstrates concretely how a continuous SDE surplus can cover a
+structured local weak-consistency error. Both routes use the \emph{same}
+SDE and the \emph{same} abstract compensated transfer theorem; neither
+requires the V7 full-state uniform moment bound.
+\end{remark}
+
+\section{The AdaGrad convergence theorem}
+\label{sec:main}
+\begin{theorem}[AdaGrad bound by compensated SDE dissipation transfer]
+\label{thm:adagrad}
+Suppose Assumption~\ref{ass:oracle} holds, and run
+\eqref{eq:algorithm} with $\eta,\delta_i>0$.
+Define $\kappa_i$ by \eqref{eq:kappa}. For every $N\geq1$,
+\begin{equation}\label{eq:strong-budget}
+\boxed{\begin{aligned}
+ \E F(\mathsf U_N)
+ &+h\sum_{n=0}^{N-1}\E\Phi(\mathsf U_n)\\
+ &\leq F(\mathsf U_0)
+   +\sum_i\left\{\frac{(x_i^\star)^2}{2}
+          +h(1+\kappa_i)\right\}
+       \E[D_{N,i}-D_{0,i}].
+\end{aligned}}
+\end{equation}
+Consequently the fixed-objective suboptimality satisfies
+\begin{align}
+ \sum_{n=0}^{N-1}\E[f(X_n)-f(x^\star)]
+ &\leq\sum_{i=1}^d\left\{
+     \frac{(x_i^\star)^2}{2\eta}+(1+\kappa_i)\eta
+     \right\}
+ \E\sqrt{\delta_i^2+\sum_{k=1}^{N}G_{k,i}^2}
+ \label{eq:adagrad-sharp}\\
+ &\quad-\eta\sum_{i=1}^d(1+\kappa_i)\delta_i.
+ \notag
+\end{align}
+Dropping the negative last term gives the simpler estimate
+\begin{equation}\label{eq:adagrad-simple}
+ \boxed{\quad\sum_{n=0}^{N-1}\E[f(X_n)-f(x^\star)]
+ \leq\sum_i\left\{
+ \frac{(x_i^\star)^2}{2\eta}+(1+\kappa_i)\eta
+ \right\}\E\sqrt{\delta_i^2+\sum_{k=1}^N G_{k,i}^2}.\quad}
+\end{equation}
+No uniform-in-$n$ moment bound for $Z_n$ is assumed or used.
+\end{theorem}
+\begin{proof}
+The continuous generator identity
+\eqref{eq:gen-identity} verifies the certificate
+\eqref{eq:continuous-certificate} in Theorem~\ref{thm:abstract}, with
+$g=0$.  Proposition~\ref{prop:structured-defect} verifies the local
+condition \eqref{eq:defect}, with
+\[
+ B_i(Y,Z)=D_i,\quad
+ \beta_i=\frac{(x_i^\star)^2}{2}+h,\quad
+ c_i=h\kappa_i,\quad r_n=0.
+\]
+These are the \emph{only} ingredients needed for the transfer. By
+\eqref{eq:gradientbound} all quantities on each finite discrete prefix
+are integrable, and $D_{n,i}$ is nondecreasing. Applying
+Theorem~\ref{thm:abstract} with $m=0$ yields
+\eqref{eq:strong-budget}. This is the all-iteration transfer step;
+it involves no independent application-specific discrete convergence
+argument after the local generator check.
+
+Since $Y_{0,i}=0$ and $D_{0,i}=\eta\delta_i$,
+\[
+ F(\mathsf U_0)=\frac12\sum_i(x_i^\star)^2D_{0,i}.
+\]
+Use $F\geq0$ and the convexity bound \eqref{eq:convexity} in
+\eqref{eq:strong-budget}. With $h=\eta^2$ and
+$D_{N,i}=\eta\sqrt{\delta_i^2+\sum_{k=1}^N G_{k,i}^2}$,
+we obtain
+\begin{align*}
+ h\sum_{n<N}\E[f(X_n)-f(x^\star)]
+ &\leq \sum_i\left\{\frac{(x_i^\star)^2}{2}
+                  +h(1+\kappa_i)\right\}\E D_{N,i}
+    -h\sum_i(1+\kappa_i)D_{0,i}.
+\end{align*}
+Divide by $h$ to get \eqref{eq:adagrad-sharp}. Deleting the
+nonpositive last term gives \eqref{eq:adagrad-simple}.
+\end{proof}
+
+\begin{corollary}[Averaged $O(N^{-1/2})$ objective rate]
+\label{cor:avg}
+Let $\overline X_N=N^{-1}\sum_{n=0}^{N-1}X_n$. Then
+\begin{equation}\label{eq:avg-bound}
+ \E[f(\overline X_N)-f(x^\star)]
+ \leq\frac1N\sum_i\left\{
+ \frac{(x_i^\star)^2}{2\eta}+(1+\kappa_i)\eta
+ \right\}\sqrt{\delta_i^2+N\bG_i^2}.
+\end{equation}
+For fixed $d$, $\eta$, $\delta_i$, $\bG_i$ and $x^\star$, this is
+$O(N^{-1/2})$.
+If $|x_i^\star|\leq R_\star>0$ and $\kappa=\max_i\kappa_i$,
+choosing $\eta=R_\star/\sqrt{2(1+\kappa)}$ yields
+\begin{equation}\label{eq:optimised}
+ \E[f(\overline X_N)-f(x^\star)]
+ \leq\frac{R_\star\sqrt{2(1+\kappa)}}N
+ \sum_i\sqrt{\delta_i^2+N\bG_i^2}.
+\end{equation}
+\end{corollary}
+\begin{proof}
+Convexity gives
+$f(\overline X_N)\leq N^{-1}\sum_{n<N}f(X_n)$ pathwise.
+Jensen's inequality for the concave square-root map and
+\eqref{eq:gradientbound} give
+\[
+ \E H_{N,i}=\E\sqrt{\delta_i^2+\sum_{k=1}^N G_{k,i}^2}
+ \leq\sqrt{\delta_i^2+\sum_{k=1}^N\E G_{k,i}^2}
+ \leq\sqrt{\delta_i^2+N\bG_i^2}.
+\]
+Combine this with \eqref{eq:adagrad-simple}. The right side is
+$O(1/\sqrt N)$ because the sum has a fixed number of terms and each
+square root is $O(\sqrt N)$. Under the uniform comparator bound,
+$\frac{(x_i^\star)^2}{2\eta}+(1+\kappa_i)\eta
+\leq R_\star^2/(2\eta)+(1+\kappa)\eta$.
+Minimizing this upper bound over $\eta>0$ gives the stated choice and
+\eqref{eq:optimised}.
+\end{proof}
+
+\begin{corollary}[Conditional finite-window budget transfer]
+\label{cor:window}
+For any integers $0\leq m\leq N$, including intervals selected as
+fixed diffusion-time windows of the constant mesh $h$, the same model
+satisfies
+\begin{align*}
+ &\E[F(\mathsf U_N)\mid\F_m]
+ +h\sum_{k=m}^{N-1}\E[\Phi(\mathsf U_k)\mid\F_m]\\
+ &\qquad\leq F(\mathsf U_m)
+  +\sum_i\left\{\frac{(x_i^\star)^2}{2}+h(1+\kappa_i)\right\}
+   \E[D_{N,i}-D_{m,i}\mid\F_m].
+\end{align*}
+The adaptive budgets telescope exactly across successive windows, with
+no growing-horizon comparison constant. This is a \emph{budgeted
+SDE-generator window inequality}, not an assertion that the laws of
+$\mathsf U_N$ and the SDE at time $Nh$ remain close.
+\end{corollary}
+\begin{proof}
+Apply Theorem~\ref{thm:abstract} with arbitrary $m$ and $N$ and
+the parameters used in Theorem~\ref{thm:adagrad}.
+\end{proof}
+
+\section{Why this is an extension, not a direct V7 corollary}
+\label{sec:scope}
+\begin{proposition}[Growing accumulators rule out generic uniform moments]
+\label{prop:moment-failure}
+The uniform full-state moment condition used by the V7 primitive theorem
+can fail for \eqref{eq:augmentation} even when Assumption~\ref{ass:oracle}
+holds.  Indeed, take $d=1$, $f\equiv0$, and independent
+$G_{n+1}=\pm1$ with equal probabilities. Then
+\[
+ Z_n=h(\delta^2+n)\longrightarrow\infty
+ \qquad\text{deterministically}.
+\]
+Thus $\sup_n\E\|(Y_n,Z_n)\|^p=\infty$ for every $p>0$.
+\end{proposition}
+\begin{proof}
+The gradient oracle is unbiased for $f\equiv0$, has $G^2=1$ and
+bounded moments. Apply the update $Z_{n+1}=Z_n+hG_{n+1}^2$.
+Since the Euclidean norm of $(Y_n,Z_n)$ dominates $Z_n$, all positive
+moments of the norm diverge.
+\end{proof}
+
+\begin{proposition}[Why a uniform $O(h^2)$ V7-type weak defect can fail]
+\label{prop:order-failure}
+Even for $d=1$, the compensated $W$ above need not have a
+one-step weak comparison error bounded by $C h^2$ \emph{uniformly as
+$h\downarrow0$ with fixed $\delta$}. Take $f\equiv0$, $x^\star=0$,
+$\delta=1$, and an independent oracle with
+$\mathbb P(G=0)=1/2$, $\mathbb P(G=1)=\mathbb P(G=-1)=1/4$.
+Then, at the initial state and for the associated SDE
+\eqref{eq:adagrad-sde},
+\begin{equation}\label{eq:counterex}
+ \E W(\mathsf U_1)-P^{(h)}_{0,h}W(\mathsf U_0)
+ =c_0 h^{3/2},\qquad c_0\neq0,
+\end{equation}
+where
+\[
+ c_0=\frac12J(0)+\frac12J(1)-J(1/2),\qquad
+ J(s)=\frac{s}{2\sqrt{1+s}}-\sqrt{1+s}.
+\]
+This observation does not contradict V7, which concerns a different,
+uniformly regular family of test functions and SDE coefficients.
+\end{proposition}
+\begin{proof}
+Here $m=0$, $a=\Sigma=1/2$, $\sigma=1/\sqrt2$,
+$(Y_0,Z_0)=(0,h)$ and $W(y,z)=y^2/(2\sqrt z)-h\sqrt z$.
+The discrete step has $(Y_1,Z_1)=(-hG,h(1+G^2))$, hence
+\[
+ \E W(\mathsf U_1)=h^{3/2}\E J(G^2)
+ =h^{3/2}\left\{\tfrac12J(0)+\tfrac12J(1)\right\}.
+\]
+For the SDE, $Z_h=h(1+1/2)$ deterministically and
+$Y_h=\sqrt h\,\sigma B_h$ has second moment $h^2/2$. Thus
+\[
+ P^{(h)}_{0,h}W(\mathsf U_0)=h^{3/2}J(1/2).
+\]
+Their difference is \eqref{eq:counterex}.  Explicitly,
+$J(0)=-1$, $J(1)=-3/(2\sqrt2)$, and
+$J(1/2)=-5/(4\sqrt{3/2})$; these give a nonzero $c_0$.
+As $h^{3/2}/h^2=h^{-1/2}\to\infty$, no uniform $C h^2$
+bound is possible.  The difficulty is the $h$-dependent initial
+$D_0=\sqrt h\,\delta$ and the resulting inverse powers of $D$ in the
+observable and augmented coefficients, not a flaw in the finite-window
+proof for its stated hypotheses.
+\end{proof}
+
+\begin{remark}[Why the adaptive gradient bound matters]
+Without a bound on $|G_{n+1,i}|/H_{n,i}$ the ratio
+$(q_{n,i}-1)/2$ cannot be uniformly bounded by $\kappa_i$.
+This is not just a cosmetic limitation of the proof.  For a scalar
+\emph{adversarial} gradient sequence, take $\eta=\delta=1$,
+$x^\star=0$, the first $n$ gradients equal to $1$, and one final
+gradient equal to $-M$.  The iterate immediately before the final
+gradient is $X_n=-n/\sqrt{1+n}$. The last linear loss is
+$M n/\sqrt{1+n}$; the sum of the preceding linear losses is
+$-\sum_{k=0}^{n-1}k/\sqrt{1+k}$. Choosing $M\gg n$ and then
+$n\to\infty$ makes the regret grow like $M\sqrt n$ while the
+final accumulator grows like $M$. Therefore no universal constant
+$C$ can bound this adversarial regret by $C H_{n+1}$ without additional
+conditions or an algorithmic change. This is an adversarial-sequence
+illustration, not a counterexample to the fixed-objective theorem with
+bounded gradients.
+\end{remark}
+
+\section{Relationship to V6, the mixed dissipation theorem, and open scope}
+The following statements have different mathematical statuses.
+\begin{center}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}L{.26\textwidth}L{.46\textwidth}L{.18\textwidth}@{}}
+\toprule
+Source/result & Precise role here & Status\\
+\midrule
+V7: nonnegative rate-transfer Lyapunov function and bounded full-state
+moments & Existing finite-window comparator; \emph{not} invoked for the
+augmented AdaGrad state & Not applicable directly\\
+V6: generator $\cL_hW=-\Phi-\Psi$ & Recomputed with exact derivatives
+and justified stochastic integrability & Proved here\\
+V6: compensated one-step identity and generator--Taylor calculation &
+Re-derived as two separate local consistency verifications & Proved here\\
+Previous mixed-dissipation theorem & Supplies the motivating $\Phi$
+notation and SDE-first philosophy, but assumes a nonnegative potential &
+Not sufficient alone\\
+Theorem~\ref{thm:abstract} & New signed-potential, monotone-budget
+transfer with no global moment bound & Proved here\\
+Theorem~\ref{thm:adagrad} & AdaGrad finite-time suboptimality and
+averaged $O(N^{-1/2})$ bound & Proved under Assumption~\ref{ass:oracle}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{What is and is not achieved.}
+The rate arises by combining an SDE Lyapunov generator certificate,
+an explicit local generator defect and a general compensated transfer
+principle. No global pathwise SDE approximation or independent
+application-specific \emph{global} discrete-rate proof is needed.
+Nevertheless, the exact local identity is a substantial AdaGrad-specific
+calculation, and it can also be summed directly. It would be misleading
+to say that the discrete bound is a black-box consequence of V7 regularity
+hypotheses or that no model-specific discrete algebra remains.
+
+The result establishes a convex stochastic-objective guarantee for a
+\emph{particular} unconstrained diagonal dual-averaging algorithm.
+It does not automatically cover standard diagonal preconditioned SGD,
+Adam, changing or data-dependent diffusion clocks, arbitrary
+non-smooth objectives, unconstrained \emph{adversarial} gradients, or
+the precise constants and assumptions of Duchi--Hazan--Singer's
+mirror-descent and regret theorems.
+An adaptation to those settings would require separate local
+comparisons and potentially different SDEs or budget certificates.
+
+\paragraph{Optional contractive extension.}
+There is a limited mixed variant of Theorem~\ref{thm:abstract}:
+if its SDE certificate is strengthened to
+$\cL_hW\leq-\lambda_k F-\Phi-\Psi+g_k$ at time $k$, where
+$\lambda_k\geq0$ is deterministic and $0\leq h\lambda_k\leq1$,
+the same proof gives
+\[
+ \E F(\mathsf U_{k+1})+h\E\Phi(\mathsf U_k)
+ \leq (1-h\lambda_k)\E F(\mathsf U_k)
+ +\sum_i(\beta_i+c_i)\E\Delta B_{k,i}+h\E(g_k+r_k).
+\]
+Writing $\Pi_{j,N}=\prod_{\ell=j}^{N-1}(1-h\lambda_\ell)$
+(with empty products $1$) and iterating produces
+\begin{align*}
+ \E F(\mathsf U_N)+h\sum_{k<N}\Pi_{k+1,N}\E\Phi(\mathsf U_k)
+ &\leq\Pi_{0,N}\E F(\mathsf U_0)\\
+ &\quad+\sum_{k<N}\Pi_{k+1,N}
+ \left\{\sum_i(\beta_i+c_i)\E\Delta B_{k,i}
+         +h\E(g_k+r_k)\right\}.
+\end{align*}
+This optional statement uses a discrete product and a certificate with
+$-\lambda F$, not the original V7 $-\lambda W$ and its exact
+continuous-time kernel. We make no claim that it recovers the full
+mixed theorem in that generality. For AdaGrad, $\lambda=0$.
+
+\section{Self-audit and remaining research issues}
+\label{sec:audit}
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+\item \textbf{State and noise:} check that the augmentation
+\eqref{eq:augmentation} is an identity and that the continuous
+$Y$-covariance is $h\Sigma\,dt$. The accumulator diffusion covariance
+is intentionally omitted; the resulting mismatch is not ignored in
+\eqref{eq:adagrad-defect}.
+\item \textbf{SDE regularity:} $Z_i\geq h\delta_i^2$ prevents a singular
+square root. Bounded coefficients and finite-time $L^2$ bounds justify
+It\^o and expectations even though the accumulators grow as time grows.
+\item \textbf{Generator sign:} use $a_i=m_i^2+\Sigma_{ii}$ to obtain
+$-h m_i^2/(2D_i)$, not a term involving $-h a_i/(2D_i)$ alone.
+\item \textbf{Defect scaling:} the positive local term is
+$h(\Delta D)^2/(2D)$, and the uniform charge is
+$h\kappa_i\Delta D$. The constant $\kappa_i$ does not depend on
+$h$ or $N$, but does depend on $\bG_i/\delta_i$.
+\item \textbf{Budget algebra:} The coefficient of $\E\Delta D_i$ is
+$\beta_i+h\kappa_i=(x_i^\star)^2/2+h(1+\kappa_i)$.
+Conversion $D_i=\eta H_i$, $h=\eta^2$ yields precisely the
+coefficients in \eqref{eq:adagrad-simple}.
+\item \textbf{No uniform moments:} only integrability for finite
+$N$ is used in the transfer; Proposition~\ref{prop:moment-failure}
+shows why replacing it by V7's global $M_p$ is inappropriate.
+\item \textbf{Two comparison checks:} the sharp exact-identity route imposes
+no small-relative-increment condition. The separate Taylor-generator
+route assumes $\chi\leq1/2$ and checks the defect directly against
+the SDE generator, with its constants stated in
+Proposition~\ref{prop:taylor-route}.
+\item \textbf{Proof strength:} this is an established theorem under its
+listed conditions following a first-pass proof check. It is not an
+independent mathematical audit, and no arXiv- or manuscript-wide
+novelty claim is made. The exact one-step identity is already present
+in V6; the present contribution is a fully delimited compensated
+SDE-transfer formulation and verification.
+\end{enumerate}
+
+\noindent\textbf{Unresolved if the target is the broader programme:}
+(i) a covariance-matched, globally positive augmented diffusion with
+tractable comparison; (ii) a native V7 finite-window weak estimate
+uniform in the small-learning-rate family despite $D_0\sim\sqrt h$;
+(iii) removal or replacement of the bounded-gradient/relative-increment
+condition without losing a data-dependent bound; (iv) a theorem for the
+standard preconditioned AdaGrad recursion rather than dual averaging;
+(v) precise correspondence with the full adversarial Duchi--Hazan--Singer
+framework. None of these is assumed proved by the theorem above.
+
+\end{document}

@@ -1,0 +1,62 @@
+% Commands for draft notes, Neil's paragraph summaries,
+% and marking AI-edited text.
+%
+% Requires:
+%   \usepackage{xcolor}
+
+\newif\ifdraftnotes
+%\draftnotestrue
+\draftnotesfalse
+% Use \draftnotesfalse for final copy.
+
+\definecolor{darkorange}{RGB}{204,85,0}
+\definecolor{editpurple}{RGB}{92,45,120}
+
+\newif\ifshowedits
+\showeditstrue
+% Use \showeditsfalse for the final clean copy.
+
+\newcommand{\edits}[1]{%
+  \ifshowedits
+    {\color{editpurple}#1}%
+  \else
+    #1%
+  \fi
+}
+
+% Backwards-compatible shorthand used in existing papers. New substantive
+% editing passes should prefer \added, \replaced, \deleted, and \commentedit.
+\providecommand{\edit}[1]{\edits{#1}}
+
+\newif\ifshowneilcomments
+%\showneilcommentstrue
+\showneilcommentsfalse
+
+\newcounter{neilcomment}
+
+\newcommand{\tinytodo}[2][0.5]{%
+  \ifdraftnotes
+    \begin{minipage}{#1\linewidth}
+      \tiny
+      \setlength{\baselineskip}{8pt}
+      \textcolor{red!70!black}{\textbf{Note:} #2}
+    \end{minipage}\\
+  \fi
+}
+
+\newcommand{\neil}[1]{%
+  \refstepcounter{neilcomment}%
+  \ifshowneilcomments
+    {\tiny \texttt{\textcolor{darkorange}{[N\arabic{neilcomment}] #1}}}\\%
+  \fi
+} % For comments by Neil, used as one-to-four-word paragraph summaries.
+
+\newenvironment{purplerevision}
+{\color{editpurple}}
+{}
+
+% Backwards-compatible name used by existing papers. Revisions now use the
+% shared AI-edit purple rather than blue.
+\newenvironment{bluerevision}
+{\color{editpurple}}
+{}

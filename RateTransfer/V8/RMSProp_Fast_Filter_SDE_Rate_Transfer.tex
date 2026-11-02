@@ -1,0 +1,1037 @@
+% !TeX program = pdflatex
+% Standalone RMSProp mathematical research note, 29 October 2026.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=25mm,headheight=17pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm,mathrsfs}
+\usepackage{booktabs,tabularx,enumitem,array}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\hypersetup{pdftitle={RMSProp through a Fast-Filter SDE Rate-Transfer Calculus},pdfauthor={SGD-SDE research development}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}\setlength{\emergencystretch}{3em}
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+\newcommand{\E}{\mathbb E}\newcommand{\Ek}{\mathbb E_k}
+\newcommand{\R}{\mathbb R}\newcommand{\F}{\mathcal F}
+\newcommand{\cL}{\mathcal L}\newcommand{\cA}{\mathcal A}
+\newcommand{\cQ}{\mathcal Q}\newcommand{\cP}{\mathcal P}\newcommand{\cM}{\mathcal M}
+\newcommand{\dd}{\mathrm d}\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\tr}{\operatorname{tr}}\newcommand{\Lip}{\operatorname{Lip}}
+\newcommand{\norm}[1]{\lVert#1\rVert}\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\grad}{\nabla}\newcommand{\Vset}{\mathcal V}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\footnotesize RMSProp: fast-filter SDE transfer}
+\fancyhead[R]{\footnotesize Research draft / 29 October 2026}
+\fancyfoot[C]{\thepage}
+\title{\vspace{-7mm}\textbf{RMSProp through a Fast-Filter\\ SDE Rate-Transfer Calculus}\\[4pt]
+\large Fixed-decay convergence under symmetric noise, a general bias floor,\\ a counterexample, and a Poisson-corrected finite-window theorem}
+\author{SGD\_SDE research development}\date{29 October 2026}
+\begin{document}\maketitle
+\begin{abstract}
+We investigate the literal current-sample RMSProp recursion with an exponentially
+weighted, nonmonotone squared-gradient accumulator.  Unbiased raw gradients
+need not give an aligned normalised drift: a two-point centred oracle at the
+unique minimiser of $f(x)=\log\cosh x$ has a uniformly wrong-sign expected
+RMSProp update for every fixed decay $\beta<1$.  This yields an impossibility
+of almost-sure convergence to that minimiser for standard Robbins--Monro
+stepsizes.  We then prove an alignment lemma for bounded additive noise with
+symmetric coordinate marginals and a quantitative correction for arbitrary
+centred bounded noise.  A covariance-matched, parameter-frozen SDE gives an
+It\^o Lyapunov certificate; an explicit mixed local-semigroup defect transfers
+stationarity bounds for general nonconvex smooth objectives, an $O(N^{-1/2})$
+rate under symmetry, and a squared-gradient bias floor of order
+$(1-\beta)^2$ without symmetry.  A convex $O(N^{-1/2})$ objective-gap theorem follows for
+coordinatewise sign-coherent (in particular separable) convex
+objectives from an exact quadratic Gaussian-semigroup identity.
+A harmonic rate is available under a pathwise local
+Polyak--\L{}ojasiewicz condition.  Finally we solve the frozen
+EMA Poisson equation, obtain a corrected slow-coordinate martingale
+recursion, and prove a genuine fixed-slow-time-window $O(\sqrt\eta)$
+comparison to a homogenised SDE with the Green--Kubo/Poisson covariance.
+No whole augmented-state weak approximation or unrestricted fixed-$\beta$
+convergence theorem is claimed.  All results are source-level mathematical
+derivations, not independently certified or Lean formalised.
+\end{abstract}
+\textbf{Research status.} Standalone working note for the Algorithm Zoo Z43.
+The positive results concern a precisely stated epsilon-inside-the-root
+RMSProp variant, fixed decay, and bounded additive oracle noise; the
+corresponding PyTorch epsilon-outside-root variant is distinguished below.
+Analytic proofs are supplied.  Numerical checks are supplemental and do not
+constitute independent mathematical verification.  The V8 manuscript and
+the GitHub algorithm registry are not modified by this draft.
+
+\section{Problem, exact algorithm, and the obstacle}
+
+Let $f:\R^d\to\R$ be $C^2$, bounded below, with
+$L$-Lipschitz gradient.  Write $a(x)=\grad f(x)$.  The same fresh vector
+$\xi_{k+1}$ is used both in the squared-gradient EMA and the primal update:
+\begin{align}\label{eq:algorithm}
+ G_{k+1}&=a(X_k)+\xi_{k+1},&
+ V_{k+1,i}&=\beta V_{k,i}+(1-\beta)G_{k+1,i}^2,\\
+ Z_{k+1,i}&=\frac{G_{k+1,i}}{\sqrt{\varepsilon+V_{k+1,i}}},&
+ X_{k+1}&=X_k-\eta_k Z_{k+1}.
+ \notag
+\end{align}
+Here $0\le\beta<1$, $\varepsilon>0$, and $\eta_k>0$ are deterministic.
+There is no first-moment momentum, running maximum, bias correction,
+projection or weight decay.  The sigma field $\F_k$ includes the past
+positions, gradients and accumulators; $\xi_{k+1}$ is independent of
+$\F_k$.  Conditional mean zero of $G_{k+1}-a(X_k)$ does \emph{not}
+imply conditional mean zero of $Z_{k+1}-D_k a(X_k)$ for any predictable
+$D_k$.
+
+\begin{assumption}[Uniformly bounded additive oracle]\label{ass:main}
+The vectors $\xi_k$ are IID with a fixed centred law $\rho$,
+$\E\xi_k=0$, and $|\xi_{k,i}|\le S$ almost surely.  For all $x$ and
+coordinates $i$, $|\partial_i f(x)|\le B$.  Set
+\begin{equation}\label{eq:constants}
+ \begin{aligned}
+ M&=B+S,\quad Q=\frac{\sqrt d M}{\sqrt\varepsilon},\quad F=\sqrt d B,\quad \Vset=[0,M^2]^d,\\
+ c&=\frac{\varepsilon}{(\varepsilon+M^2)^{3/2}},\qquad
+ D_\beta=\frac{\sqrt d(1-\beta)S^3}{2\varepsilon^{3/2}}.
+ \end{aligned}
+\end{equation}
+Take $V_0\in\Vset$ and a deterministic or integrable initial $X_0$.
+\end{assumption}
+Under this assumption $V_k\in\Vset$ pathwise.  Each primal update
+has length at most $\eta_k Q$.  The global gradient bound is imposed for
+clean semigroup and finite-window certificates, not claimed to hold for
+general strongly convex functions on all of $\R^d$.
+
+For $v\in\Vset$ and a fresh $\xi$ define
+\begin{align}\label{eq:psi}
+ T_x(v,\xi)&=\beta v+(1-\beta)(a(x)+\xi)^{\odot2},\\
+ \psi_v(z)&=\frac{z}{\sqrt{\varepsilon+\beta v+(1-\beta)z^2}},\qquad
+ Z_i(x,v,\xi)=\psi_{v_i}\big(a_i(x)+\xi_i\big),\notag\\
+ q(x,v)&=\E_\xi Z(x,v,\xi),\qquad
+ C(x,v)=\Cov_\xi Z(x,v,\xi).\notag
+\end{align}
+Notice that $Z$ uses $\varepsilon+T_x(v,\xi)$, not $\varepsilon+v$.
+Set $\Phi(x)=\norm{\grad f(x)}^2$.
+
+\subsection{An obstruction that cannot be removed by generic centring}
+\begin{proposition}[Wrong-sign drift at an exact minimiser]\label{prop:counter}
+For any $0\le\beta<1$ and any $\varepsilon>0$, choose
+\[
+ f(x)=\log\cosh x,\qquad
+ \Pr(\xi=100)=\frac1{101},\qquad
+ \Pr(\xi=-1)=\frac{100}{101},\qquad V_0=0.
+\]
+Then $\xi$ is centred and $0$ is the unique minimiser.  At $x=0$,
+\begin{equation}\label{eq:wrong}
+ q(0,v)=\frac{100}{101}\left[
+ \frac1{\sqrt{\varepsilon+\beta v+(1-\beta)10^4}}
+ -\frac1{\sqrt{\varepsilon+\beta v+(1-\beta)}}\right]<0
+\end{equation}
+for every $v\ge0$.  Moreover, for any deterministic stepsizes with
+$\sum_k\eta_k=\infty$ and $\sum_k\eta_k^2<\infty$,
+\emph{the RMSProp iterates do not converge almost surely to $0$}.
+\end{proposition}
+\begin{proof}
+The mean noise is $100/101-100/101=0$.
+The strict inequality follows since $1-\beta>0$.  Because
+$|\tanh x+\xi|\le101$, $0\le V_k\le101^2$ pathwise.  On this
+compact interval $q(0,v)$ has a strictly negative maximum.  Joint
+continuity of $q(x,v)$ therefore supplies $r,c_0>0$ such that
+$q(x,v)\le-c_0$ whenever $|x|\le r$ and $v\in[0,101^2]$.
+Write $Z_{k+1}=q(X_k,V_k)+D_{k+1}$, where $D_{k+1}$ is a bounded
+martingale difference.  Since $\sum\eta_k^2<\infty$,
+$\sum_{k<N}\eta_kD_{k+1}$ converges almost surely as $N\to\infty$.
+On any event where $X_k\to0$, eventually
+$-\eta_k q(X_k,V_k)\ge c_0\eta_k$.  Telescoping
+$X_N=X_0-\sum_{k<N}\eta_kq(X_k,V_k)-\sum_{k<N}\eta_kD_{k+1}$
+then forces $X_N\to+\infty$, a contradiction.  Hence the event
+$\{X_k\to0\}$ has probability zero.
+\end{proof}
+\begin{remark}
+This result does not prove that RMSProp always diverges, or contradict
+published convergence theorems using specifically chosen $\beta_t$ or
+other hypotheses.  It rules out the \emph{unqualified} minimiser target
+for the fixed-$\beta$, same-sample, asymmetric-noise model.  No Poisson
+corrector can erase the nonzero stationary mean drift without changing
+the theorem's limiting objective or assumptions.
+\end{remark}
+
+\section{A deterministic filter-alignment calculus}
+\begin{lemma}[Symmetric noise alignment and a bias modulus]\label{lem:alignment}
+Under Assumption~\ref{ass:main}, let
+$b_i(v_i)=\E[\psi_{v_i}(\xi_i)]$ and $b(v)=(b_i(v_i))_i$.
+For every $x\in\R^d$ and $v\in\Vset$,
+\begin{align}\label{eq:alignment}
+ \ip{a(x)}{q(x,v)-b(v)}&\ge c\norm{a(x)}^2,\\
+ \norm{b(v)}&\le D_\beta,\notag\\
+ \ip{a(x)}{q(x,v)}&\ge c\Phi(x)-D_\beta\sqrt{\Phi(x)}
+ \ge\frac c2\Phi(x)-\frac{D_\beta^2}{2c}.\notag
+\end{align}
+If each coordinate noise marginal is symmetric about zero, then
+$b(v)=0$ for every $v$ and the stronger estimate
+$\ip{a(x)}{q(x,v)}\ge c\Phi(x)$ holds.
+Neither independence between coordinates nor independence of $G$ and
+$V_{k+1}$ is required.
+\end{lemma}
+\begin{proof}
+For $|z|\le M$, $v\in[0,M^2]$,
+\begin{equation}\label{eq:derivative}
+ \psi'_v(z)=\frac{\varepsilon+\beta v}
+ {\big(\varepsilon+\beta v+(1-\beta)z^2\big)^{3/2}}
+ \ge c>0,\qquad \psi'_v(z)\le\varepsilon^{-1/2}.
+\end{equation}
+The derivative is uniformly bounded below along the segment between
+$\xi_i$ and $\xi_i+a_i(x)$, because each point on this segment has
+absolute value at most $S+B=M$.  Consequently
+$a_i\E[\psi_{v_i}(a_i+\xi_i)-\psi_{v_i}(\xi_i)]\ge ca_i^2$,
+for either sign of $a_i$; sum over $i$.
+Writing $u=\varepsilon+\beta v_i\ge\varepsilon$ and using
+$|(u+t)^{-1/2}-u^{-1/2}|\le t/(2u^{3/2})$ gives
+\[
+ |b_i(v_i)|=
+ \left|\E\,\xi_i\left\{(u+(1-\beta)\xi_i^2)^{-1/2}
+ -u^{-1/2}\right\}\right|
+ \le\frac{(1-\beta)S^3}{2\varepsilon^{3/2}}.
+\]
+The baseline $u^{-1/2}\E\xi_i$ vanishes.  If the marginal is
+symmetric, $\psi_{v_i}$ is odd and $b_i=0$ exactly.
+Finally Cauchy--Schwarz and Young's inequality give
+$D_\beta\sqrt\Phi\le(c/2)\Phi+D_\beta^2/(2c)$.
+\end{proof}
+
+\begin{remark}[Nonmonotone metric variation really is an obstruction]
+With an alternating squared-gradient input $0,1,0,1,\ldots$,
+the EMA converges to a two-cycle whose high and low values are
+\begin{equation}\label{eq:cycle}
+ v_H=\frac1{1+\beta},\qquad v_L=\frac\beta{1+\beta}.
+\end{equation}
+The accumulated positive or absolute changes in
+$(\varepsilon+v)^{-1/2}$ then grow linearly with the number of steps,
+although the metric remains uniformly bounded.  Thus the positive
+variation budgets used for AdaGrad and AMSGrad cannot simply be reused.
+The remedy is not to assert monotonicity but to use the observable
+$f$ (which does not switch with the metric) for local transfer, and
+the Poisson corrector in Section~\ref{sec:poisson} for fast-state averaging.
+\end{remark}
+
+\section{A genuine local SDE certificate and mixed transfer}
+\label{sec:sde}
+Fix $v\in\Vset$ and an outer stepsize $h>0$.  Define the
+\emph{frozen-EMA parameter} continuous-time diffusion
+\begin{equation}\label{eq:local-sde}
+ \dd Y_s=-q(Y_s,v)\,\dd s+\sqrt h\,\sigma(Y_s,v)\,\dd W_s,
+ \qquad Y_0=x,\quad 0\le s\le h,
+\end{equation}
+where $\sigma\sigma^\top=C$.  This is a real stochastic differential
+equation in the position variable, not a Brownian approximation of
+EMA jumps.  The latter are performed \emph{exactly} after each slow step.
+
+\begin{lemma}[Existence of a globally Lipschitz covariance factor]
+\label{lem:factor}
+Under Assumption~\ref{ass:main}, equation~\eqref{eq:local-sde}
+has a unique global strong solution and finite moments on every finite
+interval.  More precisely, $\norm{q}\le Q$,
+$\tr C\le Q^2$, and
+$\Lip_x(q)\le L/\sqrt\varepsilon$ uniformly in $v$.
+A bounded globally Lipschitz Hilbert--Schmidt factor $\sigma$ exists,
+uniformly in $v$.  For finitely supported noise it may be chosen as an
+ordinary finite matrix.
+\end{lemma}
+\begin{proof}
+By the upper derivative estimate in~\eqref{eq:derivative},
+$\norm{Z(x,v,\xi)-Z(y,v,\xi)}\le
+L\norm{x-y}/\sqrt\varepsilon$.  The same bound holds for $q$;
+$\E\norm Z^2\le Q^2$ implies the covariance trace bound.
+If $\xi$ takes values $\xi^{(j)}$ with probabilities $p_j$, take
+column $j$ of $\sigma$ to be
+$\sqrt{p_j}\{Z(x,v,\xi^{(j)})-q(x,v)\}$.  For a general noise law
+$\rho$, set $\mathcal H=L^2(\rho)$ and define the Hilbert--Schmidt
+operator $\sigma_{x,v}:\mathcal H\to\R^d$ by
+$\sigma_{x,v}h=\E_\rho[(Z(x,v,\xi)-q(x,v))h(\xi)]$.
+It has product $\sigma\sigma^\top=C$,
+Hilbert--Schmidt norm squared $\tr C$, and Lipschitz constant at most
+$2L/\sqrt\varepsilon$ as a map of $x$.  A cylindrical Brownian
+motion on $\mathcal H$ thus gives a well-defined $\R^d$-valued
+stochastic integral.  The standard bounded globally Lipschitz SDE
+construction applies.  Neither a non-Lipschitz matrix square root nor
+an assumption of independent noise coordinates is needed.
+\end{proof}
+
+Let $P_s^{h,v}\varphi(x)=\E_x\varphi(Y_s)$ and
+\begin{equation}\label{eq:gen}
+ \cL_{h,v}\varphi(y)=-\ip{q(y,v)}{\grad\varphi(y)}
+ +\frac h2\tr\big(C(y,v)\grad^2\varphi(y)\big).
+\end{equation}
+The position step in~\eqref{eq:algorithm}, conditional on $(x,v)$,
+uses the exactly sampled $Z(x,v,\xi)$, with the same noise used for
+$T_x(v,\xi)$.  Denote its frozen conditional kernel by $K_h^{x,v}$.
+
+\begin{proposition}[It\^o generator certificate]\label{prop:gen}
+Under Assumption~\ref{ass:main},
+\begin{align}\label{eq:gen-cert}
+ \cL_{h,v}f(y)&\le -c\Phi(y)+\frac{LhQ^2}{2}
+ &&\text{if every noise coordinate is symmetric},\\
+ \cL_{h,v}f(y)&\le -\frac c2\Phi(y)
+   +\frac{D_\beta^2}{2c}+\frac{LhQ^2}{2}
+ &&\text{for arbitrary centred bounded noise}.
+ \notag
+\end{align}
+In the first case, for all $h>0$,
+\begin{equation}\label{eq:ito-envelope}
+ P_h^{h,v}f(x)+c\int_0^h P_s^{h,v}\Phi(x)\,\dd s
+ \le f(x)+\frac{LQ^2}{2}h^2.
+\end{equation}
+In the general case replace $c$ by $c/2$ and add
+$hD_\beta^2/(2c)$ to the right side.
+\end{proposition}
+\begin{proof}
+It\^o's formula and $\norm{\grad^2f}_{\mathrm{op}}\le L$ give
+$\cL_{h,v}f=-\ip{q}{a}+(h/2)\tr(C\grad^2f)$ and
+$|\tr(C\grad^2f)|\le L\tr C\le LQ^2$.
+Apply Lemma~\ref{lem:alignment}.  Bounded $q,\sigma,\grad f$
+and $\grad^2f$ justify taking expectations in It\^o's formula.
+Integrate the generator inequality over $s\in[0,h]$.
+\end{proof}
+
+The next proposition is the \emph{actual comparison} needed to
+transfer the SDE certificate.  Its accumulated-cost term is essential:
+we do not insert the desired discrete descent inequality as a
+precondition.
+
+\begin{proposition}[Quantified mixed one-step semigroup comparison]
+\label{prop:comparison}
+Let $a_\circ\ge0$ be a scalar.  Under Assumption~\ref{ass:main},
+for every $x,v,h$,
+\begin{equation}\label{eq:comparison}
+ \left|\E_\xi\big[f(x-hZ(x,v,\xi))+a_\circ h\Phi(x)\big]
+ -P_h^{h,v}f(x)-a_\circ\int_0^h P_s^{h,v}\Phi(x)\,\dd s\right|
+ \le K_{a_\circ}h^2,
+\end{equation}
+where the explicit constant
+\begin{equation}\label{eq:K}
+ K_{a_\circ}=2Q\left(LQ+\frac{FL}{\sqrt\varepsilon}\right)
+ +LQ^2+4a_\circ FLQ.
+\end{equation}
+The estimate does not assume $V_{k+1}-V_k$ is small, monotone,
+independent of $G_{k+1}$, or even convergent.
+\end{proposition}
+\begin{proof}
+Write $Z=Z(x,v,\xi)$ and $q=q(x,v)$.  The smoothness Taylor
+estimate is
+\begin{equation}\label{eq:taylor}
+ \left|\E f(x-hZ)-f(x)+h\ip{a(x)}q\right|
+ \le\frac L2 h^2Q^2.
+\end{equation}
+For $0\le s\le h$, the SDE integral equation, bounded drift,
+It\^o isometry and Cauchy--Schwarz give
+\begin{equation}\label{eq:increment}
+ \E\norm{Y_s-x}\le Qs+\sqrt h\,Q\sqrt s\le2Qh.
+\end{equation}
+The scalar map $y\mapsto-\ip{a(y)}{q(y,v)}$ has Lipschitz constant
+at most $LQ+FL/\sqrt\varepsilon$.  Dynkin's formula therefore gives
+\begin{equation}\label{eq:sde-taylor}
+ \left|P_h^{h,v}f(x)-f(x)+h\ip{a(x)}q\right|
+ \le h^2\left[2Q\left(LQ+\frac{FL}{\sqrt\varepsilon}\right)
+ +\frac{LQ^2}{2}\right].
+\end{equation}
+Combine~\eqref{eq:taylor} and~\eqref{eq:sde-taylor}.
+Moreover $\Phi=\norm a^2$ is globally Lipschitz with constant
+$2FL$, so
+\begin{equation}\label{eq:quad}
+ \left|\int_0^h P_s^{h,v}\Phi(x)\,\dd s-h\Phi(x)\right|
+ \le\int_0^h2FL\,\E\norm{Y_s-x}\,\dd s
+ \le4FLQh^2.
+\end{equation}
+The triangle inequality proves~\eqref{eq:comparison}.
+\end{proof}
+
+\begin{remark}[Explicit generator defect]
+The scaled discrete generator
+$\cA_h f(x,v)=h^{-1}\{\E f(x-hZ)-f(x)\}$ satisfies
+$|\cA_hf(x,v)-\cL_{h,v}f(x)|\le LhQ^2$.
+This follows from~\eqref{eq:taylor} and
+$\cL_{h,v}f=-\ip{a}q+(h/2)\tr(C\grad^2 f)$.
+The stronger mixed comparison above accounts for \emph{both}
+the endpoint and integrated SDE dissipation.  The full augmented
+$(X,V)$-process is not a small-increment Euler approximation; the
+continuous comparison is restarted at the observed $V_k$ and the
+EMA reset is performed exactly.
+\end{remark}
+
+\section{Convergence-rate transfer for RMSProp}
+\label{sec:rates}
+Let $f_{\mathrm{inf}}=\inf_x f(x)>-\infty$, $H_N=\sum_{k<N}\eta_k$,
+$J_N=\sum_{k<N}\eta_k^2$, and define
+\begin{equation}\label{eq:Kbar}
+ \mathfrak C_{a_\circ}:=\frac L2Q^2+K_{a_\circ}.
+\end{equation}
+\begin{theorem}[Fixed-$\beta$ symmetric-noise stationarity]
+\label{thm:symmetric}
+Under Assumption~\ref{ass:main}, suppose each noise coordinate
+marginal is symmetric about zero.  Then the \emph{literal same-sample
+RMSProp iterates} satisfy, for every positive deterministic schedule,
+\begin{equation}\label{eq:rate-symmetric}
+ c\sum_{k=0}^{N-1}\eta_k\E\Phi(X_k)
+ \le \E f(X_0)-f_{\mathrm{inf}}+\mathfrak C_c J_N.
+\end{equation}
+Thus an output index $K$ selected independently with
+$\Pr(K=k)=\eta_k/H_N$ obeys
+\begin{equation}\label{eq:rate-out}
+ \E\norm{\grad f(X_K)}^2\le
+ \frac{\E f(X_0)-f_{\mathrm{inf}}}{cH_N}
+ +\frac{\mathfrak C_c J_N}{cH_N}.
+\end{equation}
+For constant $\eta_k=\eta_0/\sqrt N$ over a horizon of length
+$N$, the right side is $O(N^{-1/2})$ for fixed
+$\beta,\varepsilon,B,S,L,d$.  No monotone metric or bounded
+position assumption is needed for this nonconvex stationarity result.
+\end{theorem}
+\begin{proof}
+Condition on $\F_k$ and fix the observed $v=V_k$ and
+$h=\eta_k$.  Apply the SDE envelope~\eqref{eq:ito-envelope}
+followed by the proved mixed comparison~\eqref{eq:comparison} with
+$a_\circ=c$:
+\[
+ \E_k f(X_{k+1})+c\eta_k\Phi(X_k)
+ \le f(X_k)+\mathfrak C_c\eta_k^2.
+\]
+The entire $V_{k+1}$ update is made \emph{with the same noise} and
+is exact; it does not enter the observable $f$.  Lemma~\ref{lem:factor}
+and $V_k\in\Vset$ ensure that the comparison constants apply at the
+next restart.  Take expectations, telescope, and use
+$\E f(X_N)\ge f_{\mathrm{inf}}$.  The independent output index gives
+~\eqref{eq:rate-out}.
+\end{proof}
+
+\begin{theorem}[General centred bounded noise; a quantitative floor]
+\label{thm:bias}
+Under Assumption~\ref{ass:main}, without symmetry,
+\begin{equation}\label{eq:rate-biased}
+ \frac{\sum_{k<N}\eta_k\E\Phi(X_k)}{H_N}
+ \le\frac{2(\E f(X_0)-f_{\mathrm{inf}})}{cH_N}
+ +\frac{D_\beta^2}{c^2}
+ +\frac{2\mathfrak C_{c/2}J_N}{cH_N}.
+\end{equation}
+The fixed-$\beta$ residual is bounded by
+$D_\beta^2/c^2=O((1-\beta)^2)$, with all other constants fixed.
+For a horizon-dependent choice
+$\beta_N=1-N^{-1/4}$ (with $N\ge2$) and
+$\eta_k=\eta_0/\sqrt N$ over that horizon, the same bound yields
+$\E\Phi(X_K)=O(N^{-1/2})$ for \emph{arbitrary centred bounded
+additive noise}.
+\end{theorem}
+\begin{proof}
+Use the second generator inequality in
+Proposition~\ref{prop:gen} and the mixed comparison with
+$a_\circ=c/2$ to obtain
+\[
+ \E_k f(X_{k+1})+\frac c2\eta_k\Phi(X_k)
+ \le f(X_k)+\frac{D_\beta^2}{2c}\eta_k
+ +\mathfrak C_{c/2}\eta_k^2.
+\]
+Sum, use the lower bound on $f$, and divide by $(c/2)H_N$.
+Because the fixed constants $M,Q,c$ do not depend on $\beta$,
+$D_{\beta_N}^2=O(N^{-1/2})$; $J_N/H_N=\eta_0/\sqrt N$.
+The theorem does not assert a rate for a single fixed-$\beta$
+run with arbitrary asymmetric noise beyond its displayed floor.
+\end{proof}
+
+
+\begin{theorem}[Convex objective-gap transfer under coordinate sign coherence]
+\label{thm:convex}
+Suppose Assumption~\ref{ass:main} and symmetric coordinate
+noise marginals hold.  Assume in addition that $f$ is convex,
+attains its minimum at $x^\star$, and has the \emph{coordinatewise
+sign-coherence} property
+\begin{equation}\label{eq:signcoherence}
+ (x_i-x_i^\star)\,\partial_i f(x)\ge0
+ \quad\text{for all }x\in\R^d\text{ and each }i.
+\end{equation}
+In particular, every differentiable separable convex objective
+$f(x)=\sum_i f_i(x_i)$ with a minimiser satisfies this property.
+Assume $\E\norm{X_0-x^\star}^2<\infty$.
+For $V_\star(x)=\tfrac12\norm{x-x^\star}^2$ and every positive
+deterministic stepsize schedule,
+\begin{equation}\label{eq:convex-energy}
+ \E V_\star(X_N)+c\sum_{k<N}\eta_k
+ \E\big[f(X_k)-f(x^\star)\big]
+ \le\E V_\star(X_0)+\frac{Q^2}{2}J_N.
+\end{equation}
+Consequently, for $\bar X_N=H_N^{-1}\sum_{k<N}\eta_kX_k$,
+\begin{equation}\label{eq:convex-rate}
+ \E\big[f(\bar X_N)-f(x^\star)\big]
+ \le\frac{\E\norm{X_0-x^\star}^2+Q^2J_N}{2cH_N}
+ =O(N^{-1/2})
+\end{equation}
+when $\eta_k=\eta_0/\sqrt N$ for $k<N$.  The result needs no
+uniform bounded-position assumption.
+\end{theorem}
+\begin{proof}
+By coordinatewise sign coherence and the stronger pointwise
+alignment property from Lemma~\ref{lem:alignment}, $q_i(x,v)$
+has the same sign as $a_i(x)$ and $|q_i|\ge c|a_i|$.  Thus
+\[
+ \ip{x-x^\star}{q(x,v)}
+ \ge c\ip{x-x^\star}{a(x)}
+ \ge c\{f(x)-f(x^\star)\}.
+\]
+The first inequality holds coordinate by coordinate; the
+second is convexity.  To make the rate-transfer mechanism precise,
+freeze $x,v$ for one step of size $h$ and consider the
+\emph{constant-coefficient covariance-matched SDE}
+\begin{equation}\label{eq:distance-sde}
+ \dd Y_s=-q(x,v)\,\dd s+\sqrt h\,\sigma(x,v)\,\dd W_s,
+ \quad Y_0=x,\quad s\in[0,h].
+\end{equation}
+Its drift and covariance match the first two moments of the
+sampled step $-hZ(x,v,\xi)$, including the current-sample
+normalisation.  Because $V_\star$ is quadratic, the one-step
+endpoint comparison is \emph{exact}:
+\begin{align}\label{eq:exact-quadratic}
+ P_h^{\mathrm{fr}}V_\star(x)
+ &=\E_\xi V_\star(x-hZ(x,v,\xi))\\
+ &=V_\star(x)-h\ip{x-x^\star}{q(x,v)}
+ +\frac{h^2}{2}\E_\xi\norm{Z(x,v,\xi)}^2.
+ \notag
+\end{align}
+This is simultaneously the It\^o generator identity for the
+frozen SDE and the exact discrete comparison, with \emph{zero}
+endpoint defect.  The integrated running objective-gap cost
+$\Psi(y)=f(y)-f(x^\star)$ differs from its left-endpoint
+quadrature by at most $2FQh^2$ (use the global $F$-Lipschitz
+property of $f$ and the bound~\eqref{eq:increment} for the
+frozen constant-coefficient diffusion).
+In particular the SDE generator and exact endpoint identity imply
+\[
+ \E_kV_\star(X_{k+1})
+ +c\eta_k\{f(X_k)-f(x^\star)\}
+ \le V_\star(X_k)+\tfrac12Q^2\eta_k^2.
+\]
+The same sample updates $V_{k+1}$; since $V_\star$ is
+filter independent, that reset has no extra cost.  Telescope;
+weighted Jensen gives the final bound.
+\end{proof}
+\begin{remark}
+Coordinate sign coherence is a substantive restriction.
+For a general nonseparable convex $f$, multiplying gradient
+coordinates by different positive factors need not preserve
+$\ip{x-x^\star}{q}\ge0$.  The theorem is \emph{not} a general
+convex RMSProp objective-gap result; the general smooth objective
+conclusion in Theorem~\ref{thm:symmetric} is a gradient-stationarity
+bound.  The direct discrete quadratic calculation is shorter than
+the SDE presentation; the value here is an exact reusable
+quadratic-test semigroup identity, not proof compression.
+\end{remark}
+
+\begin{corollary}[A local PL/strongly convex rate on an invariant region]
+\label{cor:PL}
+Suppose the symmetric-noise assumptions of
+Theorem~\ref{thm:symmetric} hold, and the actual iterates almost surely
+remain in a set $\mathcal D$ on which
+$\Phi(x)\ge2\mu(f(x)-f_\star)$ for some $\mu>0$ and global
+minimum value $f_\star$.  Then, with
+$e_k=\E[f(X_k)-f_\star]$,
+\begin{equation}\label{eq:PL}
+ e_{k+1}\le(1-2\mu c\eta_k)e_k
+       +\mathfrak C_c\eta_k^2.
+\end{equation}
+At constant $\eta$ with $0<2\mu c\eta\le1$ this yields a
+geometric approach to a ball of size
+$\mathfrak C_c\eta/(2\mu c)$.
+For $\eta_k=a/(k+k_0)$, $k_0\ge2\mu ca$,
+$2\mu ca>1$, and
+\[
+ K\ge\max\left\{k_0e_0,
+ \frac{\mathfrak C_ca^2}{2\mu ca-1}\right\},
+\]
+we have $e_k\le K/(k+k_0)$ for all $k\ge0$.
+\end{corollary}
+\begin{proof}
+Insert the stated PL inequality into the conditional rate-transfer
+inequality from Theorem~\ref{thm:symmetric}.  A constant-step
+geometric sum gives the stationary ball.  For harmonic steps put
+$t=k+k_0$ and induct on $e_k\le K/t$ using
+$K(2\mu ca-1)\ge\mathfrak C_ca^2$ and
+$K/(t+1)\ge K/t-K/t^2$.
+\end{proof}
+\begin{example}[Nonvacuous local PL regime]
+Take $d=1$, $f(x)=\log\cosh x$ and IID symmetric noise
+$\xi=\pm s$ for $0<s<1$.  Let
+$r=\operatorname{arctanh}(s)$ and $Q=(1+s)/\sqrt\varepsilon$.
+If $\eta_k\le\eta_{\max}$ and
+$R\ge r+\eta_{\max}Q$ with $X_0\in[-R,R]$, then
+$X_k\in[-R,R]$ pathwise: for $x\ge r$ the stochastic gradient is
+nonnegative and the update is nonincreasing; for $x\le-r$ it is
+nonpositive and the update is nondecreasing; in $[-r,r]$ the move
+has size at most $\eta_{\max}Q$.  In the outer regions the move
+cannot jump across $[-R,R]$ if
+$\eta_{\max}Q\le R-r$ (which holds by construction).
+On this interval, $f''(x)=\mathrm{sech}^2x\ge\mathrm{sech}^2 R>0$.
+Thus the local PL hypothesis holds with
+$\mu=\mathrm{sech}^2 R$; this does not contradict the incompatibility
+of global strong convexity and globally bounded gradients on
+$\R^d$.
+\end{example}
+
+\section{The frozen EMA Poisson equation}\label{sec:poisson}
+A stronger general composition rule becomes available because the
+EMA is a contractive \emph{fast Markov memory}.  Fix $x$ and let
+\begin{equation}\label{eq:Qkernel}
+ (\cQ_x\varphi)(v)=\E_\xi\varphi(T_x(v,\xi)),\qquad
+ b_x(v)=\E_\xi Z(x,v,\xi)=q(x,v).
+\end{equation}
+In this section $b_x(v)$ denotes the \emph{current-sample drift},
+not the centred-noise bias $b(v)$ from Lemma~\ref{lem:alignment}.
+The names are deliberately distinguished by their subscripts.
+Let
+$\mathsf d_v=\sqrt d M^2$ and
+$J_v=\beta M/(2\varepsilon^{3/2})$.
+
+\begin{lemma}[Invariant EMA and fast geometric mixing]\label{lem:mixing}
+Under Assumption~\ref{ass:main}, for every frozen $x$ the chain
+$V_{n+1}=T_x(V_n,\xi_{n+1})$ has a unique invariant law
+$\pi_x$ on $\Vset$.  On a two-sided iid noise sequence it is
+represented by
+\begin{equation}\label{eq:invariant}
+ V_x^*=(1-\beta)\sum_{j=0}^{\infty}\beta^j
+    (a(x)+\xi_{-j})^{\odot2}.
+\end{equation}
+Synchronous coupling yields
+$\norm{V_n(v)-V_n(w)}=\beta^n\norm{v-w}$.
+The function $b_x$ is $J_v$-Lipschitz in $v$, and for every $v$
+\begin{equation}\label{eq:fast-decay}
+ \norm{\cQ_x^n b_x(v)-\pi_x(b_x)}
+ \le J_v\mathsf d_v\beta^n.
+\end{equation}
+\end{lemma}
+\begin{proof}
+The infinite series converges absolutely and stays in $\Vset$;
+shifting the two-sided IID noise makes its law invariant.
+Synchronous coupling cancels the identical random forcing, leaving
+$V_n(v)-V_n(w)=\beta^n(v-w)$.  It proves uniqueness by contraction
+against the invariant process.  The derivative
+$|\partial_{v_i}b_{x,i}|
+ \le\beta M/(2\varepsilon^{3/2})$ is diagonal,
+so $b_x$ is $J_v$-Lipschitz.  Couple deterministic $v$ to
+an independent $V_x^*\sim\pi_x$ with the same future innovations;
+$\norm{v-V_x^*}\le\mathsf d_v$.
+Take expectations.
+\end{proof}
+
+\begin{theorem}[Explicit Poisson/coboundary corrector]
+\label{thm:poisson}
+Define $\bar b(x)=\pi_x(b_x)$ and
+\begin{equation}\label{eq:poisson}
+ u_x(v)=\sum_{j=0}^{\infty}
+  \left[\cQ_x^j b_x(v)-\bar b(x)\right].
+\end{equation}
+This vector series converges absolutely and uniformly for
+$v\in\Vset$, and
+\begin{align}\label{eq:poisson-law}
+ u_x(v)-\cQ_xu_x(v)&=b_x(v)-\bar b(x),\\
+ \sup_{x,v}\norm{u_x(v)}&\le U
+   :=\frac{J_v\mathsf d_v}{1-\beta},\notag\\
+ \Lip_v(u_x)&\le \frac{J_v}{1-\beta}.
+ \notag
+\end{align}
+In addition, $\bar b$ and $u_x(v)$ are globally Lipschitz in $x$,
+uniformly over $v\in\Vset$.  For example,
+\begin{equation}\label{eq:lip-bar}
+ \Lip(\bar b)\le L_{\bar b}:=\frac L{\sqrt\varepsilon}+2MLJ_v.
+\end{equation}
+A finite explicit constant $L_{u,x}$ for the second assertion is
+given in the proof.  When the coordinate noise marginals are
+symmetric, $\ip{a(x)}{\bar b(x)}\ge c\Phi(x)$.
+\end{theorem}
+\begin{proof}
+Lemma~\ref{lem:mixing} proves absolute uniform convergence
+and the displayed uniform bound.  Since $\cQ_x$ preserves constants,
+the partial sums telescope under $I-\cQ_x$, and the residual
+$\cQ_x^N b_x-\bar b$ tends to zero.  Likewise synchronous coupling
+of two deterministic initial states gives
+$\Lip_v(\cQ_x^j b_x)\le J_v\beta^j$.
+
+For the parameter regularity, couple $V_x^*$ and $V_y^*$ using
+\emph{the same} infinite past noise.  Because the squared-gradient
+map obeys
+$\norm{(a(x)+\xi)^{\odot2}-(a(y)+\xi)^{\odot2}}
+\le2ML\norm{x-y}$, equation~\eqref{eq:invariant} gives
+\begin{equation}\label{eq:lip-stationary}
+ \norm{V_x^*-V_y^*}\le2ML\norm{x-y}\quad\text{pathwise}.
+\end{equation}
+The current-normalised drift $b_x(v)$ has $x$-Lipschitz constant
+$L/\sqrt\varepsilon$ at fixed $v$; hence
+~\eqref{eq:lip-bar} holds.
+
+We prove $x$-regularity of $u$ without summing an incorrectly
+nondecaying bound for $\bar b$.  Couple a deterministic-started
+chain $V_j^x(v)$ to the stationary-started chain
+$V_j^{x,*}$ with identical future noise.  Set
+$\Delta_j^x=V_j^x(v)-V_j^{x,*}=
+\beta^j(v-V_x^*)$.  Then
+\begin{equation}\label{eq:center-summand}
+ \cQ_x^j b_x(v)-\bar b(x)
+ =\E\left[b_x(V_j^{x,*}+\Delta_j^x)-b_x(V_j^{x,*})\right].
+\end{equation}
+The derivative $D_vb_x$ is diagonal, bounded in operator norm
+by $J_v$, and jointly Lipschitz in $x$ and $v$ with respective
+valid constants
+\begin{align}\label{eq:derivative-constants}
+ J_x&=\frac{\beta L}{2}
+ \left(\varepsilon^{-3/2}
+ +3(1-\beta)M^2\varepsilon^{-5/2}\right),\\
+ J_2&=\frac{3\beta^2 M}{4\varepsilon^{5/2}}.
+ \notag
+\end{align}
+Indeed, differentiate $-\beta z/[2(\varepsilon+\beta v+
+(1-\beta)z^2)^{3/2}]$ with respect to $z$ and $v$,
+then use $|z|\le M$ and $\norm{\grad f(x)-\grad f(y)}\le L\norm{x-y}$.
+Under common noise,
+$\norm{V_j^{x,*}-V_j^{y,*}}\le2ML\norm{x-y}$ and
+$\norm{\Delta_j^x-\Delta_j^y}
+\le2ML\beta^j\norm{x-y}$.
+Represent the difference inside~\eqref{eq:center-summand}
+as $\int_0^1 D_vb_x(B+t\Delta)\Delta\,\dd t$.
+Taking differences between $x$ and $y$ bounds the $j$th summand by
+\[
+ \beta^j\left[2MLJ_v+
+ \mathsf d_v\{J_x+4MLJ_2\}\right]\norm{x-y}.
+\]
+Consequently the uniform finite constant
+\begin{equation}\label{eq:Lu}
+ L_{u,x}:=\frac{2MLJ_v+
+ \mathsf d_v(J_x+4MLJ_2)}{1-\beta}
+\end{equation}
+is a valid global $x$-Lipschitz bound for the infinite sum.
+Finally the symmetric alignment inequality of
+Lemma~\ref{lem:alignment} holds for every $v$; integrate against
+$\pi_x$.
+\end{proof}
+
+\begin{remark}[Why the corrector matters]
+The metric may rise and fall order one at every iteration, so a
+variation estimate $\sum\norm{V_{k+1}-V_k}$ costs $O(N)$.
+The Poisson identity instead rewrites the fluctuating conditional
+drift $b_x(V_k)-\bar b(x)$ as
+$u_x(V_k)-\E_k u_x(V_{k+1})$,
+which telescopes after the \emph{signed} corrector is included.
+There is no need to claim that $V_{k+1}\succeq V_k$.
+\end{remark}
+
+\section{Poisson-corrected dynamics and a genuine finite-window SDE}
+\label{sec:window}
+Here the stepsize is a constant $h$ over a finite slow-time
+interval $[0,T]$ with $N=T/h$ an integer, and $\beta<1$ is fixed.
+Let
+\begin{equation}\label{eq:corrected-position}
+ Y_k=X_k-hu_{X_k}(V_k),\qquad
+ \cM_{k+1}:=Z_{k+1}
+ +u_{X_k}(V_{k+1})-u_{X_k}(V_k)-\bar b(X_k).
+\end{equation}
+The sample in $Z_{k+1}$ and the sample in $V_{k+1}$ are the same.
+
+\begin{lemma}[Exact corrected martingale recursion]
+\label{lem:corrected}
+Under Assumption~\ref{ass:main},
+$\E_k\cM_{k+1}=0$ and
+$\norm{\cM_{k+1}}\le M_\circ:=2Q+2U$.
+There is an $\F_{k+1}$-measurable residual $r_{k+1}$ with
+$\norm{r_{k+1}}\le h^2R_\circ$,
+$R_\circ:=L_{u,x}Q+L_{\bar b}U$, such that
+\begin{equation}\label{eq:corrected-recursion}
+ Y_{k+1}=Y_k-h\bar b(Y_k)-h\cM_{k+1}+r_{k+1}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+By the Poisson identity~\eqref{eq:poisson-law},
+\[
+ \E_k\cM_{k+1}=b_{X_k}(V_k)
+ +(\cQ_{X_k}u_{X_k})(V_k)-u_{X_k}(V_k)
+ -\bar b(X_k)=0.
+\]
+Bounds on $Z,\bar b,u$ give $\norm{\cM}\le2Q+2U$.
+Using the exact parameter update,
+\begin{align*}
+ Y_{k+1}-Y_k
+  &=-h\left[Z_{k+1}+u_{X_k}(V_{k+1})
+                   -u_{X_k}(V_k)\right]\\
+  &\hspace{11mm}-h\left[u_{X_{k+1}}(V_{k+1})
+                   -u_{X_k}(V_{k+1})\right]\\
+  &=-h\bar b(X_k)-h\cM_{k+1}
+     -h\left[u_{X_{k+1}}(V_{k+1})-u_{X_k}(V_{k+1})\right].
+\end{align*}
+Since $\norm{X_{k+1}-X_k}\le hQ$ and
+$\norm{X_k-Y_k}\le hU$, replace $\bar b(X_k)$ by
+$\bar b(Y_k)$ and absorb both errors into $r_{k+1}$.
+\end{proof}
+
+The covariance of $\cM$ under the \emph{stationary frozen filter}
+is the natural fluctuation covariance for the homogenised slow process.
+For fixed $x$, take $V_x^*\sim\pi_x$ independent of fresh $\xi$,
+put $V_x^+=T_x(V_x^*,\xi)$, and define
+\begin{equation}\label{eq:cov-effective}
+ \cM_x^*=Z(x,V_x^*,\xi)+u_x(V_x^+)-u_x(V_x^*)-\bar b(x),
+ \qquad \Xi(x)=\E[\cM_x^*(\cM_x^*)^\top].
+\end{equation}
+The conditional martingale property implies
+$\E\cM_x^*=0$.  The matrix $\Xi(x)$ is nonnegative definite,
+$\tr\Xi(x)\le M_\circ^2$; it includes autocorrelation of the EMA
+through the Poisson term.  \emph{It is not generally the naive raw
+covariance of $Z$}.  It is precisely the long-run covariance of the
+frozen fast-chain additive functional: if $(V_j,Z_j)$ is stationary
+at fixed $x$, then
+\begin{equation}\label{eq:longrun}
+ \Xi(x)=\lim_{n\to\infty}\frac1n\,
+ \E\left[\left(\sum_{j=1}^n(Z_j-\bar b(x))\right)
+ \left(\sum_{j=1}^n(Z_j-\bar b(x))\right)^\top\right].
+\end{equation}
+Indeed the Poisson identity gives the exact decomposition
+$\sum_{j=1}^n(Z_j-\bar b)=\sum_{j=1}^n\cM_j-u_x(V_n)+u_x(V_0)$.
+The martingale increments are orthogonal and stationary with second
+moment $\Xi$, whereas the boundary term is bounded by $2U$.
+The cross terms divided by $n$ vanish by Cauchy--Schwarz,
+and the bounded boundary square divided by $n$ vanishes.
+This justifies the \emph{Poisson/long-run covariance} terminology
+without assuming independence of the normalised gradient updates.
+
+For a rigorous covariance factor, use the fixed probability space
+$\Omega$ of IID past noise plus a fresh observation and define
+$\mathcal H_*=L^2(\Omega)$, with
+\begin{equation}\label{eq:effective-factor}
+ \Gamma_xh=\E_\Omega[\cM_x^*h],\qquad
+ \Gamma_x\Gamma_x^\top=\Xi(x).
+\end{equation}
+The common-noise stationary coupling
+~\eqref{eq:lip-stationary}, Lipschitz $u_x$, and bounded gradients
+make $\Gamma_x$ a uniformly bounded and globally Lipschitz
+Hilbert--Schmidt operator.  Let $W$ be a cylindrical Brownian
+motion on $\mathcal H_*$, independent of the original data, and
+construct the genuine \emph{homogenised covariance-matched SDE}
+\begin{equation}\label{eq:effective-sde}
+ \dd\mathsf X_t^h=-\bar b(\mathsf X_t^h)\,\dd t
+ +\sqrt h\,\Gamma_{\mathsf X_t^h}\,\dd W_t,
+ \qquad \mathsf X_0^h=X_0.
+\end{equation}
+The coefficients are bounded and globally Lipschitz;
+this SDE has a unique nonexplosive strong solution.  Its covariance
+$\Xi$ is the exact stationary covariance of the corrected
+martingale increment, not the raw normalised-gradient covariance.
+The $O(\sqrt h)$ comparison below does \emph{not} by itself
+establish a fluctuation-level central limit theorem or identify
+$\Xi$ as the unique second-order diffusion coefficient: that
+would additionally require averaging its predictable quadratic
+variation and a martingale functional CLT.  The SDE is the natural
+covariance-calibrated continuous reference at this level of proof.
+
+\begin{theorem}[Whole-window slow-state SDE comparison]\label{thm:window}
+Assume Assumption~\ref{ass:main}, fixed $\beta<1$, constant
+$h>0$ and $T=Nh$.  Let $z$ solve the deterministic averaged equation
+$\dot z_t=-\bar b(z_t)$, $z_0=X_0$.  Under a joint coupling with the
+SDE~\eqref{eq:effective-sde},
+\begin{align}\label{eq:window-est}
+ \E\max_{0\le k\le N}\norm{X_k-z_{kh}}
+ &\le hU+e^{L_{\bar b}T}\left[
+ hU+2M_\circ\sqrt{Th}
+ +T h\left(R_\circ+\frac12L_{\bar b}Q\right)\right],\\
+ \E\sup_{t\in[0,T]}\norm{\mathsf X_t^h-z_t}
+ &\le 2M_\circ e^{L_{\bar b}T}\sqrt{Th}.
+ \notag
+\end{align}
+Thus for every fixed $T$, the \emph{entire moving RMSProp slow
+position process} admits an $O_T(\sqrt h)$ comparison with the
+homogenised SDE.  In particular, for any Lipschitz terminal
+observable $\varphi$ and bounded Lipschitz running cost $\Psi$,
+\begin{align}\label{eq:mixed-window}
+ &\left|\E\varphi(X_N)-\E\varphi(\mathsf X_T^h)\right|\\
+ &\quad+\left|h\sum_{k=0}^{N-1}\E\Psi(X_k)
+       -\int_0^T\E\Psi(\mathsf X_s^h)\,\dd s\right|
+ \le C_{T,\varphi,\Psi}\sqrt h,
+ \notag
+\end{align}
+for a finite constant independent of $h\in(0,1]$ at fixed
+$\beta,\varepsilon,M,L,d$.  The result applies in particular to
+$\varphi=f$ (globally Lipschitz) and $\Psi=\Phi$.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:corrected}, let
+$E_k=Y_k-z_{kh}$.  Since $\norm{\bar b}\le Q$, one ODE step has
+local truncation remainder at most
+$\frac12L_{\bar b}Qh^2$.
+Sum the corrected recursion~\eqref{eq:corrected-recursion},
+use the Lipschitz property of $\bar b$, and take running maxima:
+\begin{align*}
+ \max_{j\le n}\norm{E_j}
+ &\le \norm{E_0}
+  +\max_{j\le n}\norm{h\sum_{k<j}\cM_{k+1}}
+ +Th\left(R_\circ+\frac12L_{\bar b}Q\right)\\
+ &\quad+L_{\bar b}h\sum_{k<n}\max_{j\le k}\norm{E_j}.
+\end{align*}
+Here $\norm{E_0}\le hU$.  The martingale sum has
+orthogonal increments in $L^2$, each bounded by $hM_\circ$.
+Doob's $L^2$ maximal inequality and Cauchy--Schwarz give
+\[
+ \E\max_{j\le N}\norm{h\sum_{k<j}\cM_{k+1}}
+ \le2M_\circ h\sqrt N=2M_\circ\sqrt{Th}.
+\]
+Discrete Gr\"onwall, then
+$\norm{X_k-Y_k}\le hU$, yield the first inequality.
+For the SDE, subtract the ODE, use
+$\Lip(\bar b)=L_{\bar b}$, Doob's inequality for its
+Hilbert--Schmidt stochastic integral, and the bound
+$\norm{\Gamma_x}_{\mathrm{HS}}\le M_\circ$:
+$\E\sup_{t\le T}\norm{\mathsf X_t^h-z_t}
+ \le2M_\circ\sqrt{Th}\,e^{L_{\bar b}T}$.
+Apply the triangle inequality for the terminal observable.
+For the cost, compare the discrete Riemann sum and the SDE integral
+to the same ODE integral.  Since $\norm{\dot z}\le Q$,
+the Riemann error is at most
+$\frac12\Lip(\Psi)QT h$, and the two stochastic-to-ODE
+cost errors are bounded by $T\Lip(\Psi)$ times the respective
+bounds in~\eqref{eq:window-est}.  This gives~\eqref{eq:mixed-window}.
+\end{proof}
+
+\begin{corollary}[Lyapunov dissipation of the averaged reference]
+\label{cor:averaged}
+For symmetric noise marginals, the ODE $\dot z=-\bar b(z)$
+satisfies
+\[
+ \frac{\dd}{\dd t}f(z_t)
+ =-\ip{\grad f(z_t)}{\bar b(z_t)}
+ \le-c\Phi(z_t).
+\]
+The homogenised SDE~\eqref{eq:effective-sde} satisfies the
+It\^o certificate
+\begin{equation}\label{eq:average-cert}
+ \mathcal L_h^{\mathrm{av}}f
+ \le-c\Phi+\frac{Lh}{2}M_\circ^2,
+\end{equation}
+with corresponding expected terminal-plus-integrated-cost bound
+on any finite interval.  The window theorem transfers this bound
+with an additional $O_T(\sqrt h)$ residual; it does \emph{not}
+by itself recover the sharp uniform-in-time $O(N^{-1/2})$
+stationarity rate or an $O(h)$ full weak defect.  That rate is
+established separately by Theorem~\ref{thm:symmetric} through
+local transfer.
+\end{corollary}
+\begin{proof}
+Integrate the pointwise symmetric alignment bound against
+$\pi_x$.  For the SDE use It\^o's formula and
+$\tr\Xi(x)\le M_\circ^2$.
+\end{proof}
+
+\section{Algorithm variants, literature and scientific value}
+\begin{remark}[Epsilon placement is mathematically material]
+Equation~\eqref{eq:algorithm} uses
+$z/\sqrt{v^++\varepsilon}$, common in mathematical analyses and
+some implementations.  The widely used PyTorch default instead
+uses $z/(\sqrt{v^+}+\varepsilon)$ (with options for momentum,
+centering and decay); see the official documentation
+\cite{pytorch}.  The \emph{local alignment and rate conclusions}
+can be derived for that variant as well:
+for $|z|\le M$ its corresponding one-variable function has
+slope at least $\varepsilon/(M+\varepsilon)^2$ and at most
+$1/\varepsilon$, and its centred-noise baseline bias is at most
+$\sqrt{1-\beta}\,S^2/\varepsilon^2$ per coordinate.
+Thus the squared-gradient bias floor is generally bounded by
+$O(1-\beta)$ without a positive pre-root lower bound.  The
+\emph{specific} Poisson regularity constants and theorems above
+have only been proved here for the inside-root convention.
+No claim about PyTorch centred RMSProp or momentum is made.
+\end{remark}
+
+\begin{remark}[Relation to the existing transfer machinery]
+The V8 finite-window scheme assumes a small augmented stochastic
+approximation increment.  Fixed-decay EMA has an order-one update,
+so that primitive assumption fails.  The local scheme in
+Section~\ref{sec:sde} holds the EMA state fixed \emph{only during
+one SDE comparison step}; it then uses the exact nonlinear reset,
+as in the AMSGrad/Shampoo budgeted local approach.  Here the
+Lyapunov is reset invariant, $V(x,v)=f(x)$, so no signed metric
+budget is needed for the local rates.  The new operation is the
+\emph{fast-filter Poisson correction} in~\eqref{eq:poisson},
+which compensates the absence of monotonicity and yields a
+real moving-state, finite-window approximation to the averaged
+covariance-matched SDE.  This is not the full augmented-state
+fixed-window V8 theorem and does not certify all assumptions of
+V8/main.tex.
+\end{remark}
+
+\begin{remark}[Comparison with published RMSProp theory]
+Existing results already analyse RMSProp for nonconvex objectives
+under other hyperparameter and oracle assumptions, including
+Zhou et al. (TMLR 2024), Zhang--Zhou--Zou (TMLR 2025),
+Surendran et al. (NeurIPS 2024), and Li--Dong--Lin (JMLR 2025)
+\cite{zhou,zhang,surendran,li}.  We do not assert novelty of
+the $O(N^{-1/2})$ squared-gradient rate under the strong symmetry,
+bounded-gradient and positive-epsilon assumptions, or claim
+superior oracle complexity.  Potentially distinctive ingredients
+are (i) the \emph{fixed-decay, same-sample} asymmetric-noise
+obstruction; (ii) a uniform alignment and bias modulus; and
+(iii) the reusable Poisson-plus-local-SDE composition rule.
+An independent novelty and mathematical audit is still required.
+\end{remark}
+
+\section{Proof-status ledger and independent-audit obligations}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}p{.40\textwidth}p{.23\textwidth}X@{}}
+\toprule
+\textbf{Claim} & \textbf{Status} & \textbf{Precise boundary}\\ \midrule
+Exact same-sample recursion and wrong-sign counterexample
+ & Derived and proved & $\beta<1$, $\varepsilon>0$, centred bounded asymmetric oracle; Robbins--Monro steps for no-a.s.-limit result.\\
+Fixed-decay symmetric-noise alignment
+ & Derived and proved & Global bounded coordinate gradient and additive symmetric marginals.\\
+General asymmetric bias bound
+ & Derived and proved & Bias floor $D_\beta^2/c^2$; not exact convergence for fixed $\beta$.\\
+Local SDE generator and mixed comparison
+ & Derived and proved & Frozen $v$, real covariance-matched position SDE, full EMA reset; no full-state V8 embedding.\\
+Nonconvex $O(N^{-1/2})$, convex sign-coherent gap, and local PL $O(1/N)$
+ & Source-level theorem & Symmetric noise; convex gap requires coordinate sign coherence; PL only on a trapped region.\\
+Fast EMA invariant law and Poisson corrector
+ & Derived and proved & IID additive noise; fixed $\beta<1$, $\varepsilon>0$; constants grow near $\beta\uparrow1$.\\
+Genuine moving-slow-state finite-window SDE comparison
+ & Source-level theorem & Fixed $T$, fixed $\beta$, error $O_T(\sqrt h)$; not full augmented-state weak approximation.\\
+All preceding claims
+ & \emph{Independent audit pending} & No Lean proof; numerical checks are not certification.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+For an adversarial audit, verify especially: the strict wrong-sign drift
+\eqref{eq:wrong} uniformly over the reachable EMA compact set;
+whole-state Hilbert-factor existence; the exact same-innovation
+conditional expectations; the $x$-Lipschitz estimate
+\eqref{eq:Lu} for the centred Poisson series; martingale
+recursion~\eqref{eq:corrected-recursion}; and independence of the
+$O_T(\sqrt h)$ constant from $h$ at fixed $\beta$.
+Also check the distinction between $\log\cosh$ local PL and
+impossible simultaneous global strong convexity and bounded
+full-space gradients.  Check the exact implementation variant
+before applying results to software libraries.
+
+\section*{References}
+\begin{thebibliography}{9}
+\bibitem{hinton} T. Tieleman and G. Hinton (2012),
+\emph{Lecture 6.5: RMSProp: Divide the gradient by a running average
+of its recent magnitude}, Coursera Neural Networks for Machine Learning.
+\bibitem{zhou} D. Zhou, J. Chen, Y. Cao, Z. Yang and Q. Gu (2024),
+\emph{On the Convergence of Adaptive Gradient Methods for Nonconvex
+Optimization}, Transactions on Machine Learning Research.
+\bibitem{zhang} Q. Zhang, Y. Zhou and S. Zou (2025),
+\emph{Convergence Guarantees for RMSProp and Adam in Generalized-Smooth
+Non-Convex Optimization with Affine Noise Variance},
+Transactions on Machine Learning Research, \url{https://arxiv.org/abs/2404.01436}.
+\bibitem{surendran} S. Surendran, A. Fermanian,
+A. Godichon-Baggioni and S. Le Corff (2024),
+\emph{Non-asymptotic Analysis of Biased Adaptive Stochastic Approximation},
+NeurIPS, \url{https://arxiv.org/abs/2402.02857}.
+\bibitem{li} H. Li, Y. Dong and Z. Lin (2025),
+\emph{On the $O(\sqrt d/T^{1/4})$ Convergence Rate of RMSProp and Its
+Momentum Extension Measured by $\ell_1$ Norm},
+Journal of Machine Learning Research 26(131), 1--25.
+\bibitem{pytorch} PyTorch documentation,
+\emph{torch.optim.RMSprop}, \url{https://docs.pytorch.org/docs/stable/generated/torch.optim.RMSprop.html}.
+\end{thebibliography}
+\end{document}

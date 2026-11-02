@@ -1,0 +1,311 @@
+% V9 Stage 2 WORKING RESEARCH NOTE, 21 October 2026.
+% Scope: an abstract flow-then-reset transfer lemma and restricted calibrations.
+% This is NOT a complete four-algorithm V9 theorem and has not had a Pro audit.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs}
+\usepackage[hidelinks]{hyperref}
+\setlength{\emergencystretch}{3em}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\E}{\mathbb E}
+\newcommand{\cF}{\mathcal F}
+\newcommand{\cL}{\mathcal L}
+\newcommand{\R}{\mathbb R}
+\newcommand{\dd}{\mathrm d}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\tr}{\operatorname{tr}}
+\title{V9 Stage 2: Frozen-Geometry Generator Transfer with Exact Resets}
+\author{Working mathematical checkpoint --- independent audit pending}
+\date{21 October 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We establish an exact compensated generator-transfer inequality for algorithms that
+first admit a virtual slow step at the predictable old geometry and then an
+arbitrary stochastic reset, potentially using the same innovation. The theorem
+needs derivatives only in the slow variables, so non-smooth metric maxima and
+fixed-parameter memory resets do not invalidate its Taylor step. The geometric
+reset debit remains an independent quantitative obligation. We prove a pathwise
+reciprocal-geometry correction bound and give restricted bounded-iterate
+calibrations for directly preconditioned diagonal AdaGrad and no-momentum
+AMSGrad-type updates. Fixed-momentum AMSGrad and unrestricted standard-algorithm
+rates are not proved. Nor is a two-sided finite-window weak comparison asserted.
+\end{abstract}
+
+\section{The flow--then--reset model}
+Let $U_k=(X_k,Q_k)$ be $\cF_k$-measurable, with slow position
+$X_k\in\R^d$ and a possibly non-smooth fast state $Q_k$ in a measurable
+state space. Let $h_k>0$ be deterministic. The algorithm uses an innovation
+$\xi_{k+1}$ to form a virtual old-geometry step and an exact reset:
+\begin{equation}\label{eq:split}
+ W_k=(X_k+h_kH_{k+1},Q_k),\qquad
+ U_{k+1}=\mathsf J_k(W_k,\xi_{k+1}).
+\end{equation}
+There is no independence requirement between $H_{k+1}$ and the reset;
+indeed they ordinarily use the same $\xi_{k+1}$. Assume
+$\E[H_{k+1}\mid\cF_k]=b_k(U_k)$ and write
+$M_k=\E[H_{k+1}H_{k+1}^{\mathsf T}\mid\cF_k]$.
+For every frozen $q$ take a well-posed nonexplosive SDE in the slow variable
+\begin{equation}\label{eq:frozen-sde}
+ \dd Z_t=b_k(Z_t,q)\,\dd t+\sqrt{h_k}\,\sigma_k(Z_t,q)\,\dd B_t,
+ \qquad \cL_k^q\varphi=b_k(\cdot,q)\cdot D_x\varphi
+ +\frac{h_k}{2} A_k(\cdot,q):D_x^2\varphi,
+ \quad A_k=\sigma_k\sigma_k^{\mathsf T}.
+\end{equation}
+The frozen initial state is $(X_k,Q_k)$. The coefficient $b_k$ at this
+state agrees with the conditional mean of the virtual slow increment.
+The SDE is restarted at the next step; this is a hybrid/frozen-geometry
+comparator, not a claim that the whole augmented state solves a smooth SDE.
+
+Let $F,B\ge0$ and $V=F-B$, with $F,B$ jointly measurable and $C^3$ in $x$
+for each fixed $q$. Let $\Phi\ge0$ be measurable. No differentiability
+in $q$ is imposed. Assume the frozen SDE has the generator certificate
+\begin{equation}\label{eq:certificate}
+ \cL_k^q V(x,q)\le-\lambda_kF(x,q)-\Phi(x,q)+\mathfrak g_k(x,q),
+ \qquad \lambda_k\ge0,\quad \mathfrak g_k\ge0,
+\end{equation}
+with deterministic $\lambda_k$. This is an SDE generator inequality,
+with possibly state-dependent forcing $\mathfrak g_k$; the associated
+continuous Dynkin estimate involves the path integral of $\mathfrak g_k$.
+For the discrete theorem we evaluate that forcing at the predictable old
+state. The sum of these evaluations requires separate control.
+
+Define $p_k=e^{-\lambda_k h_k}$ and
+$\omega_k=\int_0^{h_k}e^{-\lambda_k(h_k-s)}\,\dd s$.
+Put $R_{m,n}=\prod_{j=m}^{n-1}p_j$, with $R_{n,n}=1$.
+Suppose every slow update segment stays in the domain and all terms below
+have the conditional and finite-prefix integrability required for Taylor,
+expectation, and telescoping. Let $T_{3,k}\ge0$ be predictable and satisfy
+\begin{equation}\label{eq:t3}
+ \E\left[\sup_{0\le\theta\le1}
+ \left|D_x^3V(X_k+\theta h_kH_{k+1},Q_k)
+ [H_{k+1},H_{k+1},H_{k+1}]\right|\mid\cF_k\right]\le T_{3,k}.
+\end{equation}
+Define the primitive slow-step defect (possibly signed), reset debit,
+and generator surplus by
+\begin{align}
+ d_k&=\frac{h_k^2}{2}(M_k-A_k(U_k)):D_x^2V(U_k)
+               +\frac{h_k^3}{6}T_{3,k},\label{eq:defect}\\
+ j_k&=\E[V(U_{k+1})-V(W_k)\mid\cF_k],\label{eq:reset-debit}\\
+ s_k&=\omega_k\big[-\lambda_kF(U_k)-\Phi(U_k)
+                  +\mathfrak g_k(U_k)-\cL_kV(U_k)\big]\ge0.\label{eq:surplus}
+\end{align}
+Here and below $\cL_kV(U_k)$ means $\cL_k^{Q_k}V(X_k,Q_k)$.
+
+\begin{theorem}[Compensated frozen-geometry transfer with exact reset]
+\label{thm:split}
+Suppose \eqref{eq:split}--\eqref{eq:surplus} hold and there is a
+nonnegative predictable $e_k$ for which the independently checkable reserve
+condition
+\begin{equation}\label{eq:reserve}
+ d_k+(h_k-\omega_k)(\cL_kV(U_k)+\Phi(U_k))\le s_k+e_k
+\end{equation}
+holds. Then for every $m\le n$,
+\begin{align}\label{eq:global}
+ \E\Big[F(U_n)+\sum_{k=m}^{n-1}h_k R_{k+1,n}\Phi(U_k)
+                      \mid\cF_m\Big]
+ &\le R_{m,n}F(U_m)
+       +\sum_{k=m}^{n-1}R_{k+1,n}\E\Big[
+       \omega_k\mathfrak g_k(U_k)\\[-4pt]
+ &\hspace{25mm} +B(U_{k+1})-B(U_k)+j_k+e_k
+       \mid\cF_m\Big].\notag
+\end{align}
+Thus one must separately bound the signed discounted geometry increments,
+reset debits, and primitive errors. A useful rate does not follow merely
+from the existence of the SDE or the abstract theorem.
+\end{theorem}
+\begin{proof}
+Taylor's formula along the slow update segment and the conditional mean
+assumption give
+\[
+ \E[V(W_k)-V(U_k)\mid\cF_k]-h_k\cL_kV(U_k)\le d_k.
+\]
+The reset is an exact identity, not a small-step approximation; therefore
+\[
+ \E[V(U_{k+1})-V(U_k)\mid\cF_k]
+ \le h_k\cL_kV(U_k)+d_k+j_k.
+\]
+The discount identity $\lambda_k\omega_k=1-p_k$ yields
+\[
+ \omega_k(\cL_kV(U_k)+\Phi(U_k))
+ =-(1-p_k)F(U_k)+\omega_k\mathfrak g_k(U_k)-s_k.
+\]
+Adding $h_k\Phi(U_k)$ to the previous estimate, using $V=F-B$,
+and applying \eqref{eq:reserve}, gives the one-step inequality
+\[
+ \E[F(U_{k+1})\mid\cF_k]+h_k\Phi(U_k)
+ \le p_kF(U_k)+\omega_k\mathfrak g_k(U_k)
+    +\E[B(U_{k+1})-B(U_k)\mid\cF_k]+j_k+e_k.
+\]
+Multiply this by $R_{k+1,n}$, condition on $\cF_m$, and sum.
+Since $R_{k+1,n}p_k=R_{k,n}$, energy terms telescope exactly.
+The tower property and finite-prefix integrability justify all operations.
+\end{proof}
+
+\begin{remark}[Meaning and scope]
+When $\mathsf J_k$ is the identity, $j_k=0$ and this is the local-generator
+route of the original compensated theorem applied to the slow coordinate.
+The new feature is that $\mathsf J_k$ can implement a nonsmooth max,
+an adaptive metric change, or a fixed-memory reset without expanding those
+operations in the SDE time step. However, $j_k$ is an exact reset debit:
+calling it $O(h_k^2)$ without an independent proof would invalidate a rate.
+The theorem is an SDE-generator-to-discrete-envelope result; it is not a
+whole-window two-sided weak-semigroup approximation.
+\end{remark}
+
+\section{Monotone diagonal metrics: an exact same-sample correction}
+Suppose a positive, nondecreasing, predictable diagonal $D_k$ is reset to
+$D_{k+1}$ using the current sample, and the actual update is
+\[
+ X_{k+1,i}=X_{k,i}-h_k\frac{P_{k+1,i}}{D_{k+1,i}},
+ \qquad D_{k+1,i}\ge D_{k,i}\ge\delta_i>0.
+\]
+The virtual old-metric move is $X^\circ_{k+1,i}=X_{k,i}-h_kP_{k+1,i}/D_{k,i}$.
+The exact position correction is
+\begin{equation}\label{eq:position-correction}
+ X_{k+1,i}-X^\circ_{k+1,i}
+ =h_kP_{k+1,i}\left(\frac1{D_{k,i}}-\frac1{D_{k+1,i}}\right).
+\end{equation}
+\begin{lemma}[Pathwise total reset correction]\label{lem:monotone}
+If $|P_{k+1,i}|\le L_i$ and $h_k\le h_{\max}$, then pathwise
+\begin{equation}\label{eq:telescoping}
+ \sum_{k=0}^{N-1}|X_{k+1,i}-X^\circ_{k+1,i}|
+ \le h_{\max}L_i\left(\frac1{D_{0,i}}-\frac1{D_{N,i}}\right)
+ \le\frac{h_{\max}L_i}{\delta_i}.
+\end{equation}
+There is no independence assumption and no smoothness assumption on the
+metric update, including a coordinatewise maximum.
+\end{lemma}
+\begin{proof}
+Both reciprocal differences in \eqref{eq:position-correction} are
+nonnegative because $D_{k+1,i}\ge D_{k,i}>0$. Bound the numerator by
+$L_i$, replace $h_k$ by $h_{\max}$, and telescope the reciprocals.
+\end{proof}
+This is a sum of \emph{local position corrections}; it does not imply
+closeness of two globally evolving algorithm trajectories without an
+additional stability estimate. It also does not, by itself, bound the
+energy/reset debit $j_k$ when $D_xV$ or metric-dependent terms can grow.
+
+\section{Restricted no-momentum calibration}
+Assume $f$ is differentiable convex with minimizer $x^\star$, and
+$\E[G_{k+1}\mid\cF_k]=m(X_k)=\nabla f(X_k)$, with
+$\E[G_{k+1,i}^2\mid\cF_k]=a_i(X_k)$ and
+$|G_{k+1,i}|\le L_i$ almost surely. Assume globally defined, suitably
+regular mean/covariance functions and a well-posed frozen SDE. Suppose
+$D_{k+1,i}\ge D_{k,i}\ge\delta_i>0$, and the actual no-momentum update is
+\begin{equation}\label{eq:actual}
+ X_{k+1,i}=X_{k,i}-h_kG_{k+1,i}/D_{k+1,i}.
+\end{equation}
+For this calibration only, impose a uniform \emph{pathwise bounded-iterate}
+condition $|X_{k,i}-x_i^\star|\le M_i$ for all $k$; this is an additional
+assumption, not established for unrestricted stochastic iterates.
+Set $H_{k+1,i}=-G_{k+1,i}/D_{k,i}$ for the virtual step,
+$F(x,D)=\frac12\sum_iD_i(x_i-x_i^\star)^2$,
+$\Phi(x,D)=(x-x^\star)\cdot\nabla f(x)$, and
+\[
+ R_i=M_i+h_{\max}L_i/\delta_i,\quad
+ K_i=\frac{R_i^2}{2}+\frac{h_{\max}L_iR_i}{\delta_i}
+             +\frac{h_{\max}^2L_i^2}{2\delta_i^2},\quad
+ B(D)=\sum_iK_iD_i,\quad V=F-B.
+\]
+The old-metric frozen SDE has drift $b=-D^{-1}m$ and covariance
+$A=D^{-1}\Sigma D^{-1}$ in $x$ only. Its generator is
+\begin{equation}\label{eq:calib-generator}
+ \cL_k V(x,D)=-\Phi(x,D)+\frac{h_k}{2}\sum_i\frac{\Sigma_{ii}(x)}{D_i}
+ \le-\Phi(x,D)+\mathfrak g_k(x,D),\quad
+ \mathfrak g_k(x,D)=\frac{h_k}{2}\sum_i\frac{a_i(x)}{D_i}.
+\end{equation}
+The quadratic $x$-potential has vanishing third derivative and the
+conditional virtual Euler/SDE defect is exactly
+$\frac{h_k^2}{2}\sum_i m_i(X_k)^2/D_{k,i}$.
+The SDE generator slack of \eqref{eq:calib-generator}, multiplied by $h_k$,
+\emph{equals} that defect, so \eqref{eq:reserve} holds with $e_k=0$.
+
+For the reset, write $\Delta_i=D_{k+1,i}-D_{k,i}\ge0$, and
+$e_i^\circ=X^\circ_{k+1,i}-x_i^\star$. From
+\eqref{eq:position-correction}, the exact weighted energy change is
+\begin{equation}\label{eq:reset-identity}
+ F_i(X_{k+1},D_{k+1})-F_i(X^\circ_{k+1},D_k)
+ =\Delta_i\left(\frac{(e_i^\circ)^2}{2}
+        +\frac{h_kG_{k+1,i}e_i^\circ}{D_{k,i}}
+        +\frac{h_k^2G_{k+1,i}^2}{2D_{k,i}^2}
+                      \frac{\Delta_i}{D_{k+1,i}}\right).
+\end{equation}
+The pathwise iterate condition implies $|e_i^\circ|\le R_i$, while
+$0\le\Delta_i/D_{k+1,i}\le1$. Thus the right side is at most $K_i\Delta_i$.
+Consequently $V(U_{k+1})-V(W_k)\le0$ pathwise, and $j_k\le0$.
+Theorem~\ref{thm:split}, with $\lambda_k=0$, now gives the
+\emph{restricted, genuine generator-transfer calibration}
+\begin{align}\label{eq:calibration-bound}
+ &\E F(X_N,D_N)+\sum_{k<N}h_k\E[f(X_k)-f(x^\star)]\notag\\
+ &\quad\le \E F(X_0,D_0)+\sum_i K_i\E(D_{N,i}-D_{0,i})
+    +\frac12\sum_{k<N}h_k^2\E\sum_i\frac{a_i(X_k)}{D_{k,i}}.
+\end{align}
+The positive $F(X_N,D_N)$ can be dropped, and weighted Jensen controls
+$f(\sum h_kX_k/\sum h_k)$. No unconditional convergence claim follows
+without verifying the bounded-iterate condition or replacing it by a
+closed energy/metric-budget estimate.
+
+\paragraph{Directly preconditioned AdaGrad check.}
+For $D_{0,i}=\delta_i$ and $D_{k+1,i}=\sqrt{D_{k,i}^2+G_{k+1,i}^2}$, put
+$Q_i=\sqrt{1+L_i^2/\delta_i^2}$. Pathwise,
+\[
+ \sum_{k<N}\frac{G_{k+1,i}^2}{D_{k,i}}
+ =\sum_{k<N}(D_{k+1,i}-D_{k,i})
+      \left(1+\frac{D_{k+1,i}}{D_{k,i}}\right)
+ \le(1+Q_i)(D_{N,i}-D_{0,i}).
+\]
+With constant $h_k=\eta$, \eqref{eq:calibration-bound} therefore yields
+\begin{equation}\label{eq:adagrad-bound}
+ \E[f(\overline X_N)-f(x^\star)]
+ \le\frac{\E F(X_0,D_0)+\sum_i
+ [K_i+\eta^2(1+Q_i)/2]\E(D_{N,i}-D_{0,i})}{\eta N},
+ \quad \overline X_N=\frac1N\sum_{k<N}X_k.
+\end{equation}
+Since $D_{N,i}\le\sqrt{\delta_i^2+NL_i^2}$, this is $O(N^{-1/2})$
+under the stated bounded-iterate hypothesis.
+
+\paragraph{AMSGrad-type no-momentum check.}
+If $D_{k,i}=\sqrt{\widehat v_{k,i}}+\varepsilon$ where
+$v_{k+1,i}=\beta_2v_{k,i}+(1-\beta_2)G_{k+1,i}^2$ and
+$\widehat v_{k+1,i}=\max\{\widehat v_{k,i},v_{k+1,i}\}$,
+$0\le\beta_2<1$, $\varepsilon>0$,
+and $\widehat v_0,v_0$ are bounded nonnegative, then $D_{k,i}$ is
+positive, nondecreasing, and uniformly bounded under $|G_i|\le L_i$.
+For $h_k=\eta/\sqrt{k+1}$,
+\[
+\sum_{k<N}h_k^2\E\frac{a_i(X_k)}{D_{k,i}}
+\le \frac{\eta^2 L_i^2}{\delta_i}(1+\log N).
+\]
+Thus \eqref{eq:calibration-bound} implies a bound of order
+$O((1+\log N)/\sqrt N)$ for the weighted average
+$\sum h_kX_k/\sum h_k$, under the bounded-iterate hypothesis.
+This is only a restricted calibration for the \emph{explicitly displayed}
+no-momentum update; comparison with published AMSGrad formulations and
+assumptions has not yet been completed.
+
+\section{Unresolved Stage 2 obligations}
+\begin{enumerate}
+\item Remove or derive the pathwise bounded-iterate hypothesis for standard
+      primal AdaGrad and no-momentum AMSGrad, rather than silently imposing a
+      projected or modified algorithm.
+\item Handle state-dependent forcing in the rigorous SDE envelope if a
+      \emph{whole-window} continuous-versus-discrete comparison is desired.
+      The present result is a generator-transfer envelope, not two-sided weak
+      semigroup approximation.
+\item For fixed-momentum AMSGrad, the virtual numerator can use the true
+      $m_{k+1}=\beta_1m_k+(1-\beta_1)G_{k+1}$, but the associated frozen
+      SDE drift is then generally not instantaneously descending. The
+      $O(1)$ momentum reset and its kinetic budget require a separate proof.
+\item Check exact primary-source AdaGrad/AMSGrad conventions and rates;
+      no generality or optimality claim is made at this checkpoint.
+\item Independently audit the new reset identity, generator-reserve
+      calculation, and every application assumption before promoting this
+      note into the final V9 core theorem.
+\end{enumerate}
+\end{document}

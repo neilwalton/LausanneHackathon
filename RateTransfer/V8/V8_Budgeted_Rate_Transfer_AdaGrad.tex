@@ -1,0 +1,825 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm,headheight=17pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools,mathrsfs,bm}
+\usepackage{booktabs,enumitem,array}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,urlcolor=blue!45!black]{hyperref}
+\usepackage{fancyhdr}
+\hypersetup{pdftitle={A calculus of budgeted rate transfer: AdaGrad via V8},pdfauthor={SDE--SGD research analysis}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\E}{\mathbb E}
+\newcommand{\En}{\mathbb E_n}
+\newcommand{\Em}{\mathbb E_m}
+\newcommand{\F}{\mathcal F}
+\newcommand{\Lop}{\mathcal L}
+\newcommand{\R}{\mathbb R}
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\abs}[1]{\left|#1\right|}
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\D}{\mathrm D}
+\newcommand{\Gam}{\Gamma}
+\newcommand{\cR}{\mathscr R}
+\newcommand{\cC}{\mathscr C}
+\newcommand{\cT}{\mathscr T}
+\newcommand{\cW}{\mathscr W}
+\newcommand{\cE}{\mathscr E}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\footnotesize SDE--SGD / V8 transfer calculus}
+\fancyhead[R]{\footnotesize Revised working note --- 28 October 2026}
+\fancyfoot[C]{\thepage}
+\setlength{\parskip}{3pt}
+\title{\bfseries A Calculus of Budgeted Rate Transfer\\[2mm]
+\large Lyapunov identities, finite-window weak comparison,\\ and the coordinate-adaptive AdaGrad rate}
+\author{SDE--SGD project --- rigorous research working note}
+\date{28 October 2026}
+\begin{document}
+\emergencystretch=2em
+\maketitle
+\begin{abstract}
+The purpose of an SDE-based stochastic-approximation theory is to derive rates by \emph{reusable calculus}, not by proving a bespoke discrete Lyapunov recurrence for each algorithm. We formulate a budgeted extension of V8's main rate-transfer architecture whose inputs are an SDE certificate, a mixed finite-window comparison, and an increasing error budget. The extension admits signed SDE certificates $V=F-B$ with $F\ge0$ and permits an adapted, possibly path-dependent, comparison budget. Its key verification rules are It\^o's generator chain and product calculus, an exact discrete It\^o--Taylor weak-defect identity, a reserve-quadrature identity, and a concave-budget charging principle. These rules are independent of any optimization algorithm.
+
+As a worked application, an unnormalised diagonal \emph{dual-averaging} AdaGrad recursion admits a certificate obtained by cancelling the SDE diffusion curvature with a square-root accumulator potential. A weighted weak comparison is charged directly to increments of the same square-root geometry. The resulting bound retains the realised coordinatewise accumulated gradient squares \emph{inside an expectation}, without a logarithmic remainder, and has worst-case order $N^{-1/2}$. The assumptions include globally smooth bounded gradient-moment coefficients, bounded sample gradients, a coordinatewise strictly positive but arbitrarily small second-moment floor, and bounded normalized iterates; the last is checked for an explicit non-strongly-convex example. The SDE used for AdaGrad is an \emph{admissible auxiliary weak model}, not V8's unchanged covariance-matched augmented diffusion. We distinguish a genuine SDE--SA rate transfer from claims that restarting over finite windows is indispensable in this particular example.
+\end{abstract}
+\noindent\textbf{Proof status.} The algebraic and probabilistic claims below are argued under explicit assumptions. This is a proposed \emph{extension} of the existing V8 rate-transfer theorem, not an application of V8's unchanged primitive main theorem. It is not independently peer reviewed or formally verified.
+\tableofcontents
+
+\section{The proof architecture: a calculus, not separate algorithmic proofs}\label{sec:goal}
+Our starting point is the V8 paper \texttt{V8/main.tex}: a stochastic approximation is compared to a restarted SDE over fixed diffusion-time windows; an SDE Lyapunov inequality, a mixed endpoint-and-running-cost comparison, and a restart argument produce the rate. A successful extension should preserve that architecture while permitting the error to scale with an \emph{adaptive observable} rather than with a uniform moment of the entire augmented state.
+
+We therefore separate five logically different operations. The \emph{certificate calculus} constructs a test $V$ and a nonnegative running cost $\Phi$ using the SDE generator. The \emph{weak-defect calculus} evaluates the difference between the algorithm and the SDE without deriving a discrete convergence rate. The \emph{charging calculus} pays that difference with a monotone adaptive budget. V8's \emph{finite-window/restart calculus} composes the local inequalities, and a final \emph{rate-reading rule} converts cumulative $\Phi$ into the desired performance criterion. No object in the first four operations needs to be an optimization objective.
+
+The minimal proof interface is
+\begin{equation}\label{eq:interface}
+\boxed{\begin{gathered}
+  V=F-B,\quad F,B,\Phi\ge0,\quad
+  \Lop V\le-\lambda V-\Phi+g,\\
+  \text{mixed SA--SDE weak defect on a window}
+       \ \le\ \text{increment of an increasing budget } A.
+\end{gathered}}
+\end{equation}
+This is a \emph{calculus interface}: the geometry of an algorithm enters through $V$, the state coefficients, and a scalar budget-charging inequality. The general transfer theorem knows nothing about the algorithm's update formula.
+
+\paragraph{An important limitation of the demonstration.}
+For the AdaGrad application below, we establish the comparison already on individual steps. Consequently its finite-window inequalities telescope without any nontrivial multiplicative loss. The SDE certificate and weighted weak comparison are substantive; the block-restart algebra is simple when $\lambda=0$. We do not claim that this example proves fixed-window restarting is essential. The value of the framework is that it also accepts \emph{direct} fixed-window comparisons when a one-step estimate is unavailable.
+
+\section{It\^o and discrete It\^o calculus for constructing certificates}\label{sec:calculus}
+Let an auxiliary SDE on an admissible domain $\mathcal O\subseteq\R^d$ be
+\[
+ \dd \widehat U_t=b(t,\widehat U_t)\dd t+S(t,\widehat U_t)\dd W_t,
+ \qquad A(t,u)=S(t,u)S(t,u)^\top.
+\]
+Its time-dependent generator and carr\'e du champ are
+\begin{equation}\label{eq:generator}
+ \Lop_t v=b(t,u)^\top\nabla v+\tfrac12 A(t,u):\nabla^2v,
+ \qquad \Gam_t(v,w)=\nabla v^\top A(t,u)\nabla w.
+\end{equation}
+The colon denotes the Frobenius contraction; the generator is only used where all derivatives and the required stopped-It\^o integrability exist.
+
+\begin{proposition}[Generator construction and composition laws]\label{prop:genlaws}
+For $v,w\in C^2(\mathcal O)$ and $\psi\in C^2$ on the range of $v$,
+\begin{align}
+ \Lop_t(av+bw)&=a\Lop_tv+b\Lop_tw,\label{eq:linearity}\\
+ \Lop_t(vw)&=v\Lop_tw+w\Lop_tv+\Gam_t(v,w),\label{eq:product}\\
+ \Lop_t\psi(v)&=\psi'(v)\Lop_tv+
+       \tfrac12\psi''(v)\Gam_t(v,v).\label{eq:chain}
+\end{align}
+In particular, if $\Lop_tv=-\Phi-\Psi$ with $\Phi,\Psi\ge0$ and $\psi$ is nondecreasing and concave, then
+\[
+ \Lop_t\psi(v)=-\psi'(v)\Phi-\widetilde\Psi,
+ \quad
+ \widetilde\Psi:=\psi'(v)\Psi-\tfrac12\psi''(v)\Gam_t(v,v)\ge0.
+\]
+For a $C^2$ vector map $\Theta:\mathcal O\to\R^r$, the process $\Theta(\widehat U_t)$ has drift $\D\Theta\,b+\tfrac12 A:\D^2\Theta$ and diffusion $\D\Theta\,S$. Thus the same rules apply after state augmentation or change of coordinates. If a certificate is explicitly time dependent, replace $\Lop_t$ throughout by $\partial_t+\Lop_t$.
+\end{proposition}
+\begin{proof}
+Each identity is It\^o's formula, with the second-order cross term in the product identity equal to $\nabla v^\top A\nabla w$. For the transformed process apply It\^o's formula componentwise to $\Theta$. Concavity gives the sign of the last term in the displayed $\widetilde\Psi$.
+\end{proof}
+
+\begin{remark}[What nonlinear composition does and does not give]
+Equation~\eqref{eq:chain} constructs new \emph{SDE dissipation certificates} automatically, including power and logarithmic transforms when the signs and domains are suitable. It does \emph{not} by itself show that the transformed test has a nonnegative-energy-minus-budget decomposition or that its \emph{discrete weak defect} is chargeable. Those are separate, explicit verification obligations; there is no unconditional nonlinear transfer theorem hidden in the chain rule.
+\end{remark}
+
+For stochastic approximation, let $U_{k+1}=U_k+\alpha_kH_{k+1}$, with deterministic $\alpha_k>0$ and $\En H_{k+1}=b_k(U_k)$. On the $k$th interval choose a weak-model generator of the form
+\begin{equation}\label{eq:weakmodel}
+ \Lop_k v=b_k(u)^\top\nabla v+
+    \frac{\alpha_k}{2}K_k(u):\nabla^2v,
+ \qquad K_k(u)\succeq0.
+\end{equation}
+The conventional V8 choice is $K_k=\operatorname{Cov}(H_{k+1}\mid\F_k)$ when this is a state function. A different positive semidefinite $K_k$ is allowed in the \emph{extended} calculus only if its actual weak error is proved; covariance matching is not then asserted.
+
+\begin{proposition}[Exact discrete It\^o--Taylor defect]\label{prop:discreteito}
+For a $C^2$ test $v$ and each reachable $u=U_k$ whose update line segment is contained in $\mathcal O$, assume the displayed conditional expectations are finite. Then
+\begin{equation}\label{eq:discreteito}
+\boxed{\begin{aligned}
+ &\En[v(U_{k+1})-v(U_k)]-\alpha_k\Lop_kv(U_k)\\
+ &\quad=\alpha_k^2\bigg\{\En\!\int_0^1(1-\theta)
+   H_{k+1}^\top\nabla^2v(U_k+\theta\alpha_kH_{k+1})H_{k+1}\dd\theta
+ -\frac12 K_k(U_k):\nabla^2v(U_k)\bigg\}.
+\end{aligned}}
+\end{equation}
+For a vector-valued state map $\Theta$, the same formula applied to each component gives the exact discrete change-of-variables rule. For any nonnegative combination of tests, the signed defects combine linearly.
+\end{proposition}
+\begin{proof}
+Use the one-dimensional integral Taylor formula for $\theta\mapsto v(u+\theta\alpha_kH_{k+1})$, take the conditional expectation, and subtract \eqref{eq:weakmodel}. No martingale central-limit theorem, asymptotic expansion, or algorithm-specific regret inequality is used.
+\end{proof}
+
+
+\begin{proposition}[Change of weak-model diffusion: a gauge rule]\label{prop:gauge}
+Suppose the same conditional stochastic-approximation drift $b_k$ is modelled using either of two positive semidefinite diffusion matrices $K_k$ and $\widetilde K_k$ in \eqref{eq:weakmodel}. Then for any admissible $C^2$ test $v$,
+\begin{align}\label{eq:gauge}
+ (\widetilde\Lop_k-\Lop_k)v
+ &=\frac{\alpha_k}{2}(\widetilde K_k-K_k):\nabla^2v,\\
+ \mathfrak e_k^{\widetilde K}(v)-\mathfrak e_k^{K}(v)
+ &=-\frac{\alpha_k^2}{2}(\widetilde K_k-K_k):\nabla^2v.\notag
+\end{align}
+Thus selecting an auxiliary diffusion is a \emph{calculus operation}: any resulting curvature change must be accounted for both in the SDE certificate and in the weak-defect budget. The rule does not claim that two SDE transition semigroups coincide; their finite-time comparison must still be checked.
+\end{proposition}
+\begin{proof}
+Subtract the two generators with the same drift, then subtract their definitions of the discrete weak-generator defect. Both identities are exact.
+\end{proof}
+
+\begin{proposition}[Exact composition rules for the \emph{weak defect}]\label{prop:weakchain}
+Write
+\[
+ \mathfrak e_k(v):=\En[v(U_{k+1})-v(U_k)]-\alpha_k\Lop_kv(U_k),
+ \qquad \Delta_kv:=v(U_{k+1})-v(U_k).
+\]
+In the same notation as Proposition~\ref{prop:genlaws}, for any $C^2$ tests $v,w$,
+\begin{equation}\label{eq:weakproduct}
+\boxed{\mathfrak e_k(vw)=v(U_k)\mathfrak e_k(w)+w(U_k)\mathfrak e_k(v)
+ +\En[(\Delta_kv)(\Delta_kw)]-\alpha_k\Gam_k(v,w)(U_k).}
+\end{equation}
+For $\psi\in C^2$ on the values of $v$ along the update segment,
+\begin{equation}\label{eq:weakchain}
+\boxed{\begin{aligned}
+ \mathfrak e_k(\psi\circ v)
+ &=\psi'(v(U_k))\mathfrak e_k(v)\\
+ &\quad+\En\left[(\Delta_kv)^2
+     \int_0^1(1-\theta)\psi''(v(U_k)+\theta\Delta_kv)\dd\theta\right]\\
+ &\quad-\frac{\alpha_k}{2}\psi''(v(U_k))\Gam_k(v,v)(U_k).
+\end{aligned}}
+\end{equation}
+Thus \eqref{eq:product} and \eqref{eq:chain} have \emph{exact discrete weak-transfer analogues}. The last terms in \eqref{eq:weakproduct} and \eqref{eq:weakchain} are explicit quadratic-covariation mismatches; they cannot in general be discarded.
+\end{proposition}
+\begin{proof}
+The algebraic increment identity $\Delta(vw)=v\Delta w+w\Delta v+(\Delta v)(\Delta w)$ and the generator product rule prove \eqref{eq:weakproduct}. The exact scalar Taylor identity
+$\psi(a+z)-\psi(a)=\psi'(a)z+z^2\int_0^1(1-\theta)\psi''(a+\theta z)\dd\theta$
+and the generator chain rule prove \eqref{eq:weakchain}. Conditional expectations are taken only after these exact identities.
+\end{proof}
+
+\begin{corollary}[Nonlinear certificate composition with an error ledger]\label{cor:compose}
+Suppose $\Lop V=-\Phi-\Psi$ with $\Phi,\Psi\ge0$, and $\psi$ is nondecreasing and concave on the range of $V$. Then $V^\psi=\psi(V)$ has the SDE certificate
+\[
+ \Lop V^\psi=-\underbrace{\psi'(V)\Phi}_{\Phi^\psi}
+       -\underbrace{\left(\psi'(V)\Psi-\tfrac12\psi''(V)\Gam(V,V)\right)}_{\Psi^\psi\ge0}.
+\]
+If the original \emph{weak-generator} defect satisfies $\mathfrak e_k(V)\le\En\Delta A_k$ for an adapted increasing $A$, define the predictable curvature mismatch
+\[
+ K_k^\psi:=\En\left[(\Delta_kV)^2\int_0^1(1-\theta)
+        \psi''(V(U_k)+\theta\Delta_kV)\dd\theta\right]
+     -\frac{\alpha_k}{2}\psi''(V(U_k))\Gam_k(V,V)(U_k).
+\]
+Then the new adapted ledger with increments
+\[
+ \Delta\widetilde A_k=\psi'(V(U_k))\Delta A_k+(K_k^\psi)_+
+\]
+is nondecreasing and satisfies $\mathfrak e_k(V^\psi)\le\En\Delta\widetilde A_k$. To invoke the mixed rate-transfer theorem one additionally verifies the reserve-quadrature bound for $\Psi^\psi$ and a decomposition $V^\psi=F^\psi-B^\psi$ with the required nonnegative, monotone components. The nonlinear \emph{calculation and error-ledger update} are thus universal; the stated extra hypotheses are essential rather than implicit.
+\end{corollary}
+\begin{proof}
+The SDE certificate is the concave chain identity \eqref{eq:chain}. Equation~\eqref{eq:weakchain} writes $\mathfrak e_k(V^\psi)=\psi'(V(U_k))\mathfrak e_k(V)+K_k^\psi$.
+Because $\psi'\ge0$ is $\F_k$-measurable and $\Delta A_k\ge0$, the first term is bounded by $\En[\psi'(V(U_k))\Delta A_k]$. The second is at most its positive part, which is $\F_k$-measurable. Thus $\Delta\widetilde A_k\ge0$ and the asserted weak-defect bound holds. The additional mixed comparison and budget decomposition requirements are explicitly retained.
+\end{proof}
+
+\begin{remark}[Certificate synthesis rather than guessing]
+The product and chain laws reveal which curvature terms a diffusion creates; one can then \emph{solve for a corrective budget} $B$ whose generator cancels the unwanted positive drift. This is the mechanism behind the AdaGrad square-root term below. The exact discrete identity \eqref{eq:discreteito} is the common second step for other state augmentations, momentum states, variable metrics, and non-optimization running costs.
+\end{remark}
+
+\section{The budgeted V8 rate-transfer theorem}\label{sec:transfer}
+Let $t_0=0$, $t_n=\sum_{k<n}\alpha_k\to\infty$, and let $P_{s,t}$ be the evolution family of a nonexplosive, restarted, possibly time-inhomogeneous SDE on its admissible state domain. Fix deterministic $0\le\lambda(t)\le\bar\lambda$ and $g(t)\ge0$, both locally integrable, and define
+\begin{align}\label{eq:kernel}
+ R(s,t)&:=\exp\left(-\int_s^t\lambda(r)\dd r\right),&
+ G(s,t)&:=\int_s^tR(r,t)g(r)\dd r,\\
+ \cC_{s,t}^\lambda\Phi(u)
+ &:=\E_u\int_s^tR(r,t)\Phi(\widehat U_r)\dd r.&&\notag
+\end{align}
+Let $F,B\ge0$ be state functions, $V=F-B$ possibly signed, $\Phi\ge0$ a running cost, and $A_n$ an \emph{adapted increasing process}, $A_0=0$. Assume $B(U_{k+1})\ge B(U_k)$ a.s. No assumption that $A_n$ is a function of the current state is made.
+
+\begin{theorem}[Budgeted rate transfer: SDE to SA via V8 windows]\label{thm:budget}
+Suppose the following conditions hold.
+\begin{enumerate}[label=\textup{(T\arabic*)},leftmargin=13mm,itemsep=1pt]
+\item For each finite restarted-SDE horizon, the signed It\^o formula for $V$ has a true martingale term and integrable drift and endpoint, and
+\begin{equation}\label{eq:geninequality}
+ \Lop_tV(u)\le-\lambda(t)V(u)-\Phi(u)+g(t).
+\end{equation}
+\item On each step, with $\En=\E[\cdot\mid\F_k]$, the \emph{mixed weak defect} is charged by $A$:
+\begin{equation}\label{eq:localcharge}
+ \En V(U_{k+1})+\alpha_k\Phi(U_k)
+ -P_{t_k,t_{k+1}}V(U_k)-\cC_{t_k,t_{k+1}}^\lambda\Phi(U_k)
+ \le\En(A_{k+1}-A_k).
+\end{equation}
+\item All terms in the inequalities below have finite expectations at each finite index; in particular, $\E F(U_k),\E B(U_k),\E A_k$ and $\E\Phi(U_k)$ are finite.
+\end{enumerate}
+Then, for all $N\ge1$, writing $R_{k,N}=R(t_k,t_N)$,
+\begin{align}\label{eq:mainbudget}
+ \E F(U_N)+\sum_{k<N}\alpha_kR_{k+1,N}\E\Phi(U_k)
+ &\le R_{0,N}\E F(U_0)+G(0,t_N)\notag\\
+ &\quad+\E[B(U_N)-R_{0,N}B(U_0)]
+ +\sum_{k<N}R_{k+1,N}\E(A_{k+1}-A_k).
+\end{align}
+In particular, for $\lambda=g=0$,
+\begin{equation}\label{eq:budgetsimple}
+ \boxed{\E F(U_N)+\sum_{k<N}\alpha_k\E\Phi(U_k)
+ \le\E F(U_0)+\E[B(U_N)-B(U_0)]+\E A_N.}
+\end{equation}
+The same conclusion holds when, instead of (T2), the \emph{resulting finite-window envelope} \eqref{eq:window} is proved directly on every V8 restart window. Thus one-step verification is a sufficient route, not a defining requirement of the theorem.
+\end{theorem}
+\begin{proof}
+The true-martingale It\^o formula and the integrating factor give the \emph{signed} SDE envelope
+\begin{equation}\label{eq:sdeenvelope}
+ P_{s,t}V(u)+\cC_{s,t}^\lambda\Phi(u)
+ \le R(s,t)V(u)+G(s,t).
+\end{equation}
+This is the usual V8 generator-to-semigroup calculus, with integrability replacing the nonnegative-test Fatou argument. Combine \eqref{eq:sdeenvelope} with \eqref{eq:localcharge}, set $r_k=R(t_k,t_{k+1})$, and write $\Delta A_k=A_{k+1}-A_k$:
+\[
+ \En V(U_{k+1})+\alpha_k\Phi(U_k)
+ \le r_kV(U_k)+G(t_k,t_{k+1})+\En\Delta A_k.
+\]
+Substitute $V=F-B$ to obtain the \emph{nonnegative-energy} step inequality
+\begin{equation}\label{eq:Fstep}
+ \En F(U_{k+1})+\alpha_k\Phi(U_k)
+ \le r_k F(U_k)+G(t_k,t_{k+1})
+ +\En[B(U_{k+1})-r_k B(U_k)+\Delta A_k].
+\end{equation}
+Both budget terms are nonnegative. Fix a diffusion window length $T>0$, and V8 restart indices $m_{j+1}=\min\{n>m_j:t_n-t_{m_j}\ge T\}$. Repeatedly condition \eqref{eq:Fstep} on $\F_m$ for $m\le n\le m_{j+1}$, multiply the $k$th inequality by $R(t_{k+1},t_n)$, and use kernel composition. The resulting exact \emph{finite-window envelope} is
+\begin{align}\label{eq:window}
+ \Em\left[F(U_n)+\sum_{k=m}^{n-1}\alpha_kR(t_{k+1},t_n)\Phi(U_k)\right]
+ &\le R(t_m,t_n)F(U_m)+G(t_m,t_n)\notag\\
+ &\quad+\Em[B(U_n)-R(t_m,t_n)B(U_m)]\notag\\
+ &\quad+\Em\sum_{k=m}^{n-1}R(t_{k+1},t_n)\Delta A_k.
+\end{align}
+Taking ordinary expectations, define $u_n=\E F(U_n)\ge0$, $f_n=\E\Phi(U_n)\ge0$, and the nonnegative deterministic residual
+\[
+ r_{m,n}=\E[B(U_n)-R(t_m,t_n)B(U_m)]
+ +\sum_{k=m}^{n-1}R(t_{k+1},t_n)\E\Delta A_k.
+\]
+These are \emph{precisely} the inputs of V8 Proposition \texttt{prop:v8-mixed-block-residual-transfer} with multiplicative defect $\epsilon_m=0$. Its block-restart conclusion applies. The residuals compose with no loss because, for $m\le \ell\le n$,
+\[
+ B_n-R(t_m,t_n)B_m
+ =[B_n-R(t_\ell,t_n)B_\ell]+R(t_\ell,t_n)[B_\ell-R(t_m,t_\ell)B_m],
+\]
+where $B_j=B(U_j)$, and the weighted $\Delta A$ sum has the analogous identity. Together with kernel composition for $G$, this gives \eqref{eq:mainbudget}. Setting $\lambda=g=0$ gives \eqref{eq:budgetsimple}. If \eqref{eq:window} is assumed directly, start the argument at the V8 proposition instead.
+\end{proof}
+
+
+\begin{proposition}[Backward mixed Duhamel calculus on a genuine finite window]\label{prop:backward}
+Fix a restart index $m$ and endpoint $m\le n\le N_T(m)$, where $N_T(m)$ is V8's fixed diffusion-time endpoint. For $m\le k\le n$, define the \emph{backward cost-to-go test}
+\begin{equation}\label{eq:backward}
+ H_{k,n}(u):=P_{t_k,t_n}V(u)
+     +\int_{t_k}^{t_n}R(r,t_n)P_{t_k,r}\Phi(u)\dd r,
+ \qquad H_{n,n}=V.
+\end{equation}
+Assume these tests and their conditional SA evaluations are integrable. Put
+\begin{align}\label{eq:backwarddefect}
+ \mathfrak J_{k,n}:={}&\En H_{k+1,n}(U_{k+1})
+             -P_{t_k,t_{k+1}}H_{k+1,n}(U_k)\notag\\
+ &+\alpha_kR(t_{k+1},t_n)\Phi(U_k)
+       -\int_{t_k}^{t_{k+1}}R(r,t_n)P_{t_k,r}\Phi(U_k)\dd r.
+\end{align}
+Then the following \emph{finite-window comparison identity} is exact:
+\begin{equation}\label{eq:duhamel}
+\boxed{\begin{aligned}
+ &\Em\left[V(U_n)+\sum_{k=m}^{n-1}
+          \alpha_kR(t_{k+1},t_n)\Phi(U_k)\right]
+       -H_{m,n}(U_m)\\
+ &\hspace{32mm}=\sum_{k=m}^{n-1}\Em\mathfrak J_{k,n}.
+\end{aligned}}
+\end{equation}
+If on every required V8 restart window
+\begin{equation}\label{eq:backwardcharge}
+ \mathfrak J_{k,n}\le R(t_{k+1},t_n)\En\Delta A_k,
+ \quad m\le k<n\le N_T(m),
+\end{equation}
+then the full finite-window envelope \eqref{eq:window} holds, without assuming any one-step mixed estimate involving $V$ itself. In particular Theorem~\ref{thm:budget} applies. This is the genuinely finite-window path: one can use V8's backward-semigroup derivative estimates to control the \emph{single} family of tests $H_{k,n}$, and subsequently invoke the same budgeted transfer theorem.
+\end{proposition}
+\begin{proof}
+The semigroup composition identity gives
+\[
+ H_{k,n}=P_{t_k,t_{k+1}}H_{k+1,n}
+   +\int_{t_k}^{t_{k+1}}R(r,t_n)P_{t_k,r}\Phi\dd r.
+\]
+Since $H_{n,n}=V$, telescope the increments
+$H_{k+1,n}(U_{k+1})-H_{k,n}(U_k)$ from $m$ to $n$, condition first on $\F_k$ and then on $\F_m$, and add the discrete cost sum. The result is \eqref{eq:duhamel}. Under \eqref{eq:backwardcharge}, its right side is at most
+$\Em\sum_{k=m}^{n-1}R(t_{k+1},t_n)\Delta A_k$.
+The signed SDE envelope \eqref{eq:sdeenvelope} gives
+$H_{m,n}(U_m)\le R(t_m,t_n)V(U_m)+G(t_m,t_n)$.
+Substitute $V=F-B$ and rearrange to obtain \eqref{eq:window}. The budgeted theorem's block argument then applies unchanged.
+\end{proof}
+
+\begin{remark}[Discounted and genuinely finite-window variants]
+The theorem is stated using the primitive step comparison because it is directly verified for AdaGrad. More generally, the fixed-window inequality \eqref{eq:window} can carry an extra $\epsilon_mF(U_m)$ as in V8. When $\sum_j \epsilon_{m_j}/R(t_{m_j},t_{m_{j+1}})<\infty$, V8's \emph{same} block proposition gives the bound with its standard factor $C_\epsilon$. This is the route for comparisons available only over fixed diffusion-time windows, and it requires no algorithm-specific telescoping argument.
+\end{remark}
+
+\begin{corollary}[The original V8 primitive estimate is a special case]\label{cor:v8}
+Suppose $V\ge0$ and the original V8 primitive hypotheses give the one-step mixed comparison
+$\mathfrak d_k(V,\Phi)\le C\alpha_k^2\langle U_k\rangle^p$. Take $F=V$, $B=0$ and the adapted \emph{error ledger}
+\[
+ A_N=C\sum_{k<N}\alpha_k^2\langle U_k\rangle^p.
+\]
+Then \eqref{eq:mainbudget} gives V8's rate-transfer bound with its error retained as the state-weighted sum. Under V8's uniform moment hypothesis $\sup_k\E\langle U_k\rangle^p=M_p<\infty$, the remainder is at most
+$CM_p\sum_{k<N}\alpha_k^2R(t_{k+1},t_N)$. For V8's piecewise-constant $\alpha(s)$, the bound $0\le\lambda\le\bar\lambda$ gives
+\[
+ \sum_{k<N}\alpha_k^2R(t_{k+1},t_N)
+ \le e^{\bar\lambda\alpha_{\max}}
+     \int_0^{t_N}R(s,t_N)\alpha(s)\dd s.
+\]
+The fixed factor can be absorbed in V8's transfer constant; for $\lambda=0$ the two quantities are equal. No hypothesis has been weakened in claiming this special case; this corollary is a relation between the \emph{theorem mechanisms}, not an application of V8's unchanged primitive hypotheses to AdaGrad.
+\end{corollary}
+
+\begin{corollary}[Rate-reading rule]\label{cor:read}
+Assume $\lambda=g=0$, $\Phi(U_k)\ge\mathsf{gap}(X_k)\ge0$, and $\alpha_k\equiv h>0$. If $\mathsf{gap}(x)=f(x)-f(x^*)$ for convex $f$ and $\bar X_N=N^{-1}\sum_{k<N}X_k$, then
+\[
+ \E[f(\bar X_N)-f(x^*)]
+ \le\frac{\E F(U_0)+\E[B(U_N)-B(U_0)]+\E A_N}{Nh}.
+\]
+In particular, \emph{adaptive} convergence is governed by the growth of the terminal budgets, even if the deterministic \emph{augmented-state step size} $h$ does not decrease with $k$.
+\end{corollary}
+\begin{proof}
+Discard $F(U_N)\ge0$ from \eqref{eq:budgetsimple}, use the gap lower bound, convexity and Jensen's inequality.
+\end{proof}
+
+\section{Universal weak-error and budget-charging rules}\label{sec:verification}
+A useful rate-transfer theory should not require a new proof of a \emph{discrete convergence theorem} for each algorithm. In place of that, the following two lemmas say precisely how to check the input \eqref{eq:localcharge} by applying calculus to a chosen certificate. The bounds on derivatives or moment weights remain model-dependent; the conclusion and proof mechanism do not.
+
+\begin{lemma}[Reserve-cancellation, a mixed semigroup identity]\label{lem:reserve}
+Let $\Lop$ be autonomous on one step of length $h$, and suppose $V,\Phi,\Psi$ have the regularity and finite-horizon integrability needed for Dynkin's formula, with
+\begin{equation}\label{eq:reserveeq}
+ \Lop V=-\Phi-\Psi,\qquad \Phi,\Psi\ge0.
+\end{equation}
+At a reachable SA state $u=U_k$, define the \emph{mixed weak defect}
+\[
+ \mathfrak d_k(V,\Phi)
+ :=\En V(U_{k+1})+h\Phi(u)-P_hV(u)-\int_0^hP_s\Phi(u)\dd s.
+\]
+Then the following is an \emph{exact identity}:
+\begin{equation}\label{eq:defectidentity}
+\boxed{\begin{aligned}
+ \mathfrak d_k(V,\Phi)
+ &=\underbrace{\big[\En(V(U_{k+1})-V(u))-h\Lop V(u)\big]}_{\text{discrete It\^o / weak-generator defect}}\\
+ &\quad+\underbrace{\left[\int_0^hP_s\Psi(u)\dd s-h\Psi(u)\right]}_{\text{continuous It\^o / reserve-quadrature defect}}.
+\end{aligned}}
+\end{equation}
+If $\Psi$ is in the generator domain and stopped Dynkin can be removed by integrability, the second defect equals
+\begin{equation}\label{eq:quadratureidentity}
+ \int_0^hP_s\Psi(u)\dd s-h\Psi(u)
+ =\int_0^h(h-s)P_s(\Lop\Psi)(u)\dd s.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Dynkin's formula applied to \eqref{eq:reserveeq} yields
+$P_hV+\int_0^hP_s\Phi=V-\int_0^hP_s\Psi$.
+Subtract this from the definition of $\mathfrak d_k$, and add and subtract $h\Lop V=-h\Phi-h\Psi$. The second identity follows by integrating $P_s\Psi-\Psi=\int_0^sP_r\Lop\Psi\dd r$ and interchanging the two integrals. The interchange follows from the stated integrability, not merely from formal manipulation of generators.
+\end{proof}
+
+\begin{proposition}[A general weighted primitive transfer criterion]\label{prop:primitive}
+Assume Lemma~\ref{lem:reserve}. Let $w_i:\mathcal O\to[0,\infty)$ be predictable at $U_k$ and $c_i,q_i\ge0$ constants independent of $k$, such that on each reachable state
+\begin{align}
+ \abs{\En\Delta V_k-h\Lop V(U_k)}
+   &\le h^2\sum_i c_iw_i(U_k),\label{eq:primitive1}\\
+ \sup_{0\le s\le h}P_s\abs{\Lop\Psi}(U_k)
+   &\le 2\sum_i q_iw_i(U_k).\label{eq:primitive2}
+\end{align}
+Then
+\begin{equation}\label{eq:primitiveconclusion}
+ \mathfrak d_k(V,\Phi)\le h^2\sum_i(c_i+q_i)w_i(U_k).
+\end{equation}
+If an adapted nondecreasing $A_n$ satisfies
+\begin{equation}\label{eq:chargeinterface}
+ h^2\sum_i(c_i+q_i)w_i(U_k)\le\En(A_{k+1}-A_k),
+\end{equation}
+then the budgeted rate-transfer theorem applies. Both steps are stable under nonnegative linear combinations of certificates and under sums of independent error ledgers; no separate convergence-rate argument is required.
+\end{proposition}
+\begin{proof}
+Bound the two terms of \eqref{eq:defectidentity} using \eqref{eq:primitive1}, \eqref{eq:quadratureidentity} and \eqref{eq:primitive2}; the integral $\int_0^h(h-s)\dd s=h^2/2$ yields \eqref{eq:primitiveconclusion}. Equation~\eqref{eq:chargeinterface} is precisely \eqref{eq:localcharge}. Linearity follows from the linearity of the generator, the semigroup in its test argument, and conditional expectation. The resulting nonnegative reserves and budgets also sum.
+\end{proof}
+
+\begin{lemma}[Concave accumulator charging calculus]\label{lem:concave}
+Let $z_{k+1}=z_k+\Delta_k$ with $\Delta_k\ge0$, $\En\Delta_k=\alpha_k a_k$, and let $\chi$ be differentiable, nondecreasing and concave. Then, whenever $0\le\Delta_k\le M_k$ with deterministic or predictable $M_k$,
+\begin{equation}\label{eq:concavecharge}
+ \En[\chi(z_{k+1})-\chi(z_k)]
+ \ge \chi'(z_k+M_k)\,\alpha_k a_k.
+\end{equation}
+For $\chi(z)=\sqrt z$, $\Delta_k=hG_{k+1}^2$, $\abs{G_{k+1}}\le L$, and $z_k\ge z_0>0$, put $\rho=\sqrt{1+hL^2/z_0}$. The sharper exact-secant estimate is
+\begin{equation}\label{eq:sqrtcharge}
+ \En(\sqrt{z_{k+1}}-\sqrt{z_k})
+ \ge\frac{h\,a_k}{(1+\rho)\sqrt{z_k}},\qquad a_k=\En G_{k+1}^2.
+\end{equation}
+Consequently, for every $c\ge0$,
+\begin{equation}\label{eq:rootcharge}
+ h^2c\frac{a_k}{z_k}
+ \le\frac{hc(1+\rho)}{\sqrt{z_0}}
+      \En(\sqrt{z_{k+1}}-\sqrt{z_k}).
+\end{equation}
+\end{lemma}
+\begin{proof}
+Concavity gives $\chi(z+\Delta)-\chi(z)=\int_0^\Delta\chi'(z+r)\dd r\ge\chi'(z+M)\Delta$, proving \eqref{eq:concavecharge}. For the square root, use the exact identity
+$\sqrt{z+\Delta}-\sqrt z=\Delta/(\sqrt{z+\Delta}+\sqrt z)$ and
+$\sqrt{z+\Delta}\le\rho\sqrt z$. Multiply \eqref{eq:sqrtcharge} by $hc(1+\rho)/\sqrt{z_0}$ and use $\sqrt{z_k}\ge\sqrt{z_0}$ to obtain \eqref{eq:rootcharge}.
+\end{proof}
+
+\begin{remark}[What is universal and what must still be checked]
+The calculus requires three kinds of checks: a generator inequality, bounds on the two local defects, and a budget-increment inequality. These are \emph{verification obligations}, not additional algorithm-specific convergence theorems. For a new method one changes the state and test function, evaluates generator derivatives using Proposition~\ref{prop:genlaws} and \eqref{eq:discreteito}, and chooses a monotone budget through Lemma~\ref{lem:concave}. The same Theorem~\ref{thm:budget} then reads off the rate. It would be incorrect to claim that arbitrary smooth compositions automatically satisfy the weighted defect bounds: curvature, localization, and martingale integrability remain real mathematical conditions.
+\end{remark}
+
+\section{AdaGrad as a certificate-synthesis example}\label{sec:adagrad}
+This section applies the preceding calculus; it does \emph{not} first establish a discrete AdaGrad potential or regret inequality. The sole algorithm-specific tasks are to specify its augmented state and evaluate the generator and derivative weights.
+
+\subsection{The stochastic recursion and hypotheses}
+Fix $d\ge1$, $h>0$, $\eta=\sqrt h$, $\delta_i>0$, and a differentiable convex $f:\R^d\to\R$ with global minimizer $x^*$. The \emph{dual-averaging diagonal AdaGrad} recursion is
+\begin{equation}\label{eq:adagrad}
+ \begin{aligned}
+ Y_{k+1,i}&=Y_{k,i}-hG_{k+1,i},&Y_{0,i}&=0,\\
+ Z_{k+1,i}&=Z_{k,i}+hG_{k+1,i}^2,&Z_{0,i}&=h\delta_i^2,\\
+ X_{k,i}&=Y_{k,i}/\sqrt{Z_{k,i}},&&i=1,\ldots,d.
+ \end{aligned}
+\end{equation}
+Let $m=\nabla f$, $\Sigma=\operatorname{Cov}(G_{k+1}\mid\F_k)$, $M=\Sigma+mm^\top$, and $a_i=M_{ii}$, all evaluated at $X_k$ when conditioning on $\F_k$. We impose the following precisely stated assumptions.
+\begin{enumerate}[label=\textup{(A\arabic*)},leftmargin=13mm,itemsep=2pt]
+\item \textbf{Oracle.} $\En G_{k+1}=m(X_k)$ and $\operatorname{Cov}(G_{k+1}\mid\F_k)=\Sigma(X_k)$; $\abs{G_{k+1,i}}\le L_i$ almost surely. Higher conditional moments may depend on the past.
+\item \textbf{Smooth moment coefficients.} The vector $m$ and a factor $\sigma$, with $\sigma\sigma^\top=\Sigma$, are $C^2$ and their derivatives of orders $0,1,2$ are globally bounded. Also $a_i(x)\le L_i^2$ for all $x$. Coupling between coordinates is allowed.
+\item \textbf{Arbitrarily small positive activity floor.} For each $i$ there is a model-dependent $\underline a_i>0$ with $a_i(x)\ge\underline a_i$ for every $x$. No uniformity of the rate constants as $\underline a_i\downarrow0$ is claimed.
+\item \textbf{Bounded normalized iterates.} Deterministic $K_i<\infty$ exist with $\abs{X_{k,i}}\le K_i$ almost surely for all $k$. Section~\ref{sec:example} verifies this assumption for a concrete stochastic convex model.
+\end{enumerate}
+The normalizer itself need not be bounded: in fact $\E Z_{k,i}\ge h\delta_i^2+kh\underline a_i\to\infty$. This is exactly why V8's unchanged primitive theorem, which requires uniform moments of the \emph{full} augmented state, does not apply without modification.
+
+\subsection{Selecting an admissible SDE by weak calculus}
+The augmented stochastic-approximation increment is $H_{k+1}=(-G_{k+1},G_{k+1}^{\odot2})$, whose conditional drift is $(-m,a)$. The admissible \emph{auxiliary weak-model SDE} is
+\begin{equation}\label{eq:sde}
+ \begin{aligned}
+ \dd\widehat Y_t&=-m(\widehat X_t)\dd t+
+       \sqrt h\,[\sigma(\widehat X_t),m(\widehat X_t)]\dd W_t,\\
+ \dd\widehat Z_{i,t}&=a_i(\widehat X_t)\dd t,
+ &\widehat X_{i,t}&=\widehat Y_{i,t}/\sqrt{\widehat Z_{i,t}}.
+ \end{aligned}
+\end{equation}
+It has generator, on $z_i>0$,
+\begin{equation}\label{eq:sdegenerator}
+ \Lop v=-m(x)^\top\nabla_yv
+      +\sum_i a_i(x)\partial_{z_i}v
+      +\frac h2 M(x):\nabla_{yy}^2v,\qquad x_i=y_i/\sqrt{z_i}.
+\end{equation}
+The $Y$-diffusion matrix is the \emph{raw} second moment $M$, while the $Z$-coordinates have finite variation. Thus \eqref{eq:sde} is \textbf{not} the fully covariance-matched diffusion of the entire $(-G,G^{\odot2})$ increment. The extension allows this choice only because the weighted semigroup defect is independently proved in Section~\ref{sec:checks}. This choice also keeps $\widehat Z_{i,t}\ge h\delta_i^2$ and makes the SDE globally nonexplosive on the reachable positive-accumulator domain, unlike an arbitrary nondegenerate Brownian perturbation of $Z$.
+
+\begin{lemma}[Restarted SDE integrability, uniformly in initial accumulators]\label{lem:sdemom}
+For every deterministic start $(y,z)$ with $z_i\ge z_{0,i}:=h\delta_i^2$, \eqref{eq:sde} has a unique global nonexplosive strong solution. For $t\ge0$,
+\[
+ z_i\le\widehat Z_{i,t}\le z_i+tL_i^2.
+\]
+For every fixed $T<\infty$, $r\ge1$, and starting normalized coordinates $\abs{y_i}/\sqrt{z_i}\le K_i$,
+\begin{equation}\label{eq:xmom}
+ \sup_{0\le t\le T}\E_{y,z}\norm{\widehat X_t}^r\le C_{T,r,K},
+\end{equation}
+independently of the (unbounded) values of $z_i$.
+\end{lemma}
+\begin{proof}
+On $z_i>0$ the coefficients are locally Lipschitz. The $Z$ drift is nonnegative and at most $L_i^2$, proving its two deterministic bounds and preventing exit through $z_i=0$. The $Y$ drift and diffusion are globally bounded as functions of $x$, so Burkholder--Davis--Gundy and stopping show that $Y$ has finite increments of every order on each bounded time interval and cannot explode. Moreover
+$\abs{\widehat X_{i,t}}\le\abs{y_i}/\sqrt{z_i}+\abs{\widehat Y_{i,t}-y_i}/\sqrt{z_i}\le K_i+z_{0,i}^{-1/2}\abs{\widehat Y_{i,t}-y_i}$. Take the required moments. The argument uses \emph{finite-window} moments, not a globally bounded accumulator.
+\end{proof}
+
+\subsection{Deriving the Lyapunov corrector by It\^o calculus}
+Set $D_i=\sqrt{z_i}$, $x_i=y_i/D_i$. The starting comparator potential, dictated by the normalized primal coordinate, is
+\begin{equation}\label{eq:seed}
+ W(y,z)=\sum_i\left(\frac{y_i^2}{2D_i}-x_i^*y_i\right).
+\end{equation}
+A short application of \eqref{eq:sdegenerator} gives
+\begin{equation}\label{eq:seedgenerator}
+ \Lop W=-\underbrace{(x-x^*)^\top m(x)}_{\Phi}
+          -\underbrace{\frac14\sum_i\frac{x_i^2a_i(x)}{D_i}}_{\Psi}
+          +\underbrace{\frac h2\sum_i\frac{a_i(x)}{D_i}}_{\text{diffusion curvature}}.
+\end{equation}
+The positive curvature term is \emph{exactly} a generator derivative of an accumulator function:
+\begin{equation}\label{eq:correctorsolve}
+ \Lop\left(h\sum_i\sqrt{z_i}\right)
+       =\frac h2\sum_i\frac{a_i(x)}{\sqrt{z_i}}.
+\end{equation}
+Thus the \emph{calculus}, not an imported discrete AdaGrad inequality, selects the corrector $h\sum_i\sqrt{z_i}$. Define
+\begin{equation}\label{eq:FVB}
+\begin{aligned}
+ V(y,z)&:=W(y,z)-h\sum_iD_i
+   =\sum_i\left(\frac{y_i^2}{2D_i}-x_i^*y_i-hD_i\right),\\
+ F(y,z)&:=\frac12\sum_iD_i(x_i-x_i^*)^2\ge0,\\
+ B(z)&:=\sum_i\left(\frac{(x_i^*)^2}{2}+h\right)D_i\ge0,
+ \qquad V=F-B,\\
+ \Phi(y,z)&:=(x-x^*)^\top\nabla f(x)\ge f(x)-f(x^*)\ge0,\\
+ \Psi(y,z)&:=\frac14\sum_i\frac{x_i^2a_i(x)}{D_i}\ge0.
+\end{aligned}
+\end{equation}
+By \eqref{eq:seedgenerator}--\eqref{eq:correctorsolve}, the \emph{exact SDE identity} is
+\begin{equation}\label{eq:exactLV}
+ \boxed{\Lop V=-\Phi-\Psi.}
+\end{equation}
+This generator identity includes an additional nonnegative \emph{reserve} $\Psi$. The activity floor is \emph{not} needed for \eqref{eq:exactLV}; it enters only when we charge the reserve-quadrature error.
+
+\begin{proposition}[Signed SDE envelope for the AdaGrad certificate]\label{prop:ito}
+For every admissible deterministic restarted state $u=(y,z)$ and each finite $t$,
+\begin{equation}\label{eq:exactenvelope}
+ P_tV(u)+\int_0^tP_s\Phi(u)\dd s
+           +\int_0^tP_s\Psi(u)\dd s=V(u).
+\end{equation}
+\end{proposition}
+\begin{proof}
+Apply stopped It\^o's formula to $V$ and use \eqref{eq:exactLV}. Lemma~\ref{lem:sdemom} controls the moments of $\widehat X$; $\Phi$ has at most linear growth in $\norm x$ because $m$ is bounded, while $\Psi$ grows at most quadratically in $\norm x$ with denominators $D_i\ge\sqrt{z_{0,i}}$. The martingale integrand is
+$\sqrt h\,(\widehat X-x^*)^\top[\sigma(\widehat X),m(\widehat X)]$, square integrable on bounded horizons. Therefore the stopped martingales converge in $L^1$ and the drift terms are integrable; remove stopping and take expectations. This explicitly avoids using V8's nonnegative-$V$ Fatou argument on the signed certificate.
+\end{proof}
+
+\section{Verification through the universal primitive rules}\label{sec:checks}
+We now verify \emph{only} the hypotheses of Proposition~\ref{prop:primitive} and Lemma~\ref{lem:concave}; the rate itself will then follow by Theorem~\ref{thm:budget} without further discrete-time optimization estimates. Let $z_{0,i}=h\delta_i^2$, $D_{0,i}=\sqrt{z_{0,i}}=\eta\delta_i$, and write $w_i(y,z)=a_i(x)/z_i$.
+
+\begin{lemma}[Weighted discrete It\^o defect]\label{lem:taylorestimate}
+For each $i$ define
+\begin{equation}\label{eq:ci}
+ c_i:=\frac{K_iL_i}{2}
+ +\frac{L_i^2}{\sqrt{z_{0,i}}}
+     \left(\frac{3K_i^2}{16}+\frac{3h}{8}\right).
+\end{equation}
+For the test $V$ in \eqref{eq:FVB} and the recursion \eqref{eq:adagrad},
+\begin{equation}\label{eq:wtaylor}
+ \boxed{\abs{\En[V(U_{k+1})-V(U_k)]-h\Lop V(U_k)}
+ \le h^2\sum_i c_i\frac{a_i(X_k)}{Z_{k,i}}.}
+\end{equation}
+\end{lemma}
+\begin{proof}
+Apply the universal discrete It\^o--Taylor identity \eqref{eq:discreteito} to $H=(-G,G^{\odot2})$ and the weak-model matrix $K=\diag(M,0)$. The Hessian derivatives of the coordinate terms of $V$ are listed in Appendix~\ref{app:taylor}; there they are inserted into the integral formula and bounded by $z_i\ge z_{0,i}$, $\abs{x_i}\le K_i$, $\abs{g_i}\le L_i$. The resulting \emph{deterministic derivative bound} is
+\begin{equation}\label{eq:detbound}
+ \abs{V(y-hg,z+hg^{\odot2})-V(y,z)+h(x-x^*)^\top g
+    +\frac h4\sum_i\frac{x_i^2g_i^2}{\sqrt{z_i}}}
+ \le h^2\sum_i c_i\frac{g_i^2}{z_i}.
+\end{equation}
+Take $\En$ and use only $\En G=m$ and $\En G_i^2=a_i$; the generator identity \eqref{eq:exactLV} identifies the leading terms with $h\Lop V$. Thus the estimate is a member of the \emph{generic weighted weak-defect class} \eqref{eq:primitive1}, not a discrete regret recurrence.
+\end{proof}
+
+\begin{lemma}[Reserve quadrature from a single generator bound]\label{lem:quadrature}
+Under (A1)--(A4), there exist finite constants $q_i\ge0$ independent of the restart index and the starting accumulator magnitude such that
+\begin{equation}\label{eq:reservebound}
+ \boxed{\abs{\int_0^hP_s\Psi(U_k)\dd s-h\Psi(U_k)}
+ \le h^2\sum_i q_i\frac{a_i(X_k)}{Z_{k,i}}.}
+\end{equation}
+The constants can be chosen proportional to $1/\underline a_i$, with other factors depending only on the fixed model parameters. No claim of uniformity as the activity floor tends to zero is made.
+\end{lemma}
+\begin{proof}
+The generator derivative calculus of Proposition~\ref{prop:genlaws}, applied to $\Psi=\sum_i x_i^2a_i(x)/(4\sqrt{z_i})$, gives
+\begin{equation}\label{eq:Rdrift}
+ \abs{\Lop\Psi(y,z)}
+ \le C_\Psi(1+\norm x^3)\sum_i\frac1{z_i},
+ \qquad z_i\ge z_{0,i}.
+\end{equation}
+A complete derivative calculation and its dependence on the accumulator lower bounds are recorded in Appendix~\ref{app:reserve}. During the restarted SDE, $\widehat Z_{i,s}\ge z_i$, while Lemma~\ref{lem:sdemom} uniformly controls the third moment of $\widehat X_s$ for $0\le s\le h$. Therefore
+\[
+ \sup_{s\le h}P_s\abs{\Lop\Psi}(y,z)
+ \le C'_\Psi\sum_i\frac1{z_i}.
+\]
+Apply the universal reserve quadrature identity \eqref{eq:quadratureidentity} and integrate $h-s$; the error is at most $h^2C'_\Psi\sum_i(2z_i)^{-1}$. Finally \emph{only here}, use the activity floor
+$z_i^{-1}\le\underline a_i^{-1}a_i(x)z_i^{-1}$, and set
+$q_i=C'_\Psi/(2\underline a_i)$. This establishes the bound in precisely the form required by the universal primitive criterion.
+\end{proof}
+
+\begin{proposition}[One scalar budget pays the whole weak defect]\label{prop:Q}
+Let $C_i=c_i+q_i$, $\rho_i=\sqrt{1+L_i^2/\delta_i^2}$, and define
+\begin{equation}\label{eq:Qi}
+ \gamma_i:=\frac{hC_i(1+\rho_i)}{D_{0,i}},\qquad
+ Q(z):=\sum_i\gamma_i\sqrt{z_i},\qquad
+ A_k:=Q(Z_k)-Q(Z_0).
+\end{equation}
+Then $A_k$ is adapted, nonnegative and nondecreasing, and
+\begin{equation}\label{eq:fullcharge}
+ \boxed{\mathfrak d_k(V,\Phi)
+ \le h^2\sum_i C_i\frac{a_i(X_k)}{Z_{k,i}}
+ \le\En[A_{k+1}-A_k].}
+\end{equation}
+\end{proposition}
+\begin{proof}
+The first inequality is Lemmas~\ref{lem:reserve}, \ref{lem:taylorestimate} and \ref{lem:quadrature}. The second is \emph{exactly} the square-root charging rule \eqref{eq:rootcharge}, coordinate by coordinate, with $z_k=Z_{k,i}$ and $z_0=h\delta_i^2$. No other use of the AdaGrad recursion is required.
+\end{proof}
+
+\subsection{The rate: a corollary rather than a separate proof}
+For $N\ge1$ let
+\[
+ S_{N,i}:=\delta_i^2+\sum_{k=0}^{N-1}G_{k+1,i}^2,
+ \qquad \bar X_N:=\frac1N\sum_{k=0}^{N-1}X_k.
+\]
+\begin{theorem}[Coordinate-adaptive AdaGrad rate transferred from its SDE]\label{thm:adagrad}
+Under assumptions (A1)--(A4), set $\eta=\sqrt h$ and use the constants in \eqref{eq:ci}, \eqref{eq:Qi}. For every $N\ge1$,
+\begin{align}\label{eq:adagradfull}
+ \E[f(\bar X_N)-f(x^*)]
+ \le \frac1N\sum_{i=1}^d\Bigg\{
+ &\frac{(x_i^*)^2\delta_i}{2\eta}\notag\\[-1mm]
+ &+\left[\frac{(x_i^*)^2}{2\eta}+\eta
+     +\frac{C_i(1+\rho_i)}{\delta_i}\right]
+       \E(\sqrt{S_{N,i}}-\delta_i)\Bigg\}.
+\end{align}
+In particular, with $A_i^*:=\frac{(x_i^*)^2}{2\eta}+\eta+\frac{C_i(1+\rho_i)}{\delta_i}$,
+\begin{equation}\label{eq:adagradshape}
+ \boxed{\E[f(\bar X_N)-f(x^*)]
+ \le\frac1N\sum_i A_i^*\,
+ \E\sqrt{\delta_i^2+\sum_{k<N}G_{k+1,i}^2}.}
+\end{equation}
+The bound retains the \emph{realized coordinatewise quadratic variation inside the expectation}. As $\abs{G_{k+1,i}}\le L_i$, its worst-case order is $O(N^{-1/2})$. Neither the sharpest classical constants nor an adversarial pathwise regret bound are asserted.
+\end{theorem}
+\begin{proof}
+There is \emph{no new discrete convergence proof}. Proposition~\ref{prop:ito} is the SDE certificate, Proposition~\ref{prop:Q} verifies the \emph{primitive mixed weak comparison}, and Theorem~\ref{thm:budget} with $\lambda=g=0$ gives
+\begin{equation}\label{eq:transferused}
+ \E F(U_N)+h\sum_{k<N}\E\Phi(U_k)
+ \le F(U_0)+\E[(B+Q)(Z_N)-(B+Q)(Z_0)].
+\end{equation}
+Now invoke the general rate-reading Corollary~\ref{cor:read}: by convexity, $\Phi\ge f-f(x^*)$, and $\E[f(\bar X_N)-f(x^*)]\le N^{-1}\sum_{k<N}\E\Phi(U_k)$. Since $Y_0=0$, $F(U_0)=\frac12\sum_i(x_i^*)^2\eta\delta_i$; moreover
+$\sqrt{Z_{N,i}}=\eta\sqrt{S_{N,i}}$ and
+$B+Q=\sum_i[(x_i^*)^2/2+h+\gamma_i]\sqrt{Z_i}$.
+Substitution into \eqref{eq:transferused}, followed by division by $Nh=N\eta^2$, yields \eqref{eq:adagradfull}. The first constant is absorbed into the coefficient of $\sqrt{S_{N,i}}$ to give \eqref{eq:adagradshape}. Finally, $S_{N,i}\le\delta_i^2+NL_i^2$ almost surely.
+\end{proof}
+
+\section{A nonseparable, non-strongly-convex stochastic example}\label{sec:example}
+The theorem's bounded-iterate assumption is not vacuous, and the calculus does not require separability of the \emph{objective}. The following smooth example has coupled coordinates.
+\begin{proposition}[Genuine noisy and coupled AdaGrad]\label{prop:coupled}
+Fix $d\ge2$, parameters $\sigma_i>0$ and $\tau\ge0$ such that
+\begin{equation}\label{eq:signparam}
+ \tau+\sigma_i<\tanh(1)\qquad (1\le i\le d).
+\end{equation}
+Let
+\begin{equation}\label{eq:coupled}
+ f(x)=\sum_{i=1}^d\log\cosh x_i
+       +\tau\log\cosh\!\left(\sum_{j=1}^d x_j\right),
+ \quad x^*=0,
+ \quad G_{k+1,i}=\partial_i f(X_k)+\sigma_i\xi_{k+1,i},
+\end{equation}
+where the $\xi_{k+1,i}$ are independent symmetric signs, conditionally independent of $\F_k$. Then (A1)--(A4) hold with
+\[
+ L_i=1+\tau+\sigma_i,\quad
+ \underline a_i=\sigma_i^2,\quad
+ K_i=1+\frac{\eta L_i}{\delta_i}.
+\]
+For $\tau>0$ the objective is nonseparable; it is convex but not globally strongly convex. The coordinatewise accumulator is genuinely random after nontrivial updates.
+\end{proposition}
+\begin{proof}
+We have
+$m_i(x)=\tanh x_i+\tau\tanh(\sum_jx_j)$, so $m$ and all its derivatives are bounded and smooth; $\Sigma=\diag(\sigma_1^2,\ldots,\sigma_d^2)$ has a constant smooth factor. The raw moments satisfy
+$a_i(x)=m_i(x)^2+\sigma_i^2\ge\sigma_i^2$ and $\abs{G_i}\le L_i$. Since $\log\cosh$ is convex and nonnegative and vanishes only at zero, $x^*=0$ is a global minimizer. Along the ray $x=r\bm1$, the Hessian tends to zero as $r\to\infty$, so there is no positive global strong-convexity constant.
+
+If $X_{k,i}>1$, then
+$G_{k+1,i}\ge\tanh(1)-\tau-\sigma_i>0$; if $X_{k,i}<-1$, the sign is reversed. Put $D=\sqrt{Z_{k,i}}\ge\eta\delta_i$, $x=X_{k,i}$, and $g=G_{k+1,i}$. The new coordinate is
+$X_{k+1,i}=(Dx-hg)/\sqrt{D^2+hg^2}$. For $\abs{x}\le1$, its absolute value is at most $1+hL_i/D\le K_i$. When $x>1$, $g>0$, so $\abs{Dx-hg}\le\max\{Dx,hL_i\}$ and
+$\abs{X_{k+1,i}}\le\max\{x,hL_i/D\}\le K_i$ whenever $x\le K_i$; the case $x<-1$ is symmetric. Starting from $X_0=0$, induction gives (A4). When $m_i(X_k)\ne0$, the two possible values $(m_i\pm\sigma_i)^2$ differ, so normalizer increments are genuinely random on such states.
+\end{proof}
+
+\section{Beyond AdaGrad: why this is a calculus}\label{sec:generality}
+The method is general in a specific mathematical sense: one and the same theorem transfers \emph{any} nonnegative running cost once a generator certificate and a chargeable weak defect have been constructed. It is not a theorem asserting that every algorithm admits such a certificate. In particular:
+\begin{itemize}[leftmargin=8mm,itemsep=2pt]
+\item The \emph{linear/chain/product laws} \eqref{eq:linearity}--\eqref{eq:chain}, together with the \emph{exact weak product/chain identities} \eqref{eq:weakproduct}--\eqref{eq:weakchain} and diffusion-gauge identity \eqref{eq:gauge}, supply two sides of a true stochastic calculus. They calculate both continuous-time dissipation and discrete covariance-mismatch terms after composing potentials or augmenting states with memory and metrics. Corollary~\ref{cor:compose} explains how to update the error ledger under a concave transform, subject to explicit reserve and positivity checks.
+\item The \emph{reserve rule} \eqref{eq:defectidentity} transfers a continuous-time Lyapunov identity without needing separate estimates on derivatives of the objective running cost. It is valid for any SDE generator and nonnegative reserve meeting the stated domain conditions.
+\item The \emph{budget rules} let the comparison remainder be an adapted increasing process. The same rate theorem therefore handles deterministic V8 moment errors, data-adaptive quadratic-variation errors, or combinations of several error ledgers, without changing the convergence argument.
+\item The \emph{restart rule} is exactly V8's mixed finite-window block proposition. A new application may instead verify the backward mixed Duhamel identity and charge \eqref{eq:backwardcharge} on a fixed diffusion-time window, thereby bypassing one-step uniformity while retaining the same global theorem (Proposition~\ref{prop:backward}). This stronger feature is not exploited by the present AdaGrad example.
+\end{itemize}
+
+\paragraph{Ordinary SGD as a calibration check.}
+For unprojected SGD $X_{k+1}=X_k-\alpha_kG_{k+1}$ and the standard covariance-matched diffusion, the single test $V(x)=\norm{x-x^*}^2/2$ has generator
+\[
+ \Lop_tV=-(x-x^*)^\top\nabla f(x)
+            +\frac{\alpha(t)}2\tr\Sigma(x).
+\]
+Thus $F=V$, $B=0$, $\Phi=(x-x^*)^\top\nabla f(x)$ and the deterministic forcing $g(t)=\alpha(t)\sup_x\tr\Sigma(x)/2$ supply a certificate whenever the variance bound is finite. Under V8's primitive smoothness and moment assumptions, its existing local comparison charges a ledger
+$A_N=C\sum_{k<N}\alpha_k^2\langle X_k\rangle^p$. The \emph{same} Theorem~\ref{thm:budget}, with no new rate proof, gives the familiar $\sum\alpha_k^2$ remainder. AdaGrad differs only in having a signed certificate and a \emph{self-charging} square-root budget, rather than a uniform moment ledger. This is a calibration of the calculus, not an independent new convergence theorem for SGD.
+
+\section{Mathematical audit and exact claims}\label{sec:audit}
+\begin{enumerate}[label=\textbf{Audit \arabic*.},leftmargin=18mm,itemsep=5pt]
+\item \textbf{Dependency and non-circularity.} The AdaGrad proof uses (i) the SDE-generated identity \eqref{eq:exactLV}, (ii) the exact universal mixed defect identity \eqref{eq:defectidentity}, (iii) derivative and finite-horizon SDE estimates \eqref{eq:wtaylor}--\eqref{eq:reservebound}, and (iv) the scalar root-budget charge \eqref{eq:rootcharge}. Only then is the general rate-transfer theorem invoked. No prior discrete AdaGrad regret estimate appears in an assumption or intermediate step.
+\item \textbf{Actual relation to V8.} The proof uses V8's signed-integrability analogue of the SDE envelope, mixed semigroup comparison, finite-window propagation, and the unchanged proposition \texttt{prop:v8-mixed-block-residual-transfer}. The \emph{budgeted main theorem} is new within this note. V8's unchanged primitive main theorem is \emph{not} directly applicable because $\E Z_{k,i}\to\infty$ and because the auxiliary augmented diffusion is not the full covariance-matched diffusion.
+\item \textbf{Correctness of the weak model.} The $Y$ diffusion in \eqref{eq:sde} uses the raw second moment $M=\Sigma+mm^\top$, while $Z$ is deterministic conditional on the SDE path. This is an explicitly designed auxiliary SDE. Weak consistency is \emph{established by} \eqref{eq:wtaylor}; one must not infer it from covariance matching that is not present.
+\item \textbf{Signed test and integrability.} $V$ may be negative. $F,B,\Phi,\Psi,A$ are nonnegative. The SDE martingale integrability and finite-window moment estimates are stated and checked; they cannot be replaced by an appeal to the nonnegative-potential version of V8's envelope.
+\item \textbf{Activity floor and sparse coordinates.} Each $\underline a_i$ is an arbitrary positive number, but the quadrature constants can scale like $1/\underline a_i$. Exactly inactive coordinates are not covered by this argument. The bound has the \emph{square-root data-dependent structure}, not the original pathwise adversarial sparse-gradient theorem.
+\item \textbf{No uniform accumulator or vanishing augmented-state mesh.} The accumulator grows in expectation, and $h$ is constant. The weighted error decreases with the accumulator and is paid by its square-root growth. This is a specific advantage of \emph{budgeted} transfer relative to V8's uniform full-state moment remainder.
+\item \textbf{Cost of assumptions.} The coefficient fields are $C^2$ with bounded derivatives, sample gradients are bounded, and the normalized iterates are bounded; the coupled example proves that these conditions are jointly consistent. They are not currently proved for arbitrary smooth convex stochastic optimization problems.
+\item \textbf{Scope of the optimality statement.} The rate is $O(N^{-1/2})$ in the worst case and has the same expected coordinatewise root-accumulator \emph{form} as classical diagonal AdaGrad, with additional model-dependent constants. It is not a sharp-constant, nonsmooth, composite, full-matrix, or adversarial-regret theorem.
+\item \textbf{Finite-window novelty test.} Because the comparison here is proved for one step and $\lambda=0$, the V8 block-composition stage amounts to additive telescoping. This is not a defect in the SDE-derived certificate, but it limits claims that the \emph{fixed-window restart itself} is indispensable. A stronger future demonstration would prove a genuinely window-only comparison in a method for which one-step derivative controls fail.
+\item \textbf{What is not automatic.} The generator chain/product identities do not guarantee nonnegative reserves, bounded moments, or chargeable weak defects for arbitrary nonlinear functions. A transfer calculus is a \emph{collection of valid operations and interfaces}, not a universal claim of rates without model checks.
+\end{enumerate}
+
+\paragraph{Research outlook.}
+The next theory-level problem is to construct a \emph{closed class of chargeable test functions} stable under the appropriate It\^o compositions, and to prove that a finite-window weak generator comparison automatically preserves their error ledgers under restart. That would turn the present calculus interface into a reusable theorem library for momentum, adaptive metrics, and state-dependent approximation clocks. It is a separate research objective, not something asserted proved by the current note.
+
+\appendix
+\section{The derivative verification for the weighted discrete It\^o bound}\label{app:taylor}
+This appendix supplies all constants in Lemma~\ref{lem:taylorestimate}. It is a verification of the generic discrete It\^o identity, not a separate optimization argument.
+
+For one coordinate set $D=\sqrt z$, $x=y/D$, $c=x^*$, and
+\[
+ v(y,z)=\frac{y^2}{2\sqrt z}-cy-h\sqrt z.
+\]
+Its first and second derivatives are
+\begin{align*}
+ v_y&=x-c,&
+ v_z&=-\frac{x^2}{4D}-\frac h{2D},&
+ v_{yy}&=\frac1D,\\
+ v_{yz}&=-\frac{x}{2z},&&
+ v_{zz}&=\frac{3y^2}{8z^{5/2}}+\frac h{4z^{3/2}}.
+\end{align*}
+For $\Delta=hg^2\ge0$, write an exact two-variable Taylor expansion by expanding first in $z$ and then exactly in $y$ (the dependence on $y$ is quadratic):
+\begin{align}\label{eq:appendexpand}
+ v(y-hg,z+\Delta)-v(y,z)
+ ={}&-hg\,v_y(y,z)+\Delta v_z(y,z)
+       +\tfrac{h^2g^2}{2}v_{yy}(y,z)
+       +E_1+E_2+E_3,\\
+ E_1={}&\int_0^\Delta(\Delta-t)v_{zz}(y,z+t)\dd t,\notag\\
+ E_2={}&-hg\int_0^\Delta v_{yz}(y,z+t)\dd t,\notag\\
+ E_3={}&\tfrac{h^2g^2}{2}
+             [v_{yy}(y,z+\Delta)-v_{yy}(y,z)].\notag
+\end{align}
+The first three terms on the right side of \eqref{eq:appendexpand} simplify to
+$-h(x-c)g-hx^2g^2/(4D)$: the $-h\Delta/(2D)$ from $\Delta v_z$ and $+h^2g^2/(2D)$ from the $y$-Hessian cancel. This is the discrete counterpart of the SDE curvature-corrector identity.
+
+If $\abs{x}\le K$, $\abs{g}\le L$, and $z\ge z_0>0$, the individual remainders satisfy
+\begin{align*}
+ |E_1|&\le h^2 g^4 z^{-3/2}
+          \left(\tfrac{3K^2}{16}+\tfrac h8\right),\\
+ |E_2|&\le\tfrac{h^2|g|^3K}{2z},\\
+ |E_3|&\le\tfrac{h^3g^4}{4z^{3/2}}.
+\end{align*}
+For $E_1$ use $z+t\ge z$, and for $E_3$ use
+$| (z+\Delta)^{-1/2}-z^{-1/2}|\le\Delta/(2z^{3/2})$.
+Since $|g|^3\le Lg^2$, $g^4\le L^2g^2$, and
+$z^{-3/2}\le z_0^{-1/2}z^{-1}$,
+\[
+ |E_1+E_2+E_3|
+ \le h^2\left[\frac{KL}{2}
+  +\frac{L^2}{\sqrt{z_0}}
+    \left(\frac{3K^2}{16}+\frac{3h}{8}\right)\right]\frac{g^2}{z}.
+\]
+Summing coordinates proves \eqref{eq:detbound}. Since $\En G_i^2=a_i(X_k)$ and $\En G_i=m_i(X_k)$, the expected first-order part is
+\[
+ -h\Phi(U_k)-h\Psi(U_k)=h\Lop V(U_k),
+\]
+which proves \eqref{eq:wtaylor} with the constants in \eqref{eq:ci}.
+
+\section{The generator verification for the reserve}\label{app:reserve}
+Write $k_i(x)=x_i^2a_i(x)$, so
+$\Psi(y,z)=\frac14\sum_i k_i(x)/D_i$ with $D_i=\sqrt{z_i}$ and $x_i=y_i/D_i$. The functions $a_i$ and their first two derivatives are bounded under (A2), hence for a constant depending on $d$ and the coefficient bounds,
+\begin{equation}\label{eq:kbound}
+ \abs{k_i(x)}+\norm{\nabla k_i(x)}+
+  \norm{\nabla^2 k_i(x)}\le C(1+\norm x^2).
+\end{equation}
+The required derivatives of $\Psi$ are
+\begin{align}\label{eq:psideriv}
+ \partial_{y_j}\Psi
+ &=\frac1{4D_j}\sum_i\frac{\partial_j k_i(x)}{D_i},\notag\\
+ \partial_{y_jy_\ell}\Psi
+ &=\frac1{4D_jD_\ell}
+       \sum_i\frac{\partial_{j\ell}k_i(x)}{D_i},\\
+ \partial_{z_j}\Psi
+ &=-\frac{k_j(x)}{8D_j^3}
+   -\frac{x_j}{8z_j}\sum_i\frac{\partial_jk_i(x)}{D_i}.\notag
+\end{align}
+The generator is $\Lop=-m^\top\nabla_y+\sum_i a_i\partial_{z_i}+(h/2)M:\nabla_{yy}^2$. Each coefficient $m,a,M$ is bounded. Put $\zeta=\min_i z_{0,i}>0$. All denominators $D_i$ are at least $\sqrt\zeta$, and
+\[
+ \frac1{D_iD_j}\le\frac12\left(\frac1{z_i}+\frac1{z_j}\right),
+ \qquad
+ \frac1{D_iD_jD_\ell}
+ \le\frac1{2\sqrt\zeta}
+      \left(\frac1{z_j}+\frac1{z_\ell}\right),
+ \qquad D_j^{-3}\le\zeta^{-1/2}z_j^{-1}.
+\]
+Insert \eqref{eq:psideriv} in the generator and use \eqref{eq:kbound}. The drift term in $y$ is bounded by $C(1+\norm x^2)\sum_i z_i^{-1}$; the term $\sum_j a_j\partial_{z_j}\Psi$ is bounded by
+$C(1+\norm x^3)\sum_i z_i^{-1}$ because of the factor $x_j\partial_jk_i$; the diffusion term in $y$ is bounded by $C(1+\norm x^2)\sum_i z_i^{-1}$. Thus, for all $z_i\ge z_{0,i}$,
+\[
+ \abs{\Lop\Psi(y,z)}
+ \le C_\Psi(1+\norm x^3)\sum_i\frac1{z_i},
+\]
+proving \eqref{eq:Rdrift}. Lemma~\ref{lem:sdemom} bounds the conditional third moments of $\widehat X_s$ independently of the starting accumulator for $0\le s\le h$, while $\widehat Z_{i,s}\ge z_i$. Therefore the semigroup bound used in Lemma~\ref{lem:quadrature} follows. The martingale term in stopped Dynkin for $\Psi$ is controlled by its $y$ gradient from \eqref{eq:psideriv}, the bounded $Y$ diffusion coefficient, and the finite moments of $\widehat X$; stopping may therefore be removed by standard localization and uniform integrability. No assumption of global boundedness of $Z$ is introduced.
+
+\section{A compact dependency checklist for future applications}\label{app:checklist}
+\begin{enumerate}[label=\textup{(C\arabic*)},leftmargin=13mm,itemsep=4pt]
+\item \textbf{State and clock:} write $U_{k+1}=U_k+\alpha_kH_{k+1}$, with deterministic clock $t_n=\sum_{k<n}\alpha_k$, and identify the admissible state domain. The chosen auxiliary SDE must be well posed over every restarted finite interval.
+\item \textbf{Construct by calculus:} calculate $\Lop W$ from an elementary seed $W$. Seek an increasing function $B$ with $\Lop B$ equal to unwanted positive It\^o curvature, or an upper bound for it. Set $V=W-B_0$ and split $V=F-B$ with $F\ge0$.
+\item \textbf{Find a dissipation:} establish $\Lop V\le-\lambda V-\Phi+g$ with $\Phi\ge0$, preferably with an explicit nonnegative reserve $\Psi$ to use Lemma~\ref{lem:reserve}.
+\item \textbf{Verify the weak defect:} apply the exact discrete It\^o identity \eqref{eq:discreteito} and continuous reserve identity \eqref{eq:quadratureidentity}; obtain an explicit state weight $w_i$ over the reachable states or over a fixed window. If only window-wide control is available, establish \eqref{eq:window} directly instead.
+\item \textbf{Charge, do not uniformise:} seek an adapted increasing ledger $A_n$ with $\En\Delta A_k\ge h^2\sum_i(c_i+q_i)w_i(U_k)$. Prefer calculus identities for an existing accumulator over imposing artificial global moment bounds.
+\item \textbf{Transfer once:} invoke Theorem~\ref{thm:budget} and V8's block theorem, then use the application-specific inequality connecting $\Phi$ to the performance criterion. There must be \emph{no} separate convergence-rate induction for the new algorithm.
+\end{enumerate}
+
+\begin{thebibliography}{9}
+\bibitem{V8}
+SDE--SGD research project. \emph{V8/main.tex}, particularly the assumptions \texttt{assum:v3-primitive-finite-window}, the mixed one-step comparison \texttt{prop:v8-one-step-mixed-comparison}, the mixed finite-window envelope \texttt{prop:v8-mixed-window-envelope}, the block transfer \texttt{prop:v8-mixed-block-residual-transfer}, and the main \texttt{thm:main-rate-transfer}.
+\url{https://github.com/neilwalton/SGD_SDE/blob/main/V8/main.tex}.
+\bibitem{Duchi2011}
+J. Duchi, E. Hazan, and Y. Singer. \emph{Adaptive Subgradient Methods for Online Learning and Stochastic Optimization}. Journal of Machine Learning Research \textbf{12} (2011), 2121--2159.
+\url{https://jmlr.org/papers/v12/duchi11a.html}.
+\bibitem{Previous}
+SDE--SGD project. \emph{A Budgeted Rate Transfer Theorem: Recovering Coordinate-Adaptive AdaGrad Bounds from V8's SDE and Finite-Window Method}. Earlier working draft, 28 October 2026. This revision reorganizes its proof into a reusable generator, defect, budget, and restart calculus.
+\end{thebibliography}
+\end{document}

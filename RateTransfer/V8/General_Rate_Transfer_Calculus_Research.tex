@@ -1,0 +1,631 @@
+% !TeX program = pdflatex
+% Standalone SDE_SGD research synthesis, 29 October 2026.
+% Does not change V8/main.tex or claim independent certification.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=25mm,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm,mathrsfs}
+\usepackage{booktabs,tabularx,array,enumitem}
+\usepackage{xurl}\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\hypersetup{pdftitle={Towards a Compositional SDE Rate-Transfer Calculus: Jump Rules, Poisson Normal Forms and Rate-Bearing Defects},pdfauthor={SDE-SGD research synthesis}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}\setlength{\emergencystretch}{3em}
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+\newcommand{\E}{\mathbb E}\newcommand{\Ek}{\mathbb E_k}
+\newcommand{\R}{\mathbb R}\newcommand{\F}{\mathcal F}\newcommand{\cF}{\mathcal F}\newcommand{\cL}{\mathcal L}\newcommand{\cA}{\mathcal A}\newcommand{\cQ}{\mathcal Q}\newcommand{\cP}{\mathcal P}
+\newcommand{\tr}{\operatorname{tr}}\newcommand{\Var}{\operatorname{Var}}\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\norm}[1]{\lVert #1\rVert}\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\dd}{\,\mathrm d}\newcommand{\osc}{\operatorname{osc}}
+\newcommand{\scrD}{\mathfrak D}\newcommand{\Br}{\mathcal B}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\footnotesize SDE--SGD: compositional rate-transfer synthesis}\fancyhead[R]{\footnotesize 29 October 2026}\fancyfoot[C]{\thepage}
+\title{\vspace{-8mm}\textbf{Towards a Compositional SDE Rate-Transfer Calculus}\\[3pt]\large Jump It\^o rules, Poisson normal forms, and rate-bearing generator defects}
+\author{SDE\_SGD mathematical research synthesis}\date{29 October 2026}
+\begin{document}\maketitle
+\begin{abstract}
+Five source-level optimizer investigations---AdaGrad, AMSGrad, SAGA, Shampoo, and RMSProp---suggest that a useful convergence-rate calculus should not demand a single diffusion approximation of every augmented state. We separate three independently checkable modules: a continuous-time Lyapunov generator, an exact compatibility rule for the actual sampled transition, and a rate-bearing error ledger. We prove a jump-extended nonlinear chain rule, an exact cohomological coordinate transformation for fast Markov memory with same-sample coupling, an identifiable second-order local modified-SDE rule, a global corrected $O(h^2)$ \emph{weak mixed endpoint-and-cost} comparison and an uncorrected $O(h)$ fixed-slow-time comparison, a stationary Green--Kubo covariance formula, and generic corrected-Lyapunov nonconvex stationarity and relative geometric-contraction theorems. These are classical stochastic-calculus and Poisson-method ingredients placed into an explicit optimizer-facing proof interface; we make no claim of priority for the underlying averaging technique. We also prove a sharp obstruction to naive full-state Poisson embedding and explain why a weak window estimate alone may not transfer a geometric rate. The surviving matrix monotonicity/secant module covers Shampoo and monotone AdaGrad-type metrics, but is not represented by fast averaging. All new results below are \emph{source-level mathematical proofs}, not an independent review or Lean certification.
+\end{abstract}
+
+\section{What the five algorithm notes actually teach}
+The baseline is \path{V8/main.tex} and the 26 October 2026 \path{AI_Output/TRANSFER_CALCULUS_RESEARCH_REPORT.tex}. The latter \emph{already} contains exact product and chain rules for diffusion-generator defects, signed budgets, a small-gain closure, dual-averaging matrix resolvents, and local/finite-window Duhamel identities. Repackaging those statements would not be progress. The genuine improvements pursued here are (a) a nonlocal jump extension required by SAGA, (b) an averaged-coordinate rule that does not require fast-coordinate diffusion, and (c) a precise relative-defect test for when a comparison actually yields a rate.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{22mm}X X@{}}\toprule
+Mechanism & Source-level success and reusable operation & Limitation not erased by synthesis\\\midrule
+AdaGrad & Increasing accumulator, concave primitive, signed budget and continuous-generator cancellation & Some variants are dual averaging; not interchangeable with primal adaptive steps\\
+AMSGrad & Stable linear momentum filter, monotone metric, clock switch, local semigroup & Full fast-filter window and all regularized variants are not automatic\\
+SAGA & Fast random gradient-table refresh, hybrid jump generator, nonlinear slow-state window & Strong rate uses exact local energy, not window restart alone\\
+Shampoo & Noncommuting Loewner metric, tensor arithmetic--geometric mean and trace secants & Bounded comparator radius assumed for unprojected algorithm; full-state jump diffusion invalid\\
+RMSProp & Nonmonotone EMA Poisson corrector and local SDE certificate & Asymmetric unbiased gradients can give wrong-sign normalized drift\\\bottomrule
+\end{tabularx}
+\end{center}
+All five conclusions are research-draft status; proof certificates and new-rate novelty must be audited independently. The rates themselves generally have classical analogues \cite{defazio2014,gupta2018}.
+
+\section{The proof compiler: certificates, interfaces and rate consequences}
+Let $Q_h$ be the \emph{actual} Markov transition kernel on a fully specified augmented state $u$; all shared random samples must be retained in this kernel. Put $\cA_h=(Q_h-I)/h$. Let $\cL_h$ be the generator of a genuine diffusion or jump--diffusion with a valid (possibly $h$-dependent) semigroup $P^h_t$; Dynkin's formula is assumed for the displayed test functions. The choice of reference is a \emph{gauge}: it is guided by tractable Lyapunov identities, but does not silently claim pathwise approximation.
+
+\begin{theorem}[The reserve--budget compiler]\label{thm:compiler}
+Suppose $V=F-B$ with $F\geq0$, $B\geq0$, and let $H\geq0$. Assume pointwise on the reachable domain
+\begin{align}
+\cL_hV &\leq-\Phi-R+g, &\Phi,R,g&\geq0,\label{eq:refcert}\\
+(\cA_h-\cL_h)V &\leq R-\cA_hH+e, &e&\geq0.\label{eq:compat}
+\end{align}
+Then, for every integer $N\geq1$ for which the expectations are finite,
+\begin{equation}\label{eq:master}
+\E\bigl[F(U_N)+H(U_N)\bigr]+h\sum_{k<N}\E\Phi(U_k)
+\leq\E[F(U_0)+H(U_0)]+\E[B(U_N)-B(U_0)]
+ +h\sum_{k<N}\E(g+e)(U_k).
+\end{equation}
+If $B=0$, $W=V+H\geq0$, $\Phi\geq\lambda W$ and $g+e\leq\delta W$ with $\lambda>\delta\geq0$, then, whenever $0\leq h(\lambda-\delta)\leq1$,
+\begin{equation}\label{eq:linear}
+\E W(U_N)\leq[1-h(\lambda-\delta)]^N\E W(U_0).
+\end{equation}
+\end{theorem}
+\begin{proof}
+Add \eqref{eq:refcert} and \eqref{eq:compat}: $\cA_h(V+H)\leq-\Phi+g+e$. Since $V+H=F+H-B$, multiply by $h$, take conditional expectations and telescope. Under the additional conditions, $\cA_hW\leq-(\lambda-\delta)W$; condition and iterate. No global full-state weak convergence is invoked.
+\end{proof}
+
+\begin{remark}[This criterion must not become circular]\label{rem:notcircular}
+The inequality \eqref{eq:compat} is \emph{not itself a proof}: it is a target for the \emph{generic} finite-chord, jump, Poisson and matrix secant rules proved below. Merely rewriting an algorithm-specific discrete drift estimate as \eqref{eq:compat} would not shorten anything. When $B\ne0$, the terminal $B$ term is a real cost; it cannot be discarded without a quantitative bound. When $H$ is added to a contractive certificate, an extra contraction charge $(1-e^{-\lambda h})H$ appears; this is already recognized in the 26 October report.
+\end{remark}
+
+\begin{proposition}[Relative-error test for a rate-bearing comparison]\label{prop:relative}
+Let $W\ge0$, $\cL_hW\le-\lambda W-R$ and $(\cA_h-\cL_h)W\le\theta R+c h W$ for $0\le\theta\le1$, $c\ge0$. If $h<\lambda/c$ (interpreted without restriction if $c=0$), then
+\[
+\E W(U_N)\le[1-h(\lambda-ch)]^N\E W(U_0)
+\]
+provided $h(\lambda-ch)\le1$. By contrast, replacing $chW$ by a uniform $ch$ only gives an additive noise floor, and an $O(h)$ window error weighted by an unrelated energy need not yield any geometric rate.
+\end{proposition}
+\begin{proof}Add the generator inequalities and drop $(1-\theta)R\ge0$, then iterate the conditional drift.\end{proof}
+
+\paragraph{Meaning.} The useful high-level types of comparison are \emph{observable-local}, \emph{rate-relative}, and \emph{whole-window}. They must be recorded separately. A generator can be exactly matched on a quadratic energy without the continuous process approximating the law on all smooth tests; the raw-moment counterexample in the 26 October report demonstrates this distinction.
+
+\section{A jump-aware stochastic chain calculus}\label{sec:jumps}
+The existing report's diffusion chain rule lacks the nonlocal term essential for random gradient-table refreshes. We now make the missing rule explicit. Let $\cL$ act on smooth $f$ by
+\begin{equation}\label{eq:hybridgen}
+\cL f(u)=b(u)\cdot Df(u)+\tfrac12a(u):D^2f(u)
++\int_\Xi[f(T(u,\zeta))-f(u)]\,\nu(u,\dd\zeta),
+\end{equation}
+with finite jump intensity and integrability on the tests. The jump rate and $\nu$ may depend on $h$; for SAGA they are typically of order $1/h$. Define the continuous carré du champ
+$\Gamma^c_\cL(f,g)=Df^\top a Dg$. For a $C^1$ function $\Psi$ and vectors $v,w$, write its exact nonlinear increment as
+\[
+\Br_\Psi(w,v)=\Psi(w)-\Psi(v)-D\Psi(v)\cdot(w-v).
+\]
+
+\begin{theorem}[Jump--diffusion and discrete nonlinear transfer]\label{thm:jumpchain}
+Let $V=(V_1,\ldots,V_r)$ be sufficiently regular, $\Psi\in C^2$ on the relevant range, and write $v=V(u)$, $v^\zeta=V(T(u,\zeta))$, and $\Delta V=V(U')-V(u)$ for the literal discrete step $U'\sim Q_h(u,\cdot)$. Then
+\begin{align}
+\cL\Psi(V)&=\sum_i\Psi_i(v)\cL V_i
+ +\tfrac12\sum_{i,j}\Psi_{ij}(v)\Gamma^c_\cL(V_i,V_j)
+ +\int\Br_\Psi(v^\zeta,v)\,\nu(u,\dd\zeta),\label{eq:jumpito}\\
+\scrD_h\Psi(V)&=\sum_i\Psi_i(v)\scrD_hV_i
+ +\tfrac1h\E_u\Br_\Psi(v+\Delta V,v)
+ -\tfrac12\sum_{i,j}\Psi_{ij}(v)\Gamma^c_\cL(V_i,V_j)
+ -\int\Br_\Psi(v^\zeta,v)\,\nu(u,\dd\zeta),\label{eq:jumpdef}
+\end{align}
+where $\scrD_h=\cA_h-\cL$. For $r=2$ and $\Psi(v_1,v_2)=v_1v_2$ the continuous product bracket is
+$\Gamma^c_\cL(V_1,V_2)+\int\Delta_\zeta V_1\,\Delta_\zeta V_2\,\nu(\dd\zeta)$.
+\end{theorem}
+\begin{proof}
+The diffusion part is ordinary It\^o calculus; its second-order term is $\frac12 D^2\Psi:\Gamma^c$. For every jump, add and subtract $D\Psi(v)\cdot(v^\zeta-v)$ in the nonlocal integral. For the discrete kernel, use the exact pathwise identity
+$\Psi(v+\Delta V)-\Psi(v)=D\Psi(v)\cdot\Delta V+\Br_\Psi(v+\Delta V,v)$, condition and divide by $h$. Subtraction gives \eqref{eq:jumpdef}. The product formula follows because the Bregman remainder of multiplication is exactly the product of its two increments.
+\end{proof}
+
+\begin{remark}
+No Taylor expansion in the \emph{fast} variable is used. That is decisive when one component of an algorithm resets an entire memory cell by an order-one amount. Positivity or negativity of $\Br_\Psi$ under convexity or concavity supplies automatic one-sided signs, whereas replacing the jump contribution by a Hessian is unjustified.
+\end{remark}
+
+\section{A canonical cohomological normal form for fast stochastic memory}\label{sec:fast}
+The following is our strongest reusable theorem. It is a version of the classical perturbed-test-function/Poisson-equation method for stochastic averaging \cite{benveniste1990,gerencser2026}, formulated so that the \emph{same innovation} updates both slow and fast variables. It is not claimed as a newly discovered averaging principle.
+
+Fix $h>0$ and a filtration $\cF_k$. The exact update is
+\begin{equation}\label{eq:fastsa}
+Z_{k+1}=T(X_k,Z_k,\xi_{k+1}),\qquad
+X_{k+1}=X_k+hF(X_k,Z_k,\xi_{k+1}),
+\end{equation}
+with conditionally fresh innovations; the joint law of $(F,T)$ is left arbitrary. The frozen fast transition and conditional slow drift are
+\begin{equation}\label{eq:kernels}
+(K_x\varphi)(z)=\E\varphi(T(x,z,\xi)),\quad
+b_x(z)=\E F(x,z,\xi),\quad
+\bar b(x)=\int b_x(z)\,\pi_x(\dd z),
+\end{equation}
+where $\pi_xK_x=\pi_x$. All expectations here use the actual \emph{joint} innovation law, not two independent copies. Suppose the parameter-dependent Poisson equation has a solution
+\begin{equation}\label{eq:pois}
+u_x(z)-(K_xu_x)(z)=b_x(z)-\bar b(x).
+\end{equation}
+We will use $u_x$ (the lowercase $u$, not the state $U$); the leading symbol in \eqref{eq:pois} is $u_x$.
+
+\begin{theorem}[Exact Poisson coordinate normal form]\label{thm:normal}
+Assume \eqref{eq:fastsa}--\eqref{eq:pois} with finite conditional first moments. Set
+\begin{equation}\label{eq:normalforms}
+Y_k=X_k+h u_{X_k}(Z_k),\qquad
+D_{k+1}=F(X_k,Z_k,\xi_{k+1})-\bar b(X_k)
++u_{X_k}(Z_{k+1})-u_{X_k}(Z_k).
+\end{equation}
+Then $\E[D_{k+1}\mid\cF_k]=0$ and the \emph{exact} identity is
+\begin{equation}\label{eq:exactnormal}
+Y_{k+1}-Y_k=h\bar b(X_k)+hD_{k+1}
++h\bigl[u_{X_{k+1}}(Z_{k+1})-u_{X_k}(Z_{k+1})\bigr].
+\end{equation}
+If $\norm{F}\le B$, $\norm{u_x(z)}\le U$, and $\norm{u_x(z)-u_y(z)}\le L_u\norm{x-y}$, and $\bar b$ is $L_b$-Lipschitz, then
+\begin{align}
+\norm{Y_k-X_k}&\le hU,&\norm{D_{k+1}}&\le2B+2U,\label{eq:bounds0}\\
+Y_{k+1}-Y_k&=h\bar b(Y_k)+hD_{k+1}+r_{k+1},
+&\norm{r_{k+1}}&\le h^2C_1,\label{eq:bounds1}\\
+\norm{Y_{k+1}-Y_k}&\le hC_0,&&\label{eq:bounds2}\\
+\norm{\E[\Delta Y_k\mid\cF_k]-h\bar b(Y_k)}&\le h^2C_1,&
+\E[\norm{\Delta Y_k}^2\mid\cF_k]&\le h^2C_0^2.\label{eq:bounds3}
+\end{align}
+where $C_0=B+2U$ and $C_1=L_uB+L_bU$.
+\end{theorem}
+\begin{proof}
+By the Poisson equation,
+\[
+\E[D_{k+1}\mid\cF_k]
+=b_{X_k}(Z_k)-\bar b(X_k)+K_{X_k}u_{X_k}(Z_k)-u_{X_k}(Z_k)=0.
+\]
+Insert and subtract $u_{X_k}(Z_{k+1})$ in $Y_{k+1}-Y_k$, then substitute the definition of $D_{k+1}$ to obtain \eqref{eq:exactnormal}. The final bracket in \eqref{eq:exactnormal} is bounded by $L_u\norm{X_{k+1}-X_k}\le hL_uB$. Also $\norm{\bar b(X_k)-\bar b(Y_k)}\le L_bhU$. This proves \eqref{eq:bounds1}. Boundedness of $D$ follows from $\norm{\bar b}\le B$ and the two $u$ terms. Directly from the definition of $Y$, $\norm{\Delta Y_k}\le h\norm F+h\norm{u_{X_{k+1}}(Z_{k+1})-u_{X_k}(Z_k)}\le h(B+2U)$. Conditional expectation and squaring give \eqref{eq:bounds3}. No false independence between $F$ and the memory refresh is introduced.
+\end{proof}
+
+\begin{remark}[A sign audit]
+For $X'=X-hG$, take $F=-G$ and \emph{still} use $Y=X+h u_X(Z)$, where $u-Ku=b-\bar b$ for $b=\E[-G]$. The sign of the corrector depends on which slow drift is chosen. This explicit convention prevents a common sign flip in recursive estimator arguments.
+\end{remark}
+
+\subsection{A verifiable Poisson-regularity criterion}
+The hypothesis that $u_x$ is uniformly bounded and parameter-Lipschitz is substantial. The next useful sufficient condition is elementary, but deliberately restricted to kernels uniformly contracting \emph{oscillation}; continuous-space EMA kernels often require Wasserstein/weighted-norm variants instead.
+
+\begin{lemma}[Uniform Dobrushin contraction gives a Lipschitz corrector]\label{lem:dobrushin}
+Suppose the fast state space contains a fixed anchor $z_\circ$ and for all bounded scalar tests $g$,
+\begin{align*}
+\osc(K_xg)&\le\rho\osc(g),\quad 0\le\rho<1,\\
+\sup_z|(K_x-K_y)g(z)|&\le L_K\norm{x-y}\osc(g),\\
+\sup_z\norm{b_x(z)}&\le B,\qquad \sup_z\norm{b_x(z)-b_y(z)}\le L_0\norm{x-y}.
+\end{align*}
+Assume the kernels admit invariant laws $\pi_x$ (automatic under standard compactness or completeness hypotheses for a uniformly contracting Markov operator). Then an anchored solution $u_x(z_\circ)=0$ of \eqref{eq:pois} exists and satisfies
+\begin{equation}\label{eq:ulipschitz}
+\sup_z\norm{u_x(z)}\le\frac{2B}{1-\rho},\qquad
+\sup_z\norm{u_x(z)-u_y(z)}\le
+\left[\frac{2L_0}{1-\rho}+\frac{4BL_K}{(1-\rho)^2}\right]\norm{x-y}.
+\end{equation}
+Moreover $\bar b$ is Lipschitz with constant at most $L_0+2BL_K/(1-\rho)$. For vector tests, these estimates hold in any fixed coordinate norm (and hence with dimension-dependent equivalent-norm constants).
+\end{lemma}
+\begin{proof}
+The convergent Poisson series $\tilde u_x=\sum_{n\ge0}(K_x^n b_x-\pi_x b_x)$ satisfies \eqref{eq:pois}. Its oscillation is at most $\osc(b_x)/(1-\rho)\le2B/(1-\rho)$, and subtracting its value at $z_\circ$ yields the first bound. Write $w=u_x-u_y$; subtraction of the two Poisson equations gives
+\[
+(I-K_x)w=(b_x-b_y)-(\bar b(x)-\bar b(y))+(K_x-K_y)u_y,
+\quad w(z_\circ)=0.
+\]
+The right-hand side has oscillation at most $2L_0\norm{x-y}+2L_K\norm{x-y}\osc(u_y)$. Apply the oscillation inverse of $I-K_x$, with operator bound $(1-\rho)^{-1}$, then the anchoring. For the mean field, compare $\pi_x b_x$ with $\pi_y b_y$ and use $\pi_x-\pi_y=(\pi_x-\pi_y)K_y+\pi_x(K_x-K_y)$ on functions modulo constants; contraction gives the stated bound.
+\end{proof}
+
+\begin{remark}
+If only an $m$-step kernel is uniformly contractive, work with a blocked Poisson resolvent. A state-dependent deterministic EMA with continuous innovations may have Dobrushin coefficient one in total variation, even though it contracts synchronously in Wasserstein distance. Its Poisson regularity must be verified in the appropriate weighted Lipschitz norm (as attempted in the separate RMSProp research note); the lemma above does \emph{not} silently certify that model.
+\end{remark}
+
+\section{A general local SDE defect and finite-window theorem}\label{sec:window}
+The normal form generates a local weak comparison automatically for \emph{all} $C^2$ slow tests, without third derivatives of the stochastic objective.
+
+\begin{theorem}[Corrected local generator defect]\label{thm:local}
+Under Theorem~\ref{thm:normal}, let $\varphi\in C^2(\R^d)$ have bounded first and second derivatives. Conditionally on the full current state,
+\begin{equation}\label{eq:local}
+\left|\frac{\E[\varphi(Y_{k+1})-\varphi(Y_k)\mid\cF_k]}h
+-\ip{D\varphi(Y_k)}{\bar b(Y_k)}\right|
+\le h\left(C_1\norm{D\varphi}_\infty+\frac{C_0^2}{2}\norm{D^2\varphi}_\infty\right).
+\end{equation}
+For any bounded, globally Lipschitz diffusion coefficient $\sigma$ with $\bar a=\sigma\sigma^\top$, the genuine SDE
+\begin{equation}\label{eq:averagesde}
+\dd Z_t=\bar b(Z_t)\dd t+\sqrt h\,\sigma(Z_t)\dd W_t
+\end{equation}
+exists uniquely, and $\cL_h\varphi=\ip{D\varphi}{\bar b}+\frac h2\bar a:D^2\varphi$. Its generator defect on the corrected slow observable is bounded by
+\begin{equation}\label{eq:local-sde}
+h\left[C_1\norm{D\varphi}_\infty+\frac{C_0^2+\sup_x\tr\bar a(x)}2\norm{D^2\varphi}_\infty\right].
+\end{equation}
+\end{theorem}
+\begin{proof}
+The second-order integral Taylor inequality is
+$|\varphi(y+d)-\varphi(y)-D\varphi(y)\cdot d|\le\frac12\norm{D^2\varphi}_\infty\norm d^2$.
+Take conditional expectations and use \eqref{eq:bounds3}. The SDE statement follows by ordinary It\^o calculus and subtraction. Existence uses global Lipschitz coefficients and linear growth (in fact boundedness).
+\end{proof}
+
+\begin{theorem}[Genuine slow-window weak and mixed comparison]\label{thm:weak}
+Assume Theorem~\ref{thm:normal}; assume additionally that $\bar b\in C_b^2(\R^d;\R^d)$. Write $z_t=\varphi_t(x_0)$ for the deterministic flow $\dot z=\bar b(z)$, $z_0=x_0$. For each fixed $T>0$, integer $N=T/h$, and test $\phi\in C^2(\R^d)$ with bounded first and second derivatives,
+\begin{equation}\label{eq:weakwindow}
+\left|\E\phi(X_N)-\phi(z_T)\right|\le C_{T,\phi}\,h,
+\end{equation}
+uniformly in the initial fast state. If also $r\in C_b^2(\R^d)$, the \emph{mixed endpoint-and-accumulated-cost} estimate holds:
+\begin{equation}\label{eq:mixed}
+\left|\E\left[\phi(X_N)+h\sum_{k<N}r(X_k)\right]
+-\phi(z_T)-\int_0^T r(z_s)\dd s\right|\le C_{T,\phi,r}\,h.
+\end{equation}
+For any SDE \eqref{eq:averagesde} with bounded Lipschitz $\sigma$, the deterministic flow on the right may be replaced by $\E\phi(Z_T)$ (and the deterministic integral by $\E\int_0^T r(Z_s)\dd s$) with the same $O_T(h)$ order and a different constant. These bounds concern \emph{slow} observables, not the full fast-state law or diffusion-order covariance identification.
+\end{theorem}
+\begin{proof}
+Let $w(t,y)=\phi(\varphi_{T-t}(y))$. Since $\bar b\in C_b^2$, its flow and first two spatial derivatives are bounded on $[0,T]$ uniformly in the starting state; thus $w$ has bounded first and second spatial derivatives and satisfies the backward transport equation
+$\partial_t w+\bar b\cdot Dw=0$. The time derivative of $\bar b\cdot Dw$ is also uniformly bounded. Expand $w(t_{k+1},Y_{k+1})$ around $Y_k$ using the conditional bounds \eqref{eq:bounds3}:
+\[
+\E_k[w(t_{k+1},Y_{k+1})-w(t_{k+1},Y_k)]
+=h\bar b(Y_k)\cdot Dw(t_{k+1},Y_k)+O_T(h^2).
+\]
+By the backward transport equation and one ordinary time Taylor step,
+$w(t_{k+1},Y_k)-w(t_k,Y_k)=-h\bar b(Y_k)\cdot Dw(t_{k+1},Y_k)+O_T(h^2)$.
+The leading terms cancel. Sum over $N=T/h$ steps and take expectations to get
+$|\E\phi(Y_N)-\phi(\varphi_T(Y_0))|\le C_TTh$. Finally $\norm{X_N-Y_N},\norm{Y_0-x_0}\le hU$ and the flow is $e^{L_bT}$-Lipschitz, proving \eqref{eq:weakwindow}.
+
+For the cost, augment the slow state by $C_{k+1}=C_k+h r(X_k)$, $C_0=0$, and use the fast corrector $(u_x(z),0)$ for the augmented drift $(\bar b(x),r(x))$. The same argument applies to the terminal test $(x,c)\mapsto\phi(x)+c$, whose first two derivatives are bounded, and to the flow $\dot c=r(z_t)$. This gives \eqref{eq:mixed}. Finally, the diffusion \eqref{eq:averagesde} differs weakly from its deterministic flow by $O_T(h)$ by It\^o/Duhamel applied to the same $w$, since its generator adds only $(h/2)\bar a:D^2w$; augment with its integrated cost for the second statement.
+\end{proof}
+
+\begin{remark}[Do not oversell this as a fluctuation limit]\label{rem:notclt}
+The $O(h)$ \emph{weak} window comparison is stronger than the generic $O(\sqrt h)$ strong tracking bound, but it still does \emph{not} distinguish one bounded $\sqrt h$ diffusion coefficient from another: each has only an $O(h)$ weak effect on the deterministic limit. To identify the \emph{correct} diffusion at order $h$, we need a second-order perturbed-test-function expansion (and its drift correction), not merely \eqref{eq:weakwindow}. The covariance formula below is necessary input, not by itself a completed second-order theorem.
+\end{remark}
+
+\section{The true memory-corrected diffusion covariance}\label{sec:cov}
+One particularly useful outcome of the normal form is that the effective diffusion is generally \emph{not} the variance of the current normalized or variance-reduced gradient. It contains temporal covariance generated by the shared update.
+
+\begin{proposition}[Stationary Green--Kubo covariance by an exact martingale]\label{prop:cov}
+Freeze $x$, assume the fast chain is stationary under $\pi_x$, the Poisson solution $u_x$ and $F$ have finite second moments, and define
+\[
+D_{k+1}=F(x,Z_k,\xi_{k+1})-\bar b(x)+u_x(Z_{k+1})-u_x(Z_k),
+\quad A_{\rm eff}(x)=\E_{\pi_x}[D_1D_1^\top].
+\]
+Then $(D_{k+1})$ is a martingale difference sequence and
+\begin{equation}\label{eq:covidentity}
+\sum_{k=0}^{n-1}(F(x,Z_k,\xi_{k+1})-\bar b(x))
+=\sum_{k=0}^{n-1}D_{k+1}+u_x(Z_0)-u_x(Z_n).
+\end{equation}
+If $u_x$ is bounded, then
+\begin{equation}\label{eq:covlimit}
+\lim_{n\to\infty}\frac1n\E\left[
+\Big(\sum_{k=0}^{n-1}(F_k-\bar b)\Big)
+\Big(\sum_{k=0}^{n-1}(F_k-\bar b)\Big)^\top\right]=A_{\rm eff}(x).
+\end{equation}
+\end{proposition}
+\begin{proof}
+Rearrange the definition of $D$ and telescope the fast-coordinate terms to obtain \eqref{eq:covidentity}. By the Poisson equation the $D$ increments are conditional mean zero, so their cross-time covariances vanish; stationarity gives $\E(\sum D)(\sum D)^\top=nA_{\rm eff}$. The bounded boundary term has uniformly bounded second moment, and its cross terms with the martingale sum are $O(\sqrt n)$ by Cauchy--Schwarz. Divide by $n$.
+\end{proof}
+
+\begin{example}[Two-state sample-coupled memory: explicit amplification]\label{ex:two}
+Let $Z_k\in\{-1,+1\}$ be a stationary symmetric Markov chain with $\E[Z_{k+1}\mid Z_k]=\rho Z_k$, $0<\rho<1$. Take the actual \emph{current-sample} slow increment
+\[
+F(x,Z_k,Z_{k+1})=-\tanh x+cZ_{k+1}.
+\]
+Then $b_x(z)=-\tanh x+c\rho z$, $\bar b(x)=-\tanh x$ and the exact Poisson solution is $u_x(z)=c\rho z/(1-\rho)$. Hence
+\[
+D_{k+1}=\frac c{1-\rho}(Z_{k+1}-\rho Z_k),
+\qquad A_{\rm eff}=c^2\frac{1+\rho}{1-\rho}.
+\]
+The raw variance of the observed noise is only $c^2$, and its one-step conditional variance is $c^2(1-\rho^2)$. Thus covariance-matching \emph{before} correcting the memory selects the wrong fluctuation covariance. No independence between the step and the fast-state refresh was used.
+\end{example}
+
+
+\section{A second-order Poisson--It\^o normal form}\label{sec:secondorder}
+A first-order window bound cannot identify a diffusion's covariance. The same perturbed-test method can be pushed one order further with \emph{only one additional scalar Poisson equation per test}. This produces the specific effective diffusion, together with its drift correction, at the level of a \emph{local semigroup} comparison. The global corrected second-order window theorem below requires additional backward-test and Poisson regularity; an uncorrected second-order window theorem is not asserted.
+
+For a frozen $x$, let $Z'=T(x,z,\xi)$, $F=F(x,z,\xi)$ and
+\[
+M(x,z)=\E[FF^\top],\qquad N(x,z)=\E[F u_x(Z')^\top],\qquad
+C(x,z)=\E[D_xu_x(Z')F].
+\]
+Here $D_xu_x(z)$ is the derivative in $x$ \emph{holding $z$ fixed}; the law of $Z'$ is not differentiated inside this expectation. Define stationary averages $\bar M=\pi_x M$, $\bar N=\pi_x N$ and $\bar C=\pi_x C$.
+
+\begin{theorem}[Second-order perturbed-test-function semigroup rule]\label{thm:second}
+Suppose $\bar b\in C_b^2$, the Poisson solution is normalised by $\pi_xu_x=0$, and $u_x$ and the tests below have the bounded parameter derivatives needed for the expansions. Let $\phi\in C_b^4(\R^d)$, where for this theorem $C_b^4$ includes bounded values and derivatives. Define
+\begin{align}
+\phi_1(x,z)&=u_x(z)\cdot D\phi(x),\\
+H_2(x,z)&=\frac12M(x,z):D^2\phi(x)
++\E[F\cdot D_x\phi_1(x,Z')],\label{eq:H2}\\
+\bar H_2(x)&=\pi_x H_2(x,\cdot),\qquad
+(I-K_x)\phi_2(x,\cdot)=H_2(x,\cdot)-\bar H_2(x).
+\end{align}
+Assume the second Poisson solution $\phi_2$ is uniformly bounded and uniformly Lipschitz in $x$. Assume also $\phi_1$ has uniformly bounded second $x$-derivatives, and $F$ is bounded. Then, uniformly in $(x,z)$ as $h\downarrow0$, with $\phi_h=\phi+h\phi_1+h^2\phi_2$,
+\begin{equation}\label{eq:secondlocal}
+Q_h\phi_h-\phi_h=h\bar b\cdot D\phi+h^2\bar H_2+O(h^3).
+\end{equation}
+Moreover, with $\operatorname{sym} N=(N+N^\top)/2$,
+\begin{align}
+A_{\mathrm{eff}}(x)&=\bar M(x)-\bar b(x)\bar b(x)^\top+2\operatorname{sym}\bar N(x)
+=\E_{\pi_x}[D_1D_1^\top]\succeq0,\label{eq:aeff}\\
+c_{\mathrm{mod}}(x)&=\bar C(x)-\tfrac12 D\bar b(x)\,\bar b(x),\label{eq:cmod}\\
+\bar H_2\phi&=c_{\mathrm{mod}}\cdot D\phi+\tfrac12A_{\mathrm{eff}}:D^2\phi
++\tfrac12(\bar b\cdot D)^2\phi.\label{eq:H2decomp}
+\end{align}
+If $A_{\mathrm{eff}}=\sigma_{\mathrm{eff}}\sigma_{\mathrm{eff}}^\top$ admits a sufficiently smooth bounded Lipschitz factor and the displayed coefficients and $\phi$ have the higher bounded derivatives needed for a uniform third-order Dynkin expansion, the \emph{specific modified SDE}
+\begin{equation}\label{eq:modSDE}
+\dd Z_t=[\bar b(Z_t)+h c_{\mathrm{mod}}(Z_t)]\dd t
++\sqrt h\,\sigma_{\mathrm{eff}}(Z_t)\dd W_t
+\end{equation}
+with semigroup $P_t^{\mathrm{mod},h}$ obeys the \emph{corrected local semigroup} relation
+\begin{equation}\label{eq:secondsemigroup}
+\boxed{Q_h\phi_h-\phi_h=(P_h^{\mathrm{mod},h}\phi-\phi)+O(h^3).}
+\end{equation}
+This is a local statement with a \emph{perturbed observable}; it is not an uncorrected $O(h^2)$ whole-window claim.
+\end{theorem}
+\begin{proof}
+For $Z'=T(x,z,\xi)$, the one-dimensional integral Taylor formula in the \emph{slow} coordinate (with the realised $Z'$ held fixed) gives
+\begin{align*}
+Q_h\phi&=\phi+h b_x(z)\cdot D\phi+\tfrac12 h^2 M(x,z):D^2\phi+O(h^3),\\
+h Q_h\phi_1&=h K_x\phi_1+h^2\E[F\cdot D_x\phi_1(x,Z')]+O(h^3),\\
+h^2 Q_h\phi_2&=h^2 K_x\phi_2+O(h^3).
+\end{align*}
+The $O(h^3)$ bounds follow from the assumed bounded derivatives and $\norm F\le B$. Subtract $\phi_h$, use $(I-K_x)u_x=b_x-\bar b$ in the coefficient of $h$, and the second Poisson equation in the coefficient of $h^2$. This proves \eqref{eq:secondlocal}.
+
+Since $D_x\phi_1=(D_xu_x)^\top D\phi+D^2\phi\,u_x$, stationary averaging of \eqref{eq:H2} yields
+$\bar H_2=\bar C\cdot D\phi+\frac12(\bar M+2\operatorname{sym}\bar N):D^2\phi$.
+To identify $A_{\mathrm{eff}}$, write $a=F-\bar b$, $v=u_x(Z')-u_x(Z)$ and $D=a+v$. Stationarity implies $\E u_x(Z')=\E u_x(Z)=0$ and $\E u_x(Z')u_x(Z')^\top=\E u_x(Z)u_x(Z)^\top$. Further, the Poisson equation gives
+\[
+\E F u_x(Z)^\top=\E (u_x(Z)-K_xu_x(Z))u_x(Z)^\top.
+\]
+Expanding $\E DD^\top$ and cancelling the two copies of the right-hand side against $\E vv^\top$ leaves
+$\E DD^\top=\bar M-\bar b\bar b^\top+\bar N+\bar N^\top$.
+Finally, $(\bar b\cdot D)^2\phi=(D\bar b\,\bar b)\cdot D\phi+\bar b\bar b^\top:D^2\phi$; substitute \eqref{eq:cmod} to obtain \eqref{eq:H2decomp}.
+
+For \eqref{eq:secondsemigroup}, write the modified generator as $\cL_h^{\mathrm{mod}}=\cL_0+h\cL_1$, where $\cL_0=\bar b\cdot D$ and $\cL_1=c_{\mathrm{mod}}\cdot D+\frac12A_{\mathrm{eff}}:D^2$. Twice iterated Dynkin/Taylor expansion under the stated higher regularity gives
+$P_h^{\mathrm{mod},h}\phi-\phi=h\cL_0\phi+h^2(\cL_1\phi+\frac12\cL_0^2\phi)+O(h^3)$.
+Equation \eqref{eq:H2decomp} identifies this coefficient with $\bar H_2$, completing the proof.
+\end{proof}
+
+\begin{remark}[Why this is genuinely stronger]\label{rem:secondstrength}
+The covariance in \eqref{eq:modSDE} is now \emph{identified} by the exact sample-coupled martingale, not chosen arbitrarily; the deterministic Euler half-step and the $x$-dependence of the fast corrector create the drift correction \eqref{eq:cmod}. A second Poisson equation absorbs the remaining fast-state dependence. To turn \eqref{eq:secondsemigroup} into a global $O(h^2)$ comparison for \emph{uncorrected} $\phi(X_N)$, one must track both endpoint boundary-layer correctors and the time-dependent backward test class. Arbitrary initial fast states generically leave an $O(h)$ boundary term, so no unconditional $O(h^2)$ assertion is justified.
+\end{remark}
+
+
+\subsection{A genuine second-order corrected finite-window theorem}
+The second-order local test from Theorem~\ref{thm:second} can be composed along \emph{time-dependent backward tests} by solving a different, explicit second Poisson equation. This is stronger than telescoping the fixed-test local identity, which would be invalid.
+
+\begin{theorem}[A corrected $O(h^2)$ finite-window transfer]\label{thm:secondwindow}
+Assume all hypotheses of Theorem~\ref{thm:second}, and fix $T>0$ and $N=T/h$. Let the modified SDE \eqref{eq:modSDE} have semigroup $P_t^h$, with
+$\cL_0=\bar b\cdot D$ and $\cL_1=c_{\mathrm{mod}}\cdot D+\frac12A_{\mathrm{eff}}:D^2$. For $\phi$ smooth enough, define its \emph{actual backward SDE test}
+\[
+w_h(t,x)=P_{T-t}^h\phi(x),\qquad \partial_t w_h=-(\cL_0+h\cL_1)w_h.
+\]
+Assume uniformly for $0<h\le h_0$ that $w_h$ has bounded mixed time/space derivatives sufficient for a third-order slow Taylor expansion on $[0,T]$. Let $v_h(t,x,z)$ be a bounded, time-$C^1$, $x$-Lipschitz, \emph{centred} solution of the second Poisson equation
+\begin{align}
+\mathcal J_h(t,x,z)&=H_2[w_h(t,\cdot)](x,z)
+-b_x(z)\cdot D(\cL_0w_h)(t,x)
+-K_x\bigl[u_x(\cdot)\cdot D(\cL_0w_h)(t,x)\bigr](z),\label{eq:windowJ}\\
+(I-K_x)v_h(t,x,\cdot)&=\mathcal J_h(t,x,\cdot)-\pi_x\mathcal J_h(t,x,\cdot),\qquad \pi_xv_h=0.\label{eq:windowpois}
+\end{align}
+Assume all bounds on $w_h,v_h$ needed in this proof are uniform in $x,z,t$ and $h$. Put
+\[
+\mathcal W_h(t,x,z)=w_h(t,x)+h u_x(z)\cdot D w_h(t,x)+h^2v_h(t,x,z).
+\]
+Then for each $0\le k<N$, uniformly on the reachable domain,
+\begin{equation}\label{eq:windowlocal3}
+\left|Q_h[\mathcal W_h(t_{k+1},\cdot,\cdot)](x,z)-\mathcal W_h(t_k,x,z)\right|\le C_T h^3,
+\end{equation}
+and hence the \emph{genuine fixed-slow-time} comparison is
+\begin{equation}\label{eq:secondwindow}
+\boxed{\begin{aligned}
+\Big|\E\big[\phi(X_N)&+h u_{X_N}(Z_N)\cdot D\phi(X_N)\big]
+-P_T^h\phi(x_0)\\
+&-h u_{x_0}(z_0)\cdot D(P_T^h\phi)(x_0)\Big|
+\le (TC_T+2\sup_{t,x,z}|v_h(t,x,z)|)h^2.
+\end{aligned}}
+\end{equation}
+The conclusion is valid for arbitrary initial fast state, but explicitly carries the two $O(h)$ endpoint correctors. It is \emph{not} a blanket $O(h^2)$ comparison for the uncorrected $\E\phi(X_N)$.
+\end{theorem}
+\begin{proof}
+Write $w=w_h(t,\cdot)$ and $g(x,z)=u_x(z)\cdot Dw(x)$. Expand the \emph{joint} update $Q_h\mathcal W_h(t+h)$ simultaneously in slow time and slow position, holding the realised fast endpoint $Z'$ fixed. Third-order Taylor remainder bounds and the assumed regularity give
+\begin{align*}
+Q_h\mathcal W_h(t+h)-\mathcal W_h(t)
+={}&h\{w_t+b_x\cdot Dw+K_xg-g\}\\
+&+h^2\bigl\{\tfrac12w_{tt}+b_x\cdot Dw_t+K_x(u_x\cdot Dw_t)\\
+&\qquad\qquad+H_2[w]+(K_x-I)v_h\bigr\}+O_T(h^3).
+\end{align*}
+The Poisson equation implies $b_x\cdot Dw+K_xg-g=\cL_0w$, and the backward SDE equation gives
+$w_t+\cL_0w=-h\cL_1w$. Moreover $w_t=-\cL_0w+O(h)$ and $w_{tt}=\cL_0^2w+O(h)$ in the relevant derivative norms. The coefficient of $h^2$, after including $-h^2\cL_1w$ from the first line, is therefore
+\[
+-\cL_1w+\tfrac12\cL_0^2w+\mathcal J_h-(I-K_x)v_h+O(h).
+\]
+Equation \eqref{eq:windowpois} reduces the fast-dependent part to $\pi_x\mathcal J_h$. By the decomposition \eqref{eq:H2decomp}, $\pi_xH_2[w]=\cL_1w+\frac12\cL_0^2w$. The centring $\pi_xu_x=0$ gives
+\[
+\pi_x\mathcal J_h=\pi_xH_2[w]-\cL_0^2w=\cL_1w-\tfrac12\cL_0^2w.
+\]
+Thus the complete $h^2$ coefficient cancels. This proves \eqref{eq:windowlocal3}. Conditional expectation and summation over $N=T/h$ steps telescope $\mathcal W_h(t_k,X_k,Z_k)$, giving
+$|\E\mathcal W_h(T,X_N,Z_N)-\mathcal W_h(0,x_0,z_0)|\le TC_T h^2$.
+Use $w_h(T)=\phi$ and $w_h(0)=P_T^h\phi$, then discard only the two explicitly bounded $h^2v_h$ endpoint contributions. This proves \eqref{eq:secondwindow}.
+\end{proof}
+
+
+\begin{corollary}[Second-order mixed endpoint and running-cost transfer]\label{cor:secondmixed}
+In addition to Theorem~\ref{thm:secondwindow}, let $r\in C_b^4(\R^d)$ and assume its required uniform backward-derivative and second-Poisson bounds also hold for the following augmented system. For the modified slow SDE $S_t$ in \eqref{eq:modSDE}, define the left-sample corrected running-cost field
+\[
+r_h^{\rm mod}(x)=r(x)-\frac h2\bar b(x)\cdot Dr(x)
+\]
+and the modified SDE value function
+\[
+W_h(t,x)=\E_x\left[\phi(S_{T-t})+\int_0^{T-t}r_h^{\rm mod}(S_s)\,\dd s\right].
+\]
+For the \emph{literal} slow recursion \eqref{eq:fastsa}, the mixed weak comparison is
+\begin{equation}\label{eq:secondmixed}
+\boxed{\begin{aligned}
+\Big|\E\bigl[\phi(X_N)&+h\sum_{k<N}r(X_k)
++h\,u_{X_N}(Z_N)\cdot D\phi(X_N)\bigr]\\
+&-W_h(0,x_0)-h\,u_{x_0}(z_0)\cdot DW_h(0,x_0)\Big|\le C_{T,\phi,r}h^2.
+\end{aligned}}
+\end{equation}
+The correction $-h\bar b\cdot Dr/2$ concerns the time discretisation of the \emph{left-point} accumulated cost; it is separate from the two Poisson boundary correctors. In particular, it must not be silently omitted while claiming $O(h^2)$.
+\end{corollary}
+\begin{proof}
+Augment the exact slow coordinate by $C_0=0$ and $C_{k+1}=C_k+h r(X_k)$. The joint fast update remains unchanged. The slow drift, its Poisson corrector and the corrected martingale covariance become
+\[
+\bar b_{\rm aug}(x,c)=(\bar b(x),r(x)),\qquad
+u_{\rm aug}(x,c,z)=(u_x(z),0),\qquad
+A_{{\rm eff},{\rm aug}}=\begin{pmatrix}A_{\rm eff}&0\\0&0\end{pmatrix}.
+\]
+The definition \eqref{eq:cmod}, applied to the augmented state, gives
+\[
+(c_{{\rm mod},{\rm aug}})_x=c_{\rm mod}(x),\qquad
+(c_{{\rm mod},{\rm aug}})_c=-\tfrac12 Dr(x)\cdot\bar b(x),
+\]
+because the fast Poisson corrector has zero accumulated-cost component. Thus the modified reference has $\dd C_t=r_h^{\rm mod}(S_t)\dd t$. Apply Theorem~\ref{thm:secondwindow} to the augmented terminal observable $(x,c)\mapsto\phi(x)+c$, whose derivatives are bounded and which grows at most linearly in $c$. Boundedness of $r$ gives finite-horizon localisation/integrability for $C$; the stipulated uniform augmented backward/Poisson bounds justify the same Taylor and telescope argument. The augmented terminal Poisson correction is precisely $h u_{X_N}(Z_N)\cdot D\phi(X_N)$, whereas the initial correction is $h u_{x_0}(z_0)\cdot DW_h(0,x_0)$. This proves \eqref{eq:secondmixed}.
+\end{proof}
+
+\begin{example}[Exact correlated two-state check, without Monte Carlo]\label{ex:windowexact}
+Take Example~\ref{ex:two} but replace the bounded nonlinear drift $-\tanh x$ by a constant $b_0$, so $F=b_0+cZ'$ and $u(z)=c\rho z/(1-\rho)$. The modified SDE has drift $b_0$, zero $c_{\mathrm{mod}}$, and variance $hA_{\mathrm{eff}}$. For $\phi(x)=\sin x$ its backward test is
+\[
+w_h(t,x)=e^{-hA_{\mathrm{eff}}(T-t)/2}\sin(x+b_0(T-t)).
+\]
+Here $\mathcal J_h$ is independent of $z$, so one may take $v_h=0$ in \eqref{eq:windowpois}. The exact $2\times2$ complex-characteristic-function recursion for $(X_k,Z_k)$ shows the uncorrected terminal error is typically $\Theta(h)$ for fixed nonstationary $Z_0$, while the two endpoint terms in \eqref{eq:secondwindow} leave an error no larger than $O(h^2)$ (indeed smaller in this particular example). The accompanying executable check uses no sampling for this comparison.
+\end{example}
+
+\section{An optimizer-facing convergence-rate corollary}\label{sec:rate}
+The corrected coordinate can be fed into the continuous Lyapunov certificate without reconstructing a bespoke descent argument for each fast-filter optimizer.
+
+\begin{theorem}[Generic smooth nonconvex rate from a reference drift]\label{thm:rate}
+Under Theorem~\ref{thm:normal}, let $f\in C^2(\R^d)$ satisfy $f\ge f_{\inf}>-\infty$, $\norm{Df}_\infty\le M_1$, and $\norm{D^2f}_\infty\le L$. Suppose for constants $c>0$, $\delta\ge0$ the stationary averaged slow field obeys the \emph{identifiable alignment hypothesis}
+\begin{equation}\label{eq:align}
+\ip{Df(x)}{\bar b(x)}\le-c\norm{Df(x)}^2+\delta^2
+\qquad\text{for every }x.
+\end{equation}
+Let $C_f=C_1M_1+\frac12C_0^2L$. Then every constant-step run satisfies
+\begin{equation}\label{eq:rate-y}
+\frac1N\sum_{k<N}\E\norm{Df(Y_k)}^2
+\le\frac{\E f(Y_0)-f_{\inf}}{cNh}+\frac{\delta^2+C_fh}{c}
+\end{equation}
+and its \emph{literal} iterates satisfy
+\begin{equation}\label{eq:rate-x}
+\boxed{\frac1N\sum_{k<N}\E\norm{Df(X_k)}^2
+\le\frac{2[\E f(Y_0)-f_{\inf}]}{cNh}
++\frac{2\delta^2}{c}+\frac{2C_fh}{c}+2L^2h^2U^2.}
+\end{equation}
+Thus $h\asymp N^{-1/2}$ yields $O(N^{-1/2})$ averaged stationarity when $\delta=0$, without assuming a global bound on $X_k$ itself. The result applies to general smooth \emph{nonconvex} $f$ with bounded gradient, provided the \emph{mean-field alignment} is verified.
+\end{theorem}
+\begin{proof}
+The continuous reference ODE $\dot y=\bar b(y)$ has generator $\cL_0 f=Df\cdot\bar b\le-c\norm{Df}^2+\delta^2$. Theorem~\ref{thm:local} gives a uniform discrete corrected-coordinate defect at most $C_fh$. Hence
+$\E_k f(Y_{k+1})\le f(Y_k)-hc\norm{Df(Y_k)}^2+h\delta^2+C_fh^2$.
+Sum and use $f(Y_N)\ge f_{\inf}$ to obtain \eqref{eq:rate-y}. By Lipschitz continuity of $Df$ and $\norm{Y_k-X_k}\le hU$,
+$\norm{Df(X_k)}^2\le2\norm{Df(Y_k)}^2+2L^2h^2U^2$; average to obtain \eqref{eq:rate-x}. Alternatively choose any bounded Lipschitz $\sigma$ and the genuine SDE \eqref{eq:averagesde}; its It\^o certificate incurs a nonnegative $O(h)$ diffusion term, and \eqref{eq:local-sde} transfers the same rate with (possibly larger) constants.
+\end{proof}
+
+\begin{remark}[Scope of the new rate theorem]
+This is a generic consequence of classical Poisson-corrector averaging and a continuous Lyapunov inequality, not a previously unreported rate order. For symmetric-noise RMSProp the separately proved pointwise normalized-drift alignment implies the averaged hypothesis \eqref{eq:align} with $\delta=0$. For asymmetric fixed-$\beta$ RMSProp, wrong-sign drift can violate it. For SAGA the slow conditional drift is already $-\nabla f$, so $u_x=0$ for position observables; this theorem then gives an ordinary stochastic $O(N^{-1/2})$ result under boundedness, \emph{not} SAGA's stronger fixed-step geometric rate. The latter requires its additional variance-decaying table energy and the relative-error test of Proposition~\ref{prop:relative}.
+\end{remark}
+
+
+\begin{corollary}[A relative Poisson-transfer rule with geometric convergence]\label{cor:relativepois}
+Under the fast-memory recursion and Poisson equation of Theorem~\ref{thm:normal}, suppose there is $x^\star$ such that, for all reachable $(x,z,\xi)$,
+\[
+\norm{F(x,z,\xi)}\le B\norm{x-x^\star},\quad
+\norm{u_x(z)}\le U\norm{x-x^\star},\quad
+\norm{u_x(z)-u_y(z)}\le L_u\norm{x-y}.
+\]
+Suppose $\bar b$ is $L_b$-Lipschitz and $\ip{x-x^\star}{\bar b(x)}\le-\mu\norm{x-x^\star}^2$ for $\mu>0$. Let $0<h\le\min\{1,(2U)^{-1}\}$, with the second restriction ignored if $U=0$. Define
+\[
+\kappa=2(L_uB+L_bU),\qquad s=2[B+U(2+B)],
+\qquad Y_k=X_k+h u_{X_k}(Z_k).
+\]
+Then the literal coupled sampled algorithm satisfies
+\begin{equation}\label{eq:relativepois}
+\E\norm{Y_N-x^\star}^2\le
+\left[1-2\mu h+(2\kappa+s^2)h^2\right]^N
+\E\norm{Y_0-x^\star}^2
+\end{equation}
+whenever the bracketed factor lies in $[0,1)$. Furthermore,
+$\norm{X_k-x^\star}\le2\norm{Y_k-x^\star}$, so the actual iterate converges geometrically in mean square with at most a factor four in its upper bound. No uniform-in-time moment assumption is invoked.
+\end{corollary}
+\begin{proof}
+The relative corrector bound and $hU\le1/2$ imply
+$\norm{Y_k-x^\star}\ge(1-hU)\norm{X_k-x^\star}$.
+The same-increment Poisson identity \eqref{eq:exactnormal} therefore gives a conditionally centred $D_{k+1}$ and a remainder satisfying
+\[
+\norm{r_{k+1}}\le h^2\kappa\norm{Y_k-x^\star}.
+\]
+Moreover, because $X'=X+hF$ and $h\le1$,
+\begin{align*}
+\norm{Y_{k+1}-Y_k}
+&\le h\norm F+h\norm{u_{X_{k+1}}(Z_{k+1})}+h\norm{u_{X_k}(Z_k)}\\
+&\le h[B+U(2+hB)]\norm{X_k-x^\star}\le hs\norm{Y_k-x^\star}.
+\end{align*}
+The exact quadratic It\^o/chord identity now yields
+\begin{align*}
+\E_k\norm{Y_{k+1}-x^\star}^2-\norm{Y_k-x^\star}^2
+&=2\ip{Y_k-x^\star}{\E_k\Delta Y_k}+\E_k\norm{\Delta Y_k}^2\\
+&\le[-2\mu h+(2\kappa+s^2)h^2]\norm{Y_k-x^\star}^2.
+\end{align*}
+Iterate. The reduction is fully generic, although the multiplicative assumptions are strong: they require the noise \emph{and all frozen-memory states} to vanish at $x^\star$. SAGA's stale gradient table fails this primitive condition, which is why its separate coupled-table Lyapunov reserve remains necessary.
+\end{proof}
+
+\section{Why a universal full-state diffusion cannot be the starting axiom}
+\begin{proposition}[Order-one jump obstruction]\label{prop:nofull}
+Take the deterministic fast reset $Z'=0$ on $\{0,1\}$ and hold the slow variable fixed. Let $K\varphi(z)=\varphi(0)$ be the exact fast kernel, and embed it as a continuous-time Poisson refresh process of intensity $1/h$, with generator $(K-I)/h$. For $\varphi(z)=z$, started from $z=1$, the true discrete update gives $Q_h\varphi(1)=0$, whereas its Poisson reference over one slow step has
+\[
+P_h\varphi(1)=e^{-1}.
+\]
+Therefore $|Q_h\varphi(1)-P_h\varphi(1)|=e^{-1}$ for \emph{every} $h>0$. No $o(1)$ one-step full-augmented weak comparison holds on all bounded fast-state tests for this naive embedding.
+\end{proposition}
+\begin{proof}
+The Poisson chain experiences no event in time $h$ with probability $e^{-1}$; after its first reset the fast state is zero. The deterministic discrete kernel resets immediately.
+\end{proof}
+
+\begin{remark}
+The correct alternatives are: (i) an exact discrete fast kernel with a continuous slow reference and a Poisson corrector for slow observables; (ii) a hybrid process with a \emph{verified} finite-window comparison on restricted tests; or (iii) a generator-only Lyapunov test that does not assert law approximation. Insisting that all five optimizers fit the original smooth full-state V8 hypotheses is mathematically counterproductive.
+\end{remark}
+
+\section{How to make the calculus compositional and shorter}\label{sec:design}
+\subsection{Four mechanism-specific libraries, one common rate interface}
+\textbf{Library J (jumps).} Use Theorem~\ref{thm:jumpchain} to calculate transformations of generator tests without expanding an order-one table update by Taylor series. Products include both diffusion covariance and \emph{jump} covariance.
+
+\textbf{Library P (Poisson normal forms).} Prove a fast-kernel spectral-gap/contractivity lemma, solve $(I-K_x)u_x=b_x-\bar b$, and invoke Theorems~\ref{thm:normal}, \ref{thm:local}, \ref{thm:weak} and \ref{thm:rate}. The optimizer author needs to provide only the corrector bounds and mean-field alignment. Variance estimation uses Proposition~\ref{prop:cov}, not an i.i.d. guess.
+
+\textbf{Library M (monotone geometry).} Use the positive Loewner cone, operator-monotone inverse roots, trace concavity and tensor arithmetic--geometric mean to construct a nonnegative \emph{finite secant} reserve. This is the noncommutative Shampoo mechanism; a fast stationary Poisson equation generally does not apply to its cumulatively growing matrix accumulators. The previously archived V8 Shampoo manuscript supplies the algorithm-specific trace secant; the present note does not claim to reproduce it automatically for all matrix functions.
+
+\textbf{Library B (budgets and resets).} Apply Theorem~\ref{thm:compiler} for one-sided dissipation, with a signed terminal budget and the relative-error test for contraction. For multi-stage kernels $Q_1,Q_2$ and reference kernels $P_1,P_2$ acting on tests, the elementary exact identity
+\begin{equation}\label{eq:split}
+Q_1Q_2-P_1P_2=(Q_1-P_1)Q_2+P_1(Q_2-P_2)
+\end{equation}
+allows modular composition \emph{only if} the relevant test class and one-sided error bounds survive the intervening operator. When updates share the same random draw, the joint kernel must be treated as a single operation first; falsely replacing it by independent sub-kernels invalidates \eqref{eq:split} as a model of that algorithm.
+
+\subsection{A short template for future applications}
+\begin{enumerate}[leftmargin=7mm,itemsep=2pt]
+\item \textbf{Declare the literal state update and information.} Identify innovation sharing, reset timing, memory scale and the convergence observable.
+\item \textbf{Choose a reference by energy matching.} Construct an actual SDE or hybrid semigroup, or use a Poisson coordinate normal form. Prove a continuous generator dissipation rule by It\^o calculus.
+\item \textbf{Invoke one compatibility library.} Either a quadratic/chord comparison, jump-chain rule, fast Poisson correction or matrix secant inequality. Record a \emph{quantified} residual or nonnegative reserve.
+\item \textbf{Apply the compiler once.} Obtain an accumulated-rate, relative-contraction or finite-window statement. Verify whether its error weights are comparable with the Lyapunov energy.
+\item \textbf{Audit originality and length.} Count all algorithm-specific proof steps (including checking the library hypotheses); compare with the shortest direct proof and with historical rate literature.
+\end{enumerate}
+
+\subsection{A non-circular stability path}
+Do \emph{not} assume $\sup_k\E\norm{U_k}^p<\infty$ and then claim the transfer argument has proved stability. Instead, first construct a coercive $W$ satisfying a stopped drift $\cA_hW\le-aW+b$ on the reachable domain, use bounded-jump/localisation and the supermartingale argument to obtain the needed moments, and only then apply polynomial-semigroup derivative bounds or window tests. Matrix accumulators often cannot be uniformly bounded; work with energy/budget functionals or finite-prefix localization instead. This is an independent gate, not free from the chain rule.
+
+\section{Research audit, genuine value and next advances}\label{sec:agenda}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{27mm}X p{30mm}@{}}\toprule
+Claim & Exact result here & Verification status\\\midrule
+Jump It\^o and nonlinear defect & Theorem~\ref{thm:jumpchain}; diffusion and \emph{nonlocal} Bregman terms & Proven algebraically, source level\\
+Fast memory normal form & Theorem~\ref{thm:normal}; same-sample martingale and $O(h^2)$ remainder & Proven, source level\\
+Poisson regularity & Dobrushin sufficient condition, anchored constants & Proven under strong stated norm assumptions\\
+Window & $O(h)$ slow $C^2$ mixed weak tests; corrected $O(h^2)$ backward-SDE mixed endpoint-and-cost tests & Proven at source level with extra second-order regularity; not whole-state\\
+Covariance and modified SDE & Exact stationary covariance; second-order local semigroup match & Corrected $O(h^2)$ global terminal theorem only, with strong backward and Poisson regularity; no uncorrected claim\\
+Rate & $O((Nh)^{-1}+h+\delta^2)$ generic nonconvex and geometric under stronger relative-noise assumptions & Proven at source level; check model-specific alignment\\
+Matrix/resets & Earlier Loewner/secant and reserve results act as separate plug-in & Literature/project source; not independently re-proved here\\
+All-five automation & Requires mechanism-specific alignment, moment, and relative-reserve certificates & \emph{Open}; no blanket theorem\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Completed theorem A; next advance: uncorrected and weighted second-order tests.} Theorems~\ref{thm:second} and \ref{thm:secondwindow} and Corollary~\ref{cor:secondmixed} now identify the $O(h)$ drift correction and effective covariance and prove a genuinely rate-two weak comparison \emph{with endpoint and running-cost correctors}. The proof does \emph{not} show that raw slow observables satisfy $O(h^2)$ without such corrections; nor does it derive the uniform backward-test and second-Poisson bounds from primitive optimizer hypotheses. Valuable next results would establish these bounds in weighted norms for continuous EMA and remove the final corrector in regimes where fast-state mixing or stationary initialisation permits it.
+
+\textbf{Next theorem B: relative corrected energies.} Find conditions under which the finite-step remainder is bounded by $h^2W$ rather than by a uniform $h^2$; then Proposition~\ref{prop:relative} gives geometric rates with no additive floor. This would bridge the gap between SAGA's general slow-window theorem and its sharp local-table Lyapunov contraction.
+
+\textbf{Next theorem C: a compositional energy language.} Represent certified primitives as annotated operators recording the state map, generator, brackets, jump Bregman terms, nonnegative reserves, signed budgets, moments, and the exact weak-test class. Allow chain/product/split rules only when the relevant closure hypotheses are machine-checkable; generate short algorithm-specific certificates and leave analytic stochastic-flow assumptions explicit. A small Lean implementation could formalise the operator algebra independently of more difficult SDE existence results.
+
+\textbf{Next theorem D: beyond fixed fast mixing.} Analyse joint scalings $h\to0$ and $\rho_h\uparrow1$. The constants $U\sim(1-\rho_h)^{-1}$ and $L_u\sim(1-\rho_h)^{-2}$ show the limits of the fixed-mixing normal form. Momentum and RMSProp with $\beta_h\to1$ may enter a \emph{coupled slow--fast diffusion} regime instead of a frozen-parameter Poisson regime. Do not apply a fixed-\(\beta\) theorem with constants silently depending on $h$.
+
+\textbf{Novelty and proof compression.} Jump It\^o and Poisson perturbation are classical; our potential contribution is an optimizer-facing \emph{integration} with exact same-sample timing, a single rate compiler, and decisive criteria separating useful transfers from cosmetic rewrites. This has not been independently compared against the entire stochastic-approximation averaging literature. A meaningful novelty claim requires (i) a real reduction of hypothesis checking or proof length, (ii) a result unavailable from simpler existing methods, or (iii) a new second-order/relative theorem. The new generic fast-filter theorem is mathematically complete under its stated hypotheses, but that alone does not establish novelty.
+
+\section*{References and source boundaries}
+\begin{thebibliography}{9}\setlength{\itemsep}{2pt}
+\bibitem{benveniste1990} A. Benveniste, M. M\'etivier, P. Priouret (1990), \emph{Adaptive Algorithms and Stochastic Approximations}, Springer, \url{https://doi.org/10.1007/978-3-642-75894-2}.
+\bibitem{gerencser2026} A. Car\`e, B. C. Cs\'aji, B. Gerencs\'er, L. Gerencs\'er, and M. R\'asonyi (2026), \emph{Stochastic approximation in a Markovian framework revisited: Lipschitz continuity of the Poisson equation}, Mathematics of Control, Signals, and Systems, \url{https://doi.org/10.1007/s00498-026-00436-0}. The precise theorem hypotheses should be checked before submission.
+\bibitem{defazio2014} A. Defazio, F. Bach, S. Lacoste-Julien (2014), \emph{SAGA: A fast incremental gradient method with support for non-strongly convex composite objectives}, NeurIPS 27, \url{https://proceedings.nips.cc/paper_files/paper/2014/hash/937964195d6fb3a55cd7cc578165f058-Abstract.html}.
+\bibitem{gupta2018} V. Gupta, T. Koren, Y. Singer (2018), \emph{Shampoo: Preconditioned stochastic tensor optimization}, ICML/PMLR 80, \url{https://proceedings.mlr.press/v80/gupta18a.html}.
+\bibitem{mattingly2010} J. C. Mattingly, A. M. Stuart, M. V. Tretyakov (2010), \emph{Convergence of numerical time-averaging and stationary measures via Poisson equations}, SIAM J. Numer. Anal., \url{https://doi.org/10.1137/090770527}.
+\bibitem{project} Project source ledger (29 October 2026): \path{V8/main.tex}; \path{AI_Output/TRANSFER_CALCULUS_RESEARCH_REPORT.tex}; \path{V8/V8_Budgeted_Rate_Transfer_AdaGrad.tex}; \path{V8/V8_AMSGrad_SDE_Transfer_Calculus.tex}; \path{V8/SAGA_General_Smooth_Hybrid_Transfer.tex}; \path{V8/Shampoo_Tensor_SDE_Rate_Transfer.tex}; \path{V8/RMSProp_Fast_Filter_SDE_Rate_Transfer.tex}. All are source-level research notes unless a separate audit says otherwise.
+\end{thebibliography}
+\end{document}

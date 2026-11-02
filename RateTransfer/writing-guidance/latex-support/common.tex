@@ -1,0 +1,21 @@
+% Small, genuinely repeated mathematical macros shared across papers.
+%
+% Requires:
+%   \usepackage{amsmath,amssymb}
+%   \usepackage{bbm}               % for \indic
+%
+% Use \providecommand so a journal class or paper can deliberately supply a
+% local version before loading this file. Paper-specific notation, especially
+% single-letter commands, belongs in the paper's own notation file.
+
+\providecommand{\brac}[1]{\left(#1\right)}
+\providecommand{\cbrac}[1]{\left\{#1\right\}}
+\providecommand{\sbrac}[1]{\left[#1\right]}
+
+\providecommand{\indic}[1]{\mathbbm{1}_{\cbrac{#1}}}
+\providecommand{\expect}[1]{\mathbb{E}\sbrac{#1}}
+\providecommand{\define}{\triangleq}
+\providecommand{\spnorm}[1]{\left\lVert#1\right\rVert_{\mathrm{sp}}}
+
+\providecommand{\argmax}{\operatorname*{arg\,max}}
+\providecommand{\argmin}{\operatorname*{arg\,min}}

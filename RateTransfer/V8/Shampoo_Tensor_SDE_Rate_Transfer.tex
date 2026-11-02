@@ -1,0 +1,457 @@
+% !TeX program = pdflatex
+% Independent research note for SGD_SDE, 29 October 2026.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=25mm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm,mathrsfs}
+\usepackage{microtype,booktabs,tabularx,array,enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\hypersetup{pdftitle={Shampoo via a Tensor SDE Rate-Transfer Calculus},pdfauthor={SGD-SDE research note}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}\setlength{\emergencystretch}{3em}
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+\newcommand{\E}{\mathbb E}\newcommand{\Ek}{\mathbb E_k}
+\newcommand{\R}{\mathbb R}\newcommand{\F}{\mathcal F}
+\newcommand{\tr}{\operatorname{tr}}\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\LL}{\mathcal L}\newcommand{\HH}{\mathcal H}
+\newcommand{\dd}{\mathrm d}\newcommand{\PSD}{\succeq}
+\newcommand{\norm}[1]{\lVert #1\rVert}\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\cB}{\mathcal B}\newcommand{\cR}{\mathcal R}
+\newcommand{\Sig}{\Sigma}\newcommand{\calK}{\mathcal K}
+\newcommand{\id}{\mathrm I}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\footnotesize Shampoo and tensor SDE rate transfer}\fancyhead[R]{\footnotesize Research checkpoint}\fancyfoot[C]{\thepage}
+\title{\vspace{-8mm}\textbf{Shampoo via a Tensor SDE Rate-Transfer Calculus}\\[3pt]
+\large Exact noncommutative budgets, a continuous generator certificate,\\ and local semigroup transfer for the literal Shampoo update}
+\author{SGD\_SDE research development}\date{29 October 2026}
+\begin{document}\maketitle
+\begin{abstract}
+We develop a rate-transfer certificate for the \emph{literal} cumulative Shampoo update, including the simultaneous left and right inverse-fourth-root preconditioners of Gupta, Koren and Singer (2018). The method also applies to higher-order tensors with mode-specific positive matrix accumulators and, more generally, exponent weights adding to one half. The key structural lemma is a noncommutative tensor arithmetic--geometric mean bound, combined with a matrix-square-root secant inequality. It controls the exact current-sample adaptive quadratic term by the increments of an increasing terminal trace budget, without a rank assumption on stochastic gradients or commutation across times. We derive (i) an exact pathwise energy/budget identity retaining nonnegative geometric and secant reserves, (ii) a \emph{genuine} matrix-valued associated SDE with an exact signed Lyapunov-generator decomposition on bounded comparator tubes, and (iii) an exact covariance-matched \emph{frozen-geometry SDE semigroup} comparison followed by the actual same-sample Shampoo metric reset, and an exact reserve-dominating comparison of the discrete and moving-SDE generators. Together they yield an expected $O(N^{-1/2})$ averaged objective rate for general convex differentiable stochastic objectives, under bounded sample gradients and bounded unprojected iterates; a separately specified metric-projected variant has the radius bound automatically. The order of convergence is classical. The main methodological claim is a reusable tensor-geometry rate-transfer rule, not novelty of Shampoo or of its convergence rate. We \emph{do not} prove a two-sided weak approximation of the full random-accumulator process on fixed diffusion-time windows. The manuscript is a source-level proof draft requiring independent adversarial audit.
+\end{abstract}
+\textbf{Status and scope.} Exact algebraic lemmas and all theorem proofs are given below. Computational checks supplement the proofs but do not certify them. Only the cumulative, same-sample, inverse-fourth-root \emph{original Shampoo} variant is asserted for matrices. AdamW-style Shampoo, grafting, EMA, stale inverse roots, and finite-precision solvers are not covered. The original V8 manuscript and the pre-existing dual-averaging matrix calculus are unchanged.
+\tableofcontents
+\section{Research question and the exact algorithm}
+The objective of the rate-transfer programme is not to rename an existing online-mirror-descent bound. We seek a reusable \emph{SDE generator certificate $\to$ mixed local semigroup calculation $\to$ exact geometry-reset calculus $\to$ rate} that applies to a mathematically accurate stochastic optimiser. The essential obstacle is that accumulators change through $G G^\top$ using the \emph{same sample} that drives the parameter update. Freezing the \emph{new} random denominator and then multiplying an unconditional mean gradient through its inverse is generally invalid. We instead use a predictable old metric for the stochastic semigroup and retain the complete signed reset to the new metric.
+
+Let $q\ge1$ denote tensor order (it does \emph{not} denote a gradient), and let
+$\mathscr T=\R^{d_1\times\cdots\times d_q}$, $d=\prod_{j=1}^q d_j$, with the Frobenius inner product. We suppress a fixed vectorisation map and identify tensors with $\R^d$. For a tensor $g$, let $g_{(j)}\in\R^{d_j\times(d/d_j)}$ be its $j$-mode unfolding. Then $\tr(g_{(j)}g_{(j)}^\top)=\norm g_F^2$.
+
+Fix $a_j\in[0,\tfrac12]$ with $\sum_{j=1}^q a_j=\tfrac12$, and positive initial ridge matrices $S_{j,0}\succ0$. We define the tensor metric
+\begin{equation}\label{eq:metric}
+ \HH(S):=\bigotimes_{j=1}^q S_j^{a_j},\qquad
+ \HH(S)^{-1}:=\bigotimes_{j=1}^q S_j^{-a_j}.
+\end{equation}
+When $q=2$ and $a_1=a_2=\tfrac14$, the operator on a matrix $g$ is $\HH(S)^{-1}g=L^{-1/4}gR^{-1/4}$, with the placement of the factors determined by vectorisation. This is the original two-sided Shampoo preconditioner, not dual averaging.
+
+\begin{assumption}[Exact cumulative Shampoo and stochastic oracle]\label{ass:algorithm}
+Let $X_1\in\mathscr T$ and $\F_0$ contain the initial data. For $k\ge1$, $X_k,S_{j,k-1}$ are $\F_{k-1}$-measurable. Observe $G_k\in\mathscr T$, with
+\begin{equation}\label{eq:algo}
+ S_{j,k}=S_{j,k-1}+(G_k)_{(j)}(G_k)_{(j)}^\top,
+ \qquad X_{k+1}=X_k-\eta\HH(S_{1,k},\ldots,S_{q,k})^{-1}G_k,
+\end{equation}
+where $\eta>0$ is a fixed base learning rate. The same observation $G_k$ updates \emph{every} mode accumulator and the parameter. Assume
+$\E[G_k\mid\F_{k-1}]=\nabla f(X_k)$ for a differentiable convex $f:\mathscr T\to\R$ and a fixed global minimiser $X^\star$. For the unprojected theorem we assume an a.s. comparator radius
+\begin{equation}\label{eq:radius}
+ \norm{X_k-X^\star}_F\le D<\infty\quad\text{for every }k.
+\end{equation}
+To turn the data-dependent bound into an explicit $O(N^{-1/2})$ rate, also assume $\norm{G_k}_F\le G<\infty$ a.s. and $S_{j,0}=\delta_jI_{d_j}$ with $\delta_j>0$. For finite-horizon data-dependent inequalities one needs only the indicated expectations to be finite.
+\end{assumption}
+\begin{remark}
+The original matrix Shampoo algorithm \cite{Gupta2018} uses precisely the current-sample $L_k,R_k$ before the parameter update. Its regret theorem likewise uses a radius bound on iterates, and mentions a separately projected variant. Nothing here assumes gradient rank at most $r$; the resulting terminal budget differs from the rank-sensitive trace-product benchmark. The weighted exponents $a_j$ are an extension of the literal standard choice $1/(2q)$ and are not asserted to describe all practical Shampoo implementations.
+\end{remark}
+
+\section{A tensor-product noncommutative secant calculus}\label{sec:secant}
+The key observation is that tensor factors acting on \emph{different modes} commute, even if $S_{j,k}$ and $S_{j,k-1}$ fail to commute. This is the only commutativity used in the following argument.
+\begin{lemma}[Loewner monotonicity of the Shampoo metric]\label{lem:monotone}
+If $S_j^+\succeq S_j\succ0$ for each $j$, then $\HH(S^+)\succeq\HH(S)\succ0$ and $\HH(S^+)^{-1}\preceq\HH(S)^{-1}$. For any positive-semidefinite directions $K_j$, the Fr\'echet directional derivative $\dot H=\sum_j D_{S_j}\HH(S)[K_j]$ exists and satisfies $\dot H\succeq0$.
+\end{lemma}
+\begin{proof}
+Each power $t\mapsto t^{a_j}$ is operator monotone on $(0,\infty)$ for $0\le a_j\le1$. A telescoping expansion of tensor products, changing one factor at a time, expresses $\bigotimes_j(S_j^+)^{a_j}-\bigotimes_jS_j^{a_j}$ as a sum of tensor products of PSD increments with PSD unchanged factors. Every term is PSD. Inversion reverses Loewner order. Applying the same monotonicity to $S_j+tK_j$ and differentiating at $t=0$ yields $\dot H\succeq0$. No two different-time matrices need share eigenvectors.
+\end{proof}
+\begin{lemma}[Weighted tensor arithmetic--geometric mean]\label{lem:amgm}
+For $S_j\succ0$, let $A_j$ be the operator acting as $S_j^{-1/2}$ on mode $j$ and as the identity elsewhere. Then
+\begin{equation}\label{eq:amgm}
+ \HH(S)^{-1}=\prod_{j=1}^q A_j^{2a_j}
+ \preceq\sum_{j=1}^q 2a_j A_j.
+\end{equation}
+Consequently, for all $g\in\mathscr T$,
+\begin{equation}\label{eq:quadratic-amgm}
+ \ip{g}{\HH(S)^{-1}g}
+ \le\sum_j2a_j\tr\bigl(S_j^{-1/2}g_{(j)}g_{(j)}^\top\bigr).
+\end{equation}
+\end{lemma}
+\begin{proof}
+The matrices $A_j$ commute because their nonidentity actions lie on different tensor modes. Diagonalise them simultaneously. On each common eigenvector, their positive eigenvalues satisfy scalar weighted AM--GM, since $\sum_j2a_j=1$. This proves the \emph{operator} inequality, not merely a trace bound. The quadratic-form identity $\ip{g}{A_jg}=\tr(S_j^{-1/2}g_{(j)}g_{(j)}^\top)$ proves the second assertion.
+\end{proof}
+\begin{lemma}[New-point trace-square-root secant]\label{lem:sqrt}
+For $S^+\succeq S\succ0$,
+\begin{equation}\label{eq:sqrt-secant}
+ \tr(S^{+1/2})-\tr(S^{1/2})
+ \ge\tfrac12\tr\bigl(S^{+-1/2}(S^+-S)\bigr)\ge0.
+\end{equation}
+\end{lemma}
+\begin{proof}
+The spectral trace function $F(S)=\tr S^{1/2}$ is concave and differentiable on the positive definite cone. Its supporting hyperplane at $S^+$ gives $F(S)\le F(S^+)+\tfrac12\tr(S^{+-1/2}(S-S^+))$. Rearrange. The Fr\'echet derivative of $\tr S^{1/2}$ is $K\mapsto\tfrac12\tr(S^{-1/2}K)$ even for noncommuting directions $K$; this follows from the trace spectral calculus and does not require $S$ and $K$ to commute.
+\end{proof}
+\begin{theorem}[Rank-free tensor Shampoo variance-budget rule]\label{thm:budget}
+For one \emph{actual} Shampoo step with $S_j^+=S_j+g_{(j)}g_{(j)}^\top$, define
+\begin{equation}\label{eq:Psi}
+ \Psi(S):=2\sum_{j=1}^q a_j\tr S_j^{1/2}.
+\end{equation}
+Then $\Psi(S^+)\ge\Psi(S)$ and
+\begin{equation}\label{eq:key}
+ \boxed{\ip{g}{\HH(S^+)^{-1}g}\le 2[\Psi(S^+)-\Psi(S)].}
+\end{equation}
+For standard order-$q$ Shampoo $a_j=1/(2q)$, this means
+\begin{equation}\label{eq:tensor-rank-free}
+ \norm{g}_{\HH(S^+)^{-1}}^2
+ \le\frac2q\sum_j\bigl(\tr(S_j^{+1/2})-\tr(S_j^{1/2})\bigr).
+\end{equation}
+For matrices, $q=2$ yields the literal two-sided inequality
+\begin{equation}\label{eq:matrix-rank-free}
+ \boxed{\tr[g^\top(L^+)^{-1/4}g(R^+)^{-1/4}]
+ \le\Delta\tr\sqrt L+\Delta\tr\sqrt R.}
+\end{equation}
+No sampled-gradient rank bound or cross-time matrix commutation is assumed.
+\end{theorem}
+\begin{proof}
+Apply Lemma~\ref{lem:amgm} with the \emph{new} matrices $S_j^+$, then apply Lemma~\ref{lem:sqrt} separately to $g_{(j)}g_{(j)}^\top=S_j^+-S_j$:
+\[
+ \ip g{\HH(S^+)^{-1}g}\le\sum_j2a_j
+ \tr((S_j^+)^{-1/2}(S_j^+-S_j))
+ \le\sum_j4a_j\Delta\tr\sqrt{S_j}=2\Delta\Psi.
+\]
+The matrix and equal-weight variants follow by substitution.
+\end{proof}
+\begin{remark}[Comparison with existing matrix preconditioning]
+The 2018 Shampoo analysis proves a rank-sensitive variance control by comparing the Kronecker metric with an unstructured full-matrix accumulator \cite{Gupta2018}. The elementary rank-free inequality here uses a different \emph{additive} square-root-trace budget. It is not asserted that this gives uniformly sharper constants than the rank-sensitive theorem, or that it is new in the broader matrix-optimisation literature. Its importance for the present project is that it is a directly composable Loewner/secant verification rule.
+\end{remark}
+
+\section{Exact geometry-switching and nonnegative reserves}\label{sec:switch}
+Set $p=x-X^\star$, write $H^-=\HH(S)$ and $H^+=\HH(S^+)$, and let
+\begin{equation}\label{eq:energy}
+ F_H(x)=\frac1{2\eta}\ip{x-X^\star}{H(x-X^\star)},\qquad
+ \cB_D(S)=\frac{D^2}{2\eta}\tr\HH(S)+\eta\Psi(S).
+\end{equation}
+Both pieces of $\cB_D$ are monotone under Shampoo accumulator updates, and $F_H\ge0$.
+\begin{lemma}[Exact same-sample geometry-switch identity]\label{lem:switch}
+For $x^-:=x-\eta(H^-)^{-1}g$ and $x^+:=x-\eta(H^+)^{-1}g$,
+\begin{align}\label{eq:split}
+ F_{H^-}(x^-)-F_{H^-}(x)+\ip gp
+ &=\frac\eta2\ip g{(H^-)^{-1}g},\\
+ F_{H^+}(x^+)-F_{H^-}(x^-)
+ &=\frac1{2\eta}\ip p{(H^+-H^-)p}
+   +\frac\eta2\ip g{((H^+)^{-1}-(H^-)^{-1})g}.
+\end{align}
+The inverse-metric term in the second line is nonpositive; it must be \emph{retained} when charging the stochastic quadratic variation. Combining the two lines gives
+\begin{equation}\label{eq:postidentity}
+ F_{H^+}(x^+)-F_{H^-}(x)+\ip gp
+ =\frac1{2\eta}\ip p{\Delta H p}
+  +\frac\eta2\norm g_{(H^+)^{-1}}^2.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Expand $\ip{p-\eta H^{-1}g}{H(p-\eta H^{-1}g)}$ in the old and new metrics; both cross terms are $-2\eta\ip gp$. Subtraction gives the displayed identities. No stochastic independence is used.
+\end{proof}
+\begin{theorem}[Exact tensor budget transfer with retained reserves]\label{thm:exact}
+Suppose $\norm p_F\le D$, $S^+$ is the actual current-gradient update and $H^\pm$ are as above. Define
+\begin{align}\label{eq:reserves}
+ \cR_{\rm geom}&=\frac1{2\eta}
+ \left[D^2\tr(\Delta H)-\ip p{\Delta H p}\right]\ge0,\\
+ \cR_{\rm sec}&=\frac\eta2
+ \left[2\Delta\Psi-\norm g_{(H^+)^{-1}}^2\right]\ge0.
+\end{align}
+Then the following is an \emph{exact pathwise equality}:
+\begin{equation}\label{eq:exact}
+ \boxed{F_{H^+}(x^+)+\ip gp+\cR_{\rm geom}+\cR_{\rm sec}
+ =F_{H^-}(x)+\cB_D(S^+)-\cB_D(S).}
+\end{equation}
+In particular, the signed potential $V_D(x,S):=F_{\HH(S)}(x)-\cB_D(S)$ obeys
+\begin{equation}\label{eq:V-step}
+ V_D(x^+,S^+)-V_D(x,S)+\ip gp
+ =-\cR_{\rm geom}-\cR_{\rm sec}\le0.
+\end{equation}
+\end{theorem}
+\begin{proof}
+The metric increment $\Delta H\succeq0$ by Lemma~\ref{lem:monotone}. For any PSD $K$, $\ip p{Kp}\le\norm p^2\tr K\le D^2\tr K$, hence the first reserve is nonnegative. The second is nonnegative by Theorem~\ref{thm:budget}. Subtract \eqref{eq:postidentity} from the definition of $\Delta\cB_D$, and rearrange. It is equality, not merely a one-step expectation bound.
+\end{proof}
+\begin{remark}[Projection as an exact final reset]
+If $x^+$ is replaced by the metric projection $\Pi^{H^+}_{\mathcal C}(x^+)$ onto a closed convex set $\mathcal C$ containing $X^\star$, the weighted Pythagorean inequality gives
+$F_{H^+}(\Pi^{H^+}_{\mathcal C}(x^+))\le F_{H^+}(x^+)$. Add the nonnegative projection reserve $F_{H^+}(x^+)-F_{H^+}(\Pi^{H^+}_{\mathcal C}(x^+))$ to the left of \eqref{eq:exact}. This is a \emph{separate projected Shampoo variant}, not a claim that the original unprojected update is automatically bounded.
+\end{remark}
+
+\section{A genuine associated matrix-valued SDE certificate}\label{sec:sde}
+The local update inequality alone does not make an SDE proof. We now construct an actual continuous reference whose It\^o generator produces \emph{the same} signed certificate and identifies three nonnegative dissipations. The stochastic gradient's random outer products are replaced in this \emph{continuous generator} by their conditional raw moments; this reference is \emph{not} asserted to weakly approximate the entire Shampoo accumulator path.
+
+Fix measurable oracle conditional moments for a deterministic position $x$:
+\begin{equation}\label{eq:moments}
+ b(x)=\E[G\mid x]=\nabla f(x),\quad
+ M(x)=\E[gg^\top\mid x]=\Sig(x)+b(x)b(x)^\top,\quad
+ Q_j(x)=\E[G_{(j)}G_{(j)}^\top\mid x].
+\end{equation}
+We vectorise the gradient on the right-hand side of $M$. Assume, additionally in this section, that $b$, a chosen covariance factor $\sigma$ with $\sigma\sigma^\top=\Sig$, and the raw Gram matrices $Q_j$ are globally bounded and locally Lipschitz, and that $Q_j\succeq0$; this ensures a nonexplosive strong solution to the following reference process on each finite horizon. These \emph{continuous-process} assumptions are not required for the earlier pathwise or rate theorems.
+\begin{equation}\label{eq:sde}
+ \begin{aligned}
+ \dd Z_s&=-\eta\HH(S_s)^{-1}b(Z_s)\,\dd s
+          +\eta\HH(S_s)^{-1}\sigma(Z_s)\,\dd B_s,\\
+ \dd S_{j,s}&=Q_j(Z_s)\,\dd s,\qquad S_{j,0}\succ0.
+ \end{aligned}
+\end{equation}
+Because $S_{j,s}\succeq S_{j,0}$ and their derivatives are bounded, the matrix coordinates stay positive definite and in a finite-time bounded region. Hence $\HH(S)^{-1}$ is bounded; ordinary local-Lipschitz and linear-growth SDE theory applies to $Z$, with finite-time moments under the stated coefficient bounds. Let $\tau_D=\inf\{s:\norm{Z_s-X^\star}_F>D\}$.
+
+\begin{theorem}[Exact tensor SDE Lyapunov-generator decomposition]\label{thm:generator}
+On the tube $\norm{z-X^\star}_F\le D$, the signed potential $V_D=F-\cB_D$ of \eqref{eq:energy} satisfies
+\begin{equation}\label{eq:generator}
+ \boxed{\LL V_D=-\Phi(z)-\cR_{\rm metric}^{\rm SDE}
+       -\cR_{\rm tensor}^{\rm SDE}-\cR_{\rm mean}^{\rm SDE}\le-\Phi(z),}
+\end{equation}
+where $\Phi(z)=\ip{z-X^\star}{b(z)}\ge f(z)-f(X^\star)\ge0$, and, writing
+$H=\HH(S)$, $p=z-X^\star$ and $\dot H=D\HH(S)[Q_1(z),\dots,Q_q(z)]\succeq0$,
+\begin{align}\label{eq:sde-reserves}
+ \cR_{\rm metric}^{\rm SDE}
+ &=\frac1{2\eta}\left(D^2\tr\dot H-\ip p{\dot Hp}\right)\ge0,\\
+ \cR_{\rm tensor}^{\rm SDE}
+ &=\frac\eta2\left[2\sum_{j=1}^q a_j\tr(S_j^{-1/2}Q_j(z))
+                 -\tr(H^{-1}M(z))\right]\ge0,\\
+ \cR_{\rm mean}^{\rm SDE}&=\frac\eta2\ip{b(z)}{H^{-1}b(z)}\ge0.
+\end{align}
+In particular, for every finite $t$, optional stopping at $t\wedge\tau_D$ gives
+\begin{equation}\label{eq:stopped}
+ \E V_D(Z_{t\wedge\tau_D},S_{t\wedge\tau_D})
+ +\E\int_0^{t\wedge\tau_D}
+  [\Phi(Z_s)+\cR_{\rm metric}^{\rm SDE}+\cR_{\rm tensor}^{\rm SDE}
+  +\cR_{\rm mean}^{\rm SDE}]\,\dd s
+ =V_D(Z_0,S_0).
+\end{equation}
+All terms are integrable on finite stopped horizons with finite-moment initial data. This is a \emph{stopped} continuous comparison, not a claim that the unreflected SDE never leaves the tube.
+\end{theorem}
+\begin{proof}
+As the $S_j$ coordinates have finite variation, It\^o's formula gives no quadratic covariation between $S$ and the Brownian martingale in $Z$. The position differential of the energy is $\nabla_zF=H p/\eta$, and its position Hessian is $H/\eta$. Consequently its position drift and diffusion contribution is
+\[
+ -\ip p{b(z)}+\frac\eta2\tr(H^{-1}\Sig(z)).
+\]
+The finite-variation matrix contribution of $F$ equals $\ip p{\dot Hp}/(2\eta)$. The trace metric budget contributes $-D^2\tr\dot H/(2\eta)$. Finally,
+\[
+ \frac{\dd}{\dd s}\tr S_{j,s}^{1/2}
+ =\frac12\tr(S_{j,s}^{-1/2}Q_j(Z_s)),
+\]
+so the $\eta\Psi$ budget contributes
+$-\eta\sum_j a_j\tr(S_j^{-1/2}Q_j)$. Since $\Sig=M-bb^\top$, add and subtract $\eta\tr(H^{-1}M)/2$ to obtain \eqref{eq:generator} with the stated three reserves. The tensor AM--GM inequality \eqref{eq:quadratic-amgm} applied to the raw oracle tensor and then conditionally averaged shows
+\[
+ \tr(H^{-1}M)\le2\sum_j a_j\tr(S_j^{-1/2}Q_j).
+\]
+The other reserves are nonnegative by $\dot H\succeq0$ and the tube radius. Smooth matrix functional calculus on the positive cone justifies all matrix derivatives. The local stochastic integral has zero expectation under localization; bounded coefficients and the finite-time growth of $S$ permit removal of the localization before the bounded exit time. Dynkin's formula yields the stopped identity.
+\end{proof}
+\begin{remark}[The continuous certificate does not imply full weak approximation]
+The $S$ coordinates in \eqref{eq:sde} are deterministic \emph{conditional-moment drifts} given their continuously moving $Z$, whereas a literal discrete Shampoo accumulator makes one order-one random update $G_{(j)}G_{(j)}^\top$ per iteration. Their full transition laws generally have nonvanishing local weak defects for nonlinear accumulator tests. The \emph{separate} frozen-geometry semigroup in the next section is what actually couples the SDE calculus to the discrete method at the selected quadratic Lyapunov test. The distinction between these two continuous references is important; neither is silently equated with a full V8 fixed slow-time-window approximation.
+\end{remark}
+
+\section{Exact local semigroup transfer and the signed reset}\label{sec:semigroup}
+Let $x,H^-=\HH(S)$ be known just before drawing $G$, with conditional mean $b=b(x)$ and covariance $\Sig=\Cov(g\mid x)$. Consider the \emph{real} frozen-coefficient Gaussian SDE for one unit of the fast step clock,
+\begin{equation}\label{eq:frozen}
+ \dd Y_s=-\eta(H^-)^{-1}b\,\dd s
+   +\eta(H^-)^{-1}\sigma\,\dd B_s,
+ \qquad Y_0=x,\quad\sigma\sigma^\top=\Sig.
+\end{equation}
+This SDE is well-posed without any differentiability assumptions on $x\mapsto b(x)$ or its covariance, because the coefficients are fixed \emph{at the conditioning state}. Denote its transition semigroup by $P_s^{x,S}$.
+\begin{proposition}[Exact quadratic weak matching and generator cost]\label{prop:weak}
+With $F_{H^-}$ as above and $x^-:=x-\eta(H^-)^{-1}G$,
+\begin{equation}\label{eq:weakmatch}
+ \boxed{\E[F_{H^-}(x^-)\mid x,S]=P_1^{x,S}F_{H^-}(x).}
+\end{equation}
+Moreover, writing $\Phi(x)=\ip{x-X^\star}{b(x)}$, the generator of \eqref{eq:frozen} and its explicit Gaussian solution yield the exact mixed one-step relation
+\begin{equation}\label{eq:semigroup-envelope}
+ \boxed{P_1^{x,S}F_{H^-}(x)+\Phi(x)
+ =F_{H^-}(x)+\frac\eta2\tr[(H^-)^{-1}M(x)].}
+\end{equation}
+No discrete convergence recurrence is inserted as a hypothesis; this is an actual semigroup identity and an exact matching of the first two conditional moments of the \emph{virtual old-metric parameter update}.
+\end{proposition}
+\begin{proof}
+The time-one SDE displacement and the discrete virtual displacement have the same conditional mean $-\eta(H^-)^{-1}b$ and the same covariance $\eta^2(H^-)^{-1}\Sig(H^-)^{-1}$. As $F_{H^-}$ is quadratic in the position, their expected values agree. Alternatively, apply It\^o's formula and solve the affine Gaussian SDE explicitly:
+\[
+ P_1^{x,S}F_{H^-}(x)
+ =F_{H^-}(x)-\ip{x-X^\star}b
+ +\frac\eta2\tr[(H^-)^{-1}(\Sig+bb^\top)].
+\]
+The bracketed second moment is $M$, proving both statements.
+\end{proof}
+\begin{proposition}[Generator-to-discrete transfer without a new-gradient independence error]\label{prop:local}
+For the actual Shampoo update of Assumption~\ref{ass:algorithm} at time $k$, write $F_k=F_{H_{k-1}}(X_k)$, $B_k=\cB_D(S_{k-1})$ and let $\mathscr R_k=\cR_{{\rm geom},k}+\cR_{{\rm sec},k}$. Then
+\begin{equation}\label{eq:local}
+ \boxed{\E_k[F_{k+1}+\mathscr R_k]+\Phi(X_k)
+ =F_k+\E_k[B_{k+1}-B_k].}
+\end{equation}
+The proof is obtained by composing the actual semigroup identity \eqref{eq:semigroup-envelope} with the exact same-sample switching identity \eqref{eq:split}, and retaining the negative inverse-metric switch credit. Equivalently, \eqref{eq:local} is the conditional expectation of the pathwise equality \eqref{eq:exact}. Its SDE component is a \emph{one-step quadratic weak comparison}, not a two-sided comparison of the full accumulator law.
+\end{proposition}
+\begin{proof}
+Apply \eqref{eq:weakmatch} for the virtual old-metric step, then use \eqref{eq:semigroup-envelope} to identify its generator forcing and objective dissipation. Apply the \emph{realized} second line of \eqref{eq:split} to change both the metric and the position map. Its negative inverse-metric correction converts the old-metric raw-second-moment quadratic term into the new-metric one \emph{for the same observed $G_k$}; it is not discarded or factored through an expectation. Finally Lemma~\ref{lem:monotone} and Theorem~\ref{thm:budget} give the two nonnegative reserves. Taking conditional expectation yields \eqref{eq:local}. This calculation only uses the oracle's first two conditional moments in the SDE and pathwise matrix functional inequalities in the reset.
+\end{proof}
+\begin{theorem}[Reserve-completed SDE-to-Shampoo generator comparison]\label{thm:generator-defect}
+Assume the conditional oracle moment kernels of Section~\ref{sec:sde} agree with the one-step Shampoo law at the state $u=(x,S)$, with $\norm{x-X^\star}_F\le D$. Let $\mathcal A V_D(u):=\E[V_D(U^+)-V_D(u)\mid U=u]$ be the \emph{actual} discrete generator on the unit fast clock, and let $\LL$ be the \emph{moving-matrix SDE generator} of \eqref{eq:sde}. Put
+\[
+ \cR_{\rm SDE}(u)=\cR_{\rm metric}^{\rm SDE}(u)
+ +\cR_{\rm tensor}^{\rm SDE}(u)
+ +\cR_{\rm mean}^{\rm SDE}(u),\qquad
+ \cR_{\rm disc}(u,G)=\cR_{\rm geom}+\cR_{\rm sec}.
+\]
+Then the \emph{generator defect is exactly charged by the SDE reserve}:
+\begin{equation}\label{eq:generator-defect}
+ \boxed{(\mathcal A-\LL)V_D(u)
+  =\cR_{\rm SDE}(u)-\E[\cR_{\rm disc}(u,G)\mid u]
+  \le\cR_{\rm SDE}(u).}
+\end{equation}
+Consequently, the SDE certificate $\LL V_D=-\Phi-\cR_{\rm SDE}$ transfers to
+\begin{equation}\label{eq:discrete-generator}
+ \mathcal A V_D(u)\le-\Phi(x),
+\end{equation}
+\emph{without} demanding that the full augmented-state weak defect tends to zero. This is a verified, one-sided, reserve-dominating generator-consistency rule, not a postulated discrete Lyapunov assumption.
+\end{theorem}
+\begin{proof}
+Condition the exact pathwise identity \eqref{eq:V-step} on the pre-sample state: $\mathcal A V_D=-\Phi-\E\cR_{\rm disc}$. Theorem~\ref{thm:generator} gives $\LL V_D=-\Phi-\cR_{\rm SDE}$ at the \emph{same} state. Subtract. Both reserves are nonnegative by the preceding tensor AM--GM, matrix secant and geometry lemmas. This establishes \eqref{eq:generator-defect}; adding it to the SDE certificate gives \eqref{eq:discrete-generator}. The finite-step curvature defect is paid by the continuous reserve, and the residual discrete reserve is retained as additional dissipation. No Taylor approximation of $G_{(j)}G_{(j)}^\top$ is involved.
+\end{proof}
+
+\begin{remark}[Relationship to V8/V9 and proof interpretation]
+Proposition~\ref{prop:local} supplies precisely a \emph{budgeted mixed local semigroup certificate}. It fits the existing V9 split flow-then-reset calculus and the V8 accumulated-dissipation objective, with $\lambda=0$, a signed potential $F-\cB_D$, and two explicit nonnegative reserves. The energy telescope is algebraically equivalent to the classical variable-metric mirror-descent equality, and we make \emph{no} claim otherwise. The SDE-to-SA connection is made precise by the generator-defect identity \eqref{eq:generator-defect}, alongside the exact frozen-semigroup identity and the moving-matrix generator \eqref{eq:generator}. A full continuous-time weak approximation and fixed-time-window restart are neither assumed nor required for the resulting rate.
+\end{remark}
+
+\section{Rates for the unprojected and projected literal Shampoo algorithms}\label{sec:rates}
+\begin{theorem}[Convex tensor Shampoo via SDE rate transfer]\label{thm:rate}
+Under Assumption~\ref{ass:algorithm}, let $\overline X_N=N^{-1}\sum_{k=1}^N X_k$. Then for every $N\ge1$,
+\begin{equation}\label{eq:rate}
+ \boxed{\begin{aligned}
+ \E[f(\overline X_N)-f(X^\star)]
+ +\frac1N\sum_{k=1}^N\E\mathscr R_k
+ \le\frac{D^2}{2\eta N}\E\tr\HH(S_N)
+ +\frac\eta N\E[\Psi(S_N)-\Psi(S_0)].
+ \end{aligned}}
+\end{equation}
+For standard matrix Shampoo $q=2$, the right-hand side is
+\begin{equation}\label{eq:matrix-rate}
+ \frac{D^2}{2\eta N}\E[\tr(L_N^{1/4})\tr(R_N^{1/4})]
+ +\frac\eta{2N}\E[\tr\sqrt{L_N}-\tr\sqrt{L_0}
+                       +\tr\sqrt{R_N}-\tr\sqrt{R_0}].
+\end{equation}
+With $S_{j,0}=\delta_jI$ and $\norm{G_k}_F\le G$ a.s., this is bounded above by
+\begin{equation}\label{eq:explicit}
+ \frac{D^2}{2\eta N}\biggl(\prod_{j=1}^q d_j\biggr)
+ \biggl(\prod_{j=1}^q(\delta_j+NG^2)^{a_j}\biggr)
+ +\frac{2\eta}{N}\sum_{j=1}^q a_j d_j
+       \bigl(\sqrt{\delta_j+NG^2}-\sqrt{\delta_j}\bigr)
+ =O(N^{-1/2}).
+\end{equation}
+No gradient-rank hypothesis, inter-iteration matrix commutation, or Hessian smoothness condition is needed for \eqref{eq:rate}. The theorem gives an \emph{averaged objective gap}, not a last-iterate or nonconvex stationarity theorem.
+\end{theorem}
+\begin{proof}
+Sum the exact conditional identity \eqref{eq:local} over $k=1,\dots,N$ and telescope:
+\[
+ \E F_{N+1}+\sum_{k=1}^N\E\bigl[\Phi(X_k)+\mathscr R_k\bigr]
+ =\E F_1+\E[\cB_D(S_N)-\cB_D(S_0)].
+\]
+Because $\norm{X_1-X^\star}\le D$,
+$F_1\le D^2\tr H_0/(2\eta)$. Therefore $\E F_1-\cB_D(S_0)\le-\eta\Psi(S_0)$, and $F_{N+1}\ge0$. Convexity gives
+$f(X_k)-f(X^\star)\le\Phi(X_k)$ and Jensen's inequality gives the averaged claim. For bounded samples, each mode Gram increment has operator norm at most $\norm{G_k}_F^2\le G^2$, hence $S_{j,N}\preceq(\delta_j+NG^2)I$. Functional calculus yields
+$\tr\HH(S_N)=\prod_j\tr S_{j,N}^{a_j}\le(\prod_jd_j)\prod_j(\delta_j+NG^2)^{a_j}$ and
+$\tr\sqrt{S_{j,N}}-\tr\sqrt{S_{j,0}}\le d_j(\sqrt{\delta_j+NG^2}-\sqrt{\delta_j})$.
+Because $\sum_j a_j=1/2$, the right-hand side is $O(N^{-1/2})$ after division by $N$.
+\end{proof}
+\begin{corollary}[Metric-projected Shampoo on a bounded convex domain]\label{cor:proj}
+Let $\mathcal C\subset\mathscr T$ be nonempty, closed, convex and bounded, with comparator $X^\star\in\mathcal C$, and let $D=\sup_{x\in\mathcal C}\norm{x-X^\star}_F$. Replace only the final position update in \eqref{eq:algo} by
+\begin{equation}\label{eq:projection}
+ X_{k+1}=\Pi^{\HH(S_k)}_{\mathcal C}
+ \left[X_k-\eta\HH(S_k)^{-1}G_k\right],\qquad X_1\in\mathcal C.
+\end{equation}
+Then \eqref{eq:rate}--\eqref{eq:explicit} hold for this \emph{separately specified} algorithm, with an additional nonnegative projection reserve retained on the left. No bounded-iterate assumption needs to be imposed beyond membership in $\mathcal C$.
+\end{corollary}
+\begin{proof}
+Weighted metric projection decreases the squared distance to every $X^\star\in\mathcal C$, as noted after Theorem~\ref{thm:exact}. Add its nonnegative decrease to the reserves, and repeat the proof of Theorem~\ref{thm:rate}.
+\end{proof}
+\begin{remark}[Why this is the same Shampoo and how the bound compares]
+The primary theorem uses exactly the unprojected matrix update in Algorithm 1 of Gupta--Koren--Singer when $q=2$, $a_1=a_2=1/4$. Its pathwise radius hypothesis mirrors the $D=\max_k\norm{W_k-W^\star}_F$ condition in their regret bound. The original result is rank-sensitive and proportional to $\tr L_N^{1/4}\tr R_N^{1/4}$. Our extra additive terminal term is a trace-square-root budget, which may be larger or smaller depending on geometry; no uniform improvement over that theorem is claimed. The projected variant mirrors an option discussed (but omitted from the original practical algorithm) by those authors. Neither result is new merely because it gives order $N^{-1/2}$.
+\end{remark}
+
+\begin{corollary}[Pathwise online-convex regret]\label{cor:online}
+Suppose instead that $\ell_1,\ldots,\ell_N$ are any convex losses revealed sequentially and $G_k\in\partial\ell_k(X_k)$ (in particular they may depend adaptively on the past). Run the same literal cumulative Shampoo algorithm with any fixed $\eta>0$. Whenever $\max_{1\le k\le N}\norm{X_k-X^\star}_F\le D$, one has the completely \emph{pathwise} inequality
+\begin{equation}\label{eq:online}
+ \boxed{\sum_{k=1}^N[\ell_k(X_k)-\ell_k(X^\star)]
+ +\sum_{k=1}^N\mathscr R_k
+ \le\frac{D^2}{2\eta}\tr\HH(S_N)
+       +\eta[\Psi(S_N)-\Psi(S_0)].}
+\end{equation}
+Thus no unbiasedness, distributional assumption, smoothness of a loss, or rank restriction is needed for the data-dependent online inequality. If the radius is a finite \emph{random} $D_N=\max_k\norm{X_k-X^\star}_F$, the same statement holds with $D=D_N$ on that finite trajectory; without an independent bound on $D_N$ this does not imply an $O(\sqrt N)$ expectation bound.
+\end{corollary}
+\begin{proof}
+The convex subgradient inequality gives $\ell_k(X_k)-\ell_k(X^\star)\le\ip{G_k}{X_k-X^\star}$. Sum the \emph{pathwise} identity \eqref{eq:exact}, discard its nonnegative terminal energy, and use $F_{H_0}(X_1)\le D^2\tr H_0/(2\eta)$.
+\end{proof}
+\begin{remark}
+The original Shampoo theorem is an online-convex regret result, so Corollary~\ref{cor:online} is the correct direct benchmark \cite{Gupta2018}. The stochastic convex result in Theorem~\ref{thm:rate} is its unbiased-oracle consequence with the explicit SDE interpretation. This benchmark makes it particularly important \emph{not} to claim a newly discovered optimal regret order.
+\end{remark}
+
+\section{Why a full augmented-state V8 weak approximation does not follow}\label{sec:failure}
+\begin{proposition}[An order-one weak defect in a raw accumulator test]\label{prop:obstruction}
+Even for scalar Shampoo at a frozen position, the literal random accumulator update generally fails a small weak comparison with a continuous \emph{raw-mean-drift} accumulator reference on a unit step. For instance take $G\in\{0,1\}$ with equal probabilities, set $S^+=S+G^2$, and compare with the moment-flow $\bar S_1=S+\E G^2=S+1/2$. For the test $\psi(s)=s^2$,
+\begin{equation}\label{eq:obstruction}
+ \E\psi(S^+)-\psi(\bar S_1)=\frac14
+\end{equation}
+for every stepsize $\eta>0$. Hence matching the accumulator's first moment is not enough to approximate its full transition semigroup in a norm that tests $\psi$.
+\end{proposition}
+\begin{proof}
+$\E(S+G^2)^2=S^2+S+1/2$, whereas $(S+1/2)^2=S^2+S+1/4$. Subtract.
+\end{proof}
+\begin{remark}
+This counterexample does not affect the local rate-transfer theorem, because that proof compares the \emph{predictable old-metric position update} to its frozen Gaussian semigroup for a \emph{quadratic} test, then handles the actual random matrix reset through an exact pathwise inequality. A genuine whole-window weak approximation would require an additional fast jump/matrix-noise model and an independent quantitative argument. A whole-window theorem must not be claimed simply by telescoping the present local semigroup identities.
+\end{remark}
+
+\section{Worked special cases and further uses}\label{sec:examples}
+\subsection{Scalar and ordinary full-matrix AdaGrad}
+For $q=1$, $a_1=1/2$, the literal preconditioner is $S_k^{-1/2}$ and $\Psi(S)=\tr S^{1/2}$. The secant rule is the familiar full-matrix AdaGrad inequality
+$g^\top S_k^{-1/2}g\le2(\tr\sqrt{S_k}-\tr\sqrt{S_{k-1}})$. Our tensor proof therefore has the correct one-mode reduction. For $q=2$, $a_1=a_2=1/4$, it is precisely two-sided Shampoo. For $q\ge3$ it gives the original $q$-mode inverse-$1/(2q)$ tensor update, without imposing rank bounds on the mode unfoldings.
+\subsection{Weighted one- and two-sided preconditioning}
+Choosing $a_1=1/2$, $a_2=0$ recovers a one-sided matrix preconditioner; choosing $a_1+a_2=1/2$ interpolates continuously between one- and two-sided cases. The underlying AM--GM and square-root trace budget use the weights $2a_j$, so the same proof works without a case split. This is a \emph{convex cumulative-accumulator} statement; it does not certify the modern AdamW-style Shampoo updates analysed by Li, Dong and Lin \cite{Li2026}, which include additional algorithmic components and target nonconvex stationarity.
+\subsection{A numerical verification protocol}
+A companion script tests three algebraic properties on random positive definite accumulators with unrelated eigenbases, including mode orders 1--4: (i) $H^+\succeq H^-$, (ii) the rank-free trace-square-root secant rule, and (iii) equality of the full post-update switching formula. It also verifies nonpositivity of the exact budgeted one-step residual. These tests do not replace the analytic proofs. The code uses double precision and small matrix dimensions; tolerance is stated in the script.
+
+\section{Audit boundary, contribution and next steps}\label{sec:audit}
+\subsection{What is proved in this research note}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{.31\linewidth}X@{}}\toprule
+Result & Status and necessary restrictions\\\midrule
+Tensor AM--GM and trace-square-root secant & Proved matrix inequalities for positive definite mode accumulators and weights $\sum a_j=1/2$\\
+Literal Shampoo step and reserves & Exact pathwise equality for all sampled gradients under comparator radius $D$; no cross-time commutation\\
+Moving-accumulator SDE & Actual nonexplosive SDE under additional coefficient hypotheses; local generator identity on $\norm{x-X^\star}\le D$, stopped Dynkin formula\\
+Frozen old-metric SDE comparison & Exact first-two-moment quadratic weak matching and one-step generator envelope; genuine SDE, not full augmented weak matching\\
+General convex Shampoo rate & Source-level $O(N^{-1/2})$ averaged objective with bounded samples and bounded unprojected iterates (or explicit metric projection)\\
+Genuine fixed slow-time weak-window theorem & \textbf{Not proved}; raw-mean-drift reference alone has an order-one accumulator-test defect\\
+Independent referee / Lean proof & \textbf{Not performed}; audit before registering as independently verified\\\bottomrule
+\end{tabularx}
+\end{center}
+\subsection{Mathematical novelty and cost of the method}
+The central \emph{rate order} and Shampoo's construction are established in \cite{Gupta2018}. Their proof already uses adaptive Kronecker geometry and matrix inequalities, so it would be wrong to represent an $O(\sqrt N)$ regret bound or the energy telescope as a newly invented convergence theorem. The mathematical contribution proposed for the SGD\_SDE programme is narrower: an explicit \emph{rank-free tensor secant budget}, a signed \emph{continuous SDE generator identity with three nonnegative reserves}, and a local \emph{covariance-matched SDE-semigroup-plus-reset} rule that generates the same rate for the \emph{literal algorithm}. The result may have a value as a component of a compositional transfer calculus, provided its formulation is genuinely reusable and an independent audit confirms it.
+
+The separate October 26 \emph{Compositional Lyapunov Transfer Calculus} report proves a \emph{dual-averaging} matrix-preconditioner rule. That construction is not invoked here to change Shampoo's update. Instead, this note develops an operator-level tensor product rule and a current-sample reset certificate suited to the original primal update. This is the key distinction between the two research examples.
+\subsection{Specific independent-audit priorities}
+\begin{enumerate}[leftmargin=2em,itemsep=2pt]
+\item Verify tensor-factor/vectorisation ordering and the weighted AM--GM operator inequality for all $a_j\ge0$, $\sum a_j=1/2$; check the limiting one-sided case.
+\item Recheck the \emph{new-metric} trace-square-root supporting-plane inequality, and carefully test noncommuting and repeated-eigenvalue cases. Verify numerical finite-precision matrix powers are not used as proof.
+\item Audit the exact signed inverse-metric switching credit; throwing it away too early would require a different (and potentially weaker) old-metric variance bound.
+\item Verify the moving SDE matrix Fr\'echet derivative and absence of spurious $Z$--$S$ quadratic covariation, including the raw-versus-central covariance split $M=\Sig+bb^\top$.
+\item Check all conditional expectations and stopping/localisation assumptions. The moving SDE generator certificate holds on a radius tube; the unprojected stochastic algorithm's radius is \emph{assumed}, not derived.
+\item Verify the projected weighted Pythagorean inequality and distinguish this variant from unprojected practical Shampoo.
+\item Compare the constants to the original rank-sensitive theorem \cite{Gupta2018} and later nonconvex AdamW-style Shampoo \cite{Li2026}; do not claim novelty of the classical order or one-to-one comparison with different algorithms.
+\item Investigate genuine window-only weak comparison only if it offers additional value; no global weak approximation is needed to obtain the present convex rate.
+\end{enumerate}
+\subsection{Integration gate}
+\textbf{Proposed Zoo status:} Z47, \emph{successful source-level restricted research candidate; independent audit pending}. This is justified for the original cumulative Shampoo matrix algorithm with bounded comparator radius and bounded stochastic gradients, and for the corresponding explicitly projected variant. Its tensor generalisation is a separate extension. Do not mark Z47 Lean-verified or merge this note into \texttt{V8/main.tex} before an independent audit. Once checked, future work could explore (i) removing the unprojected radius assumption by a non-circular stability argument, (ii) spectral/data-dependent constants versus the original benchmark, and (iii) other tensor-geometric algorithms using the same signed semigroup calculus.
+\begin{thebibliography}{9}\small
+\bibitem{Gupta2018} V. Gupta, T. Koren, and Y. Singer, \emph{Shampoo: Preconditioned Stochastic Tensor Optimization}, ICML 2018, PMLR 80:1842--1850. \url{https://proceedings.mlr.press/v80/gupta18a.html}.
+\bibitem{Li2026} H. Li, Y. Dong, and Z. Lin, \emph{Convergence Rate Analysis of the AdamW-Style Shampoo: Unifying One-Sided and Two-Sided Preconditioning}, ICML 2026, PMLR 306:66698--66720. \url{https://proceedings.mlr.press/v306/li26ai.html}.
+\bibitem{SGDCalculus} \emph{A Compositional Lyapunov Transfer Calculus for Stochastic Approximation}, SGD\_SDE research report, 26 October 2026, \texttt{AI\_Output/TRANSFER\_CALCULUS\_RESEARCH\_REPORT.tex}.
+\bibitem{V8} \emph{A Rate Transfer Method: Convergence Rates in Stochastic Gradient Descent via Stochastic Differential Equations}, SGD\_SDE V8, \texttt{V8/main.tex}, research manuscript.
+\end{thebibliography}
+\end{document}

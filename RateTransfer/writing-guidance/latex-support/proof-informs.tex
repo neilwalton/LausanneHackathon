@@ -1,0 +1,12 @@
+% Proof adapter for INFORMS classes, including Operations Research and
+% Mathematics of Operations Research.
+%
+% The INFORMS class supplies \proof, \endproof, and normally \Halmos. The
+% fallback below is useful for local compatibility tests.
+%
+% Paper body files should use the same \Beginproof/\Endproof interface as an
+% article or arXiv version. Only this adapter changes between versions.
+
+\providecommand{\Halmos}{\ensuremath{\Box}}
+\newcommand{\Beginproof}[1]{\proof{Proof{#1}.}}
+\newcommand{\Endproof}{\hfill\Halmos\endproof}

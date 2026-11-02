@@ -1,0 +1,749 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,amsthm,mathtools,booktabs,array,enumitem,xcolor,hyperref,fancyhdr}
+\definecolor{ink}{HTML}{1E3448}
+\definecolor{accent}{HTML}{1C6E75}
+\hypersetup{hidelinks,pdftitle={Epsilon-uniform finite-time SDE rate transfer for literal AdamW}}
+\setlength{\parskip}{5pt}\setlength{\parindent}{0pt}\setlength{\emergencystretch}{2em}
+\setlist[itemize]{topsep=2pt,itemsep=2pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\color{ink} Uniform-in-\(\varepsilon\) AdamW transfer}\fancyhead[R]{\small Research manuscript, 29 Oct 2026}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0.35pt}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+\newcommand{\R}{\mathbb R}\newcommand{\E}{\mathbb E}\newcommand{\PP}{\mathbb P}\newcommand{\F}{\mathcal F}\newcommand{\norm}[1]{\left\lVert#1\right\rVert}\newcommand{\abs}[1]{\left\lvert#1\right\rvert}\newcommand{\ip}[2]{\left\langle#1,#2\right\rangle}\newcommand{\Id}{\mathrm{Id}}\newcommand{\tr}{\operatorname{tr}}\newcommand{\Lip}{\operatorname{Lip}}\newcommand{\cone}{\mathcal C}\newcommand{\eps}{\varepsilon}\newcommand{\nablaq}{\nabla f}
+\title{\vspace{-12mm}\color{ink}\bfseries Removing Small-\(\varepsilon\) Singularities from the\\[2pt] Entire AdamW SDE Rate-Transfer Bound\\[4pt]\large Uniform Poisson Correctors, Finite Windows, and Nonasymptotic Rates}
+\author{Research derivation and proof audit \quad\textit{(source-level; independent verification outstanding)}}
+\date{29 October 2026}
+\begin{document}\maketitle
+\begin{abstract}
+The previous AdamW--SDE transfer argument gave an alignment coefficient that need not vanish as the normalization offset \(\eps\downarrow0\), but its corrector and finite-window constants could still diverge like powers of \(1/\eps\). We close that gap for a substantial, explicitly delimited class of the \emph{literal bias-corrected AdamW algorithm}. Assume fixed \(0\le\beta_1<1\), \(0<\beta_2<1\) with \(\beta_1^2<\beta_2\); bounded smooth mean gradients; bounded iid-in-time additive noise whose scalar marginal densities are bounded and of finite variation (in particular, \(W^{1,1}\)); and bounded steps. The weighted-EMA cone makes every actual and frozen normalized update uniformly bounded even at \(\eps=0\). Two or more independent retained observations yield uniform negative moments of the second-moment EMA. Differentiating \emph{centred} frozen-chain couplings, rather than bounding the normalizer itself, proves that the post-sample Poisson corrector is globally Lipschitz in its slow parameter with constants independent of \(0\le\eps\le\eps_0\). Hence the exact corrected AdamW recursion has a uniform \(O(\eta_n^2)\) transport remainder, including same-sample normalization, zero initialization and bias correction. We prove uniform finite-horizon weak comparison with both an effective ODE and any weakly existing covariance-matched small-noise SDE, and a high-probability window bound. For symmetric additive noise, the full bounds yield \(\eps\)-uniform last-iterate \(O(1/n)\) loss and distance bounds on a nonseparable log-cosh objective even with \(\lambda=0\), as well as a positive-decay strongly convex quadratic result, nonconvex stationarity certificates, and a small-stepsize constant-stepsize floor. We identify a counterexample when second-moment memory is absent, and do not claim covariance-sharp second-order equivalence. This is a mathematical working proof, not an independently refereed priority claim.
+\end{abstract}
+\tableofcontents
+\vspace{4pt}
+\section{Scope, improvement, and precise status}
+The research question is whether the \emph{entire} rate-transfer inequality, including the nonstationary fast-filter correction and genuine finite slow-time windows, can have constants uniform in the normalization offset \(\eps\downarrow0\). The preceding working notes established a fixed-\(\eps\) Poisson decomposition and a variance-assisted alignment inequality, but bounded the normalized output by \(M/\eps\); this contaminated the state increment, Poisson bound, parameter modulus and rate prefactor. The present theorem does not merely improve the drift certificate. It gives bounds for \emph{all of those terms} independent of \(\eps\in[0,\eps_0]\).
+
+The assumptions are not universal: \(\beta_1^2<\beta_2\) is a sufficient weighted-cone condition, and smooth scalar noise densities are a substantive anti-concentration hypothesis. Neither is hidden. We retain the exact same-sample denominator and the standard bias corrections. At \(\eps=0\) the update is interpreted at the almost-surely positive observed denominator, with the convention \(0/0=0\) for inaccessible exceptional states.
+
+\section{Literal AdamW and regular additive-noise regime}
+Let \(\xi_n\) be independent over time. Let \(q:\R^d\to\R^d\) be globally bounded and globally Lipschitz, with \(\norm{q(x)}_\infty\le Q\). Let \(\zeta_n\in\R^d\) be iid over time, centered and bounded, with \(\norm{\zeta_n}_\infty\le Z\). Dependence \emph{across coordinates of a single \(\zeta_n\)} is allowed. Set \(G(x,\xi_n)=q(x)+\zeta_n\) and \(M=Q+Z\), choosing \(M>0\).
+
+\textbf{Noise regularity (AC).} Every scalar marginal \(\zeta_i\) possesses a density \(p_i\) with
+\begin{equation}\label{eq:density}
+ \norm{p_i}_\infty\le P<\infty,\qquad \norm{p_i'}_{L^1(\R)}\le J<\infty,
+ \qquad p_i\in W^{1,1}(\R).
+\end{equation}
+The distributions need not be Gaussian, positive everywhere, symmetric or independent across coordinates. For \emph{objective} results we additionally assume symmetry of each \(\zeta_i\) and positive coordinate variances \(\sigma_i^2>0\). Smooth compactly supported nondegenerate densities satisfy (AC).
+
+Fix
+\begin{equation}\label{eq:betas}
+ 0\le\beta_1<1,\qquad 0<\beta_2<1,\qquad
+ \beta_1^2<\beta_2,\qquad 0\le\eps\le\eps_0<\infty.
+\end{equation}
+Let \(\eta_n>0\) be nonincreasing and let \(\lambda\ge0\). From \(m_0=v_0=0\) define
+\begin{align}
+ g_{n+1}&=q(x_n)+\zeta_{n+1},\notag\\
+ m_{n+1}&=\beta_1m_n+(1-\beta_1)g_{n+1},\qquad
+ v_{n+1}=\beta_2v_n+(1-\beta_2)g_{n+1}^{\odot2},\notag\\
+ x_{n+1}&=x_n-\eta_n\left(\lambda x_n+
+ \frac{m_{n+1}/(1-\beta_1^{n+1})}
+ {\sqrt{v_{n+1}/(1-\beta_2^{n+1})}+\eps}\right).
+ \label{eq:adamw}
+\end{align}
+All operations involving division and square roots are coordinatewise. If \(\lambda>0\), assume \(0\le\lambda\eta_n\le1\).
+
+Write \(r=\sqrt v\) and let the frozen filter, given \(x\), evolve by
+\begin{align}
+ F_x((m,r),\zeta)&=\left(\beta_1m+(1-\beta_1)(q(x)+\zeta),
+ \sqrt{\beta_2 r^{\odot2}+(1-\beta_2)(q(x)+\zeta)^{\odot2}}\right),\notag\\
+ h_\eps(m,r)&=m\oslash(r+\eps),\qquad K_x\varphi(y)=\E\varphi(F_x(y,\zeta)).
+ \label{eq:filter}
+\end{align}
+The frozen chain has a unique stationary law \(\pi_x\): its coordinates are the infinite EMA series. Define \(\bar h_\eps(x)=\pi_xh_\eps\), \(b_\eps(x)=-\lambda x-\bar h_\eps(x)\).
+
+\section{A deterministic normalized-filter cone, uniform in epsilon}
+Set
+\begin{equation}\label{eq:Cbeta}
+ C_\beta=\frac{1-\beta_1}
+ {\sqrt{(1-\beta_2)(1-\beta_1^2/\beta_2)}},\qquad
+ B_\beta=\frac1{\sqrt{(1-\beta_2)(1-\beta_1^2/\beta_2)}}.
+\end{equation}
+For each coordinate define the compact cone-slice
+\begin{equation}\label{eq:cone}
+ \cone_M=\{(m,r):0\le r_i\le M,\ |m_i|\le M,\ |m_i|\le C_\beta r_i\text{ for all }i\}.
+\end{equation}
+\begin{lemma}[Invariant EMA cone and exact bias-correction bound]\label{lem:cone}
+Every frozen filter \(F_x\) preserves \(\cone_M\). The zero initial state, every actual \((m_n,\sqrt{v_n})\), and every frozen stationary state belong to \(\cone_M\). On \(\cone_M\), uniformly for \(0\le\eps\le\eps_0\),
+\begin{equation}\label{eq:hbnd}
+ \norm{h_\eps(m,r)}_\infty\le C_\beta.
+\end{equation}
+For the exact bias-corrected observed update \(h_{\eps,t}\) at time \(t\ge1\),
+\begin{equation}\label{eq:biasbnd}
+ \norm{h_{\eps,t}(m_t,r_t)}_\infty\le B_\beta,
+ \quad \norm{h_{\eps,t}-h_\eps}_\infty
+ \le C_{\mathrm{bias}}(\beta_1^t+\beta_2^t)
+\end{equation}
+\emph{on the cone}, for a finite constant \(C_{\mathrm{bias}}\) depending only on the betas, not on epsilon. Consequently there is a deterministic \(B<\infty\), independent of epsilon, such that \(\norm{x_{n+1}-x_n}\le B\eta_n\). For \(\lambda>0\), the actual physical iterates have an epsilon-independent invariant coordinate box
+\begin{equation}\label{eq:xbox}
+ \norm{x_n}_\infty\le R:=\max\{\norm{x_0}_\infty,B_\beta/\lambda\}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+For one coordinate, if \(|m|\le C_\beta r\), Cauchy--Schwarz gives
+\[
+ |\beta_1m+(1-\beta_1)g|^2\le
+ \left(\frac{\beta_1^2C_\beta^2}{\beta_2}
+       +\frac{(1-\beta_1)^2}{1-\beta_2}\right)
+ \left(\beta_2r^2+(1-\beta_2)g^2\right)=C_\beta^2(r')^2.
+\]
+The equality is exactly the definition of \(C_\beta\). The bounds \(|m'|\le M\) and \(r'\le M\) follow by convexity and the norm formula. Stationarity is obtained as the limit of filters started at zero far in the past, so inherits the closed cone. The ratio \(|m|/(r+\eps)\le C_\beta\) follows even if \(r=0\), where the cone forces \(m=0\).
+
+Writing the bias correction exactly,
+\[
+ h_{\eps,t}(m,r)=\frac{\sqrt{1-\beta_2^t}}{1-\beta_1^t}
+ \frac{m}{r+\eps\sqrt{1-\beta_2^t}},
+\]
+shows \(\norm{h_{\eps,t}}_\infty\le B_\beta\) (alternatively use the finite weighted Cauchy--Schwarz series). The inequalities \(1-\beta_i^t\ge1-\beta_i\), \(|1-\sqrt{1-z}|\le z\), and \(\abs{m}\le C_\beta r\) imply the second estimate in \eqref{eq:biasbnd}, including \(\eps=0\), with constants depending only on betas. If \(\lambda=0\), take \(B=\sqrt d B_\beta\). If \(\lambda>0\), \eqref{eq:adamw} gives \(|x_{n+1,i}|\le(1-\lambda\eta_n)|x_{n,i}|+\eta_nB_\beta\), proving \eqref{eq:xbox}; one may take \(B=\sqrt d(\lambda R+B_\beta)\).
+\end{proof}
+\begin{remark}
+The displayed cone is a \emph{structural} property of the complete EMA history, not a lower bound on any observed gradient. Arbitrarily many coordinates of individual observations may be arbitrarily close to zero. Standard Adam parameters \((\beta_1,\beta_2)=(0.9,0.999)\) satisfy \(\beta_1^2<\beta_2\).
+\end{remark}
+
+\section{Persistent excitation supplies every needed inverse moment}
+\begin{lemma}[Uniform inverse moments of retained second-moment filters]\label{lem:inverse}
+Fix a scalar coordinate, a frozen value \(q\in[-Q,Q]\), any initial \(r_0\in[0,M]\), and let \(r_k\) be its denominator after \(k\) frozen observations. If \(p>0\) and \(J\) is an integer strictly larger than \(p\), then for \(k\ge J\),
+\begin{equation}\label{eq:inverse}
+ \sup_{q,\,r_0,\,k\ge J}\E\,r_k^{-p}\le N_{p,J}<\infty,
+\end{equation}
+where \(N_{p,J}\) depends on \(P,M,\beta_2,p,J\) but \emph{not on epsilon or the frozen parameter}. The stationary denominator \(r_\infty(q)\) has every finite inverse moment, uniformly in \(q\). For the actual nonstationary AdamW filter, \(\sup_{n\ge J}\E r_{n,i}^{-p}\le N_{p,J}\) as well, despite the adapted positions \(x_{n-1}\).
+\end{lemma}
+\begin{proof}
+The last \(J\) terms in the EMA satisfy
+\[
+ r_k^2\ge (1-\beta_2)\sum_{j=0}^{J-1}\beta_2^j g_{k-j}^2
+ \ge c_J\sum_{j=0}^{J-1}g_{k-j}^2,
+ \qquad c_J=(1-\beta_2)\beta_2^{J-1}>0.
+\]
+For a frozen parameter, the joint density of these \(J\) scalar observations is bounded by \(P^J\), and their magnitudes are bounded by \(M\). Therefore
+\begin{equation}\label{eq:radial}
+ \E r_k^{-p}\le c_J^{-p/2}P^J
+ \int_{[-M,M]^J}\left(\sum_{j=1}^J g_j^2\right)^{-p/2}dg
+ <\infty,
+\end{equation}
+where finiteness is precisely \(J>p\). This proves the stationary bound by the same last-\(J\)-samples argument. Along actual AdamW, the conditional density of each scalar observation given the past is \(p_i(g-q_i(x))\le P\); repeated conditioning bounds the joint density of any \(J\) successive scalar observations by \(P^J\), even though their centers are adapted. Hence the same integral proves the final assertion.
+\end{proof}
+\begin{remark}
+Two retained independent observations give \(\E r^{-1}<\infty\); three give \(\E r^{-2}<\infty\). The latter is what makes the \emph{derivative of the centered corrector} summable. Smooth bounded noise alone would not suffice if the denominator used only one observation.
+\end{remark}
+
+\section{A genuinely epsilon-uniform first Poisson corrector}
+Define the stationary averaged output \(\bar h_\eps(x)=\pi_x h_\eps\). The post-sample correction is the \emph{centered} Poisson series
+\begin{equation}\label{eq:u}
+ u_{\eps,x}(y)=\sum_{j=1}^\infty\big(K_x^jh_\eps(y)-\bar h_\eps(x)\big),
+ \qquad (\Id-K_x)u_{\eps,x}=K_xh_\eps-\bar h_\eps.
+\end{equation}
+The central improvement is not to differentiate \(h_\eps\) at \(r=0\). Instead, we differentiate \emph{the difference between two frozen chains}, which is geometrically small even after differentiation.
+
+\begin{theorem}[Uniform boundedness and parameter Lipschitz continuity of the corrector]\label{thm:corrector}
+Under \eqref{eq:density}--\eqref{eq:betas} and the bounded additive oracle assumptions, there are finite constants \(U,L_u,L_h,D_0\), \emph{independent of \(0\le\eps\le\eps_0\)}, such that for every \(x,x'\in\R^d\) and \(y\in\cone_M\),
+\begin{align}
+ \norm{u_{\eps,x}(y)}&\le U,\qquad
+ \norm{u_{\eps,x}(y)-u_{\eps,x'}(y)}\le L_u\norm{x-x'},\label{eq:uniformu}\\
+ \norm{\bar h_\eps(x)}&\le\sqrt d C_\beta,\qquad
+ \norm{\bar h_\eps(x)-\bar h_\eps(x')}\le L_h\norm{x-x'}.
+ \label{eq:uniformh}
+\end{align}
+The centered post-sample innovation
+\begin{equation}\label{eq:D}
+ D_{\eps}(x,y,\zeta)=-h_\eps(F_x(y,\zeta))
+ -u_{\eps,x}(F_x(y,\zeta))+u_{\eps,x}(y)+\bar h_\eps(x)
+\end{equation}
+satisfies \(\E[D_\eps(x,y,\zeta)]=0\) and \(\norm{D_\eps(x,y,\zeta)}\le D_0\) on the cone, uniformly in epsilon. If \(q\in C_b^2\), the averaged drift \(b_\eps=-\lambda x-\bar h_\eps(x)\) is \(C^2\) with bounded first and second derivatives, uniformly in epsilon.
+\end{theorem}
+\begin{proof}
+\textit{Step 1: work one coordinate at a time.} The \(i\)-th coordinate of the frozen output depends only on \(q_i(x)\), its own filter state \((m_i,r_i)\), and the scalar marginal \(\zeta_i\). Cross-coordinate correlations therefore play no role in its scalar Poisson equation. Put \(q=q_i(x)\), \(\rho=\max\{\beta_1,\sqrt{\beta_2}\}<1\), \(\varphi_\eps(m,r)=m/(r+\eps)\), and couple a chain \(Y_j^y(q)\) started from a deterministic \(y\in\cone_M\) with a stationary chain \(Y_j^\pi(q)\) using the \emph{same future scalar observations}. The stationary initial state comes from a separate independent negative-time history.
+
+By scalar synchronous contraction,
+\begin{equation}\label{eq:synch}
+ \abs{m_j^y-m_j^\pi}\le 2M\beta_1^j,
+ \qquad \abs{r_j^y-r_j^\pi}\le 2M\beta_2^{j/2}.
+\end{equation}
+On the positive part of the cone the ratio map satisfies
+\begin{equation}\label{eq:ratioineq}
+ \abs{\varphi_\eps(m,r)-\varphi_\eps(\tilde m,\tilde r)}
+ \le\frac{\abs{m-\tilde m}+C_\beta\abs{r-\tilde r}}{r},
+ \qquad r>0,
+\end{equation}
+when both states are in the cone. Indeed, add and subtract \(\tilde m/(r+\eps)\), use \(|\tilde m|\le C_\beta\tilde r\), and bound denominators below by \(r\) and \(\tilde r\). By Lemma~\ref{lem:inverse}, \(\E(r_j^y)^{-1}\le N_{1,2}\) for \(j\ge2\), uniformly in the initial state, epsilon and frozen parameter. Together with \eqref{eq:synch},
+\begin{equation}\label{eq:mixing}
+ \abs{K_q^j\varphi_\eps(y)-\pi_q\varphi_\eps}
+ =\abs{\E[\varphi_\eps(Y_j^y)-\varphi_\eps(Y_j^\pi)]}
+ \le C\rho^j,\qquad j\ge2.
+\end{equation}
+For \(j=1\), \eqref{eq:hbnd} bounds the difference by \(2C_\beta\). In particular, one may choose the coordinatewise explicit bound\[U_1\le 2C_\beta+2M(1+C_\beta)N_{1,2}\frac{\rho^2}{1-\rho},\]where \(N_{1,2}\) comes from Lemma~\ref{lem:inverse}. The geometric series therefore converges uniformly and \(\sup_{q,y,\eps}\abs{u_{\eps,q}(y)}\le U_1<\infty\).
+
+\textit{Step 2: differentiating the centered series.} If \(r,\tilde r>0\), the line segment between two cone states remains in the cone. Along that segment,
+\begin{equation}\label{eq:gradHessian}
+ \norm{\nabla_{m,r}\varphi_\eps(m,r)}\le\frac{C}{r},
+ \qquad \norm{\nabla^2_{m,r}\varphi_\eps(m,r)}\le\frac{C}{r^2}.
+\end{equation}
+The constants are independent of epsilon. Integrating the second bound on the straight segment and using the exact identity
+\[
+ \int_0^1\frac{ds}{((1-s)r+s\tilde r)^2}=\frac1{r\tilde r},
+\]
+gives
+\begin{equation}\label{eq:gradbound}
+ \norm{\nabla\varphi_\eps(m,r)-\nabla\varphi_\eps(\tilde m,\tilde r)}
+ \le C\frac{\abs{m-\tilde m}+\abs{r-\tilde r}}{r\tilde r}.
+\end{equation}
+All derivatives here are taken on \(r>0\), which occurs almost surely after one continuous-noise observation.
+
+For the stationary chain, its initial series obeys
+\[
+ m_0^\pi(q)=q+\sum_{\ell\ge0}a_\ell\zeta_{-\ell},\qquad
+ (r_0^\pi(q))^2=\sum_{\ell\ge0}b_\ell(q+\zeta_{-\ell})^2,
+\]
+where \(a_\ell=(1-\beta_1)\beta_1^\ell\), \(b_\ell=(1-\beta_2)\beta_2^\ell\). Thus \((m_0^\pi)'=1\) and \(|(r_0^\pi)'|\le1\) almost surely. For deterministic initial \(y=(m,r)\), \((m_j^y)'=1-\beta_1^j\); hence
+\begin{equation}\label{eq:mdiffprime}
+ \abs{(m_j^y)'-(m_j^\pi)'}=\beta_1^j.
+\end{equation}
+Write the shared future-square sum as \(W_j(q)\), its half derivative as \(A_j(q)\), and \(\alpha=\beta_2^j\). Then
+\[
+ r_j^y=\sqrt{W_j+\alpha r^2},\quad
+ r_j^\pi=\sqrt{W_j+\alpha(r_0^\pi)^2},\quad
+ (r_j^y)'=\frac{A_j}{r_j^y},\quad
+ (r_j^\pi)'=\frac{A_j+\alpha r_0^\pi(r_0^\pi)'}{r_j^\pi}.
+\]
+Weighted Cauchy--Schwarz gives \(|A_j|\le r_j^y\). Since \(\abs{r_j^y-r_j^\pi}\le2M\beta_2^{j/2}\) and \(r_0^\pi\le M\),
+\begin{equation}\label{eq:rdiffprime}
+ \abs{(r_j^y)'-(r_j^\pi)'}
+ \le\frac{\abs{r_j^y-r_j^\pi}+M\beta_2^j}{r_j^\pi}
+ \le\frac{C\rho^j}{r_j^\pi}.
+\end{equation}
+Apply the chain rule to the \emph{difference} \(\varphi_\eps(Y_j^y(q))-\varphi_\eps(Y_j^\pi(q))\), using \eqref{eq:gradHessian}--\eqref{eq:rdiffprime} and \(\abs{(m_j^\pi)'},\abs{(r_j^\pi)'}\le1\). For \(j\ge3\),
+\begin{equation}\label{eq:centeredderivative}
+ \abs{\partial_q\{\varphi_\eps(Y_j^y)-\varphi_\eps(Y_j^\pi)\}}
+ \le C\rho^j\left\{\frac1{r_j^y}+\frac1{r_j^y r_j^\pi}\right\}.
+\end{equation}
+By Lemma~\ref{lem:inverse} with exponent two and Cauchy--Schwarz, the expectation of the right-hand side is at most \(C'\rho^j\) \emph{uniformly in epsilon, \(q\), and \(y\)}. A particularly robust conclusion follows by applying the pathwise fundamental theorem of calculus between any two frozen means \(q,q'\), followed by Tonelli's theorem. This does not require differentiating an infinite expectation:
+\begin{equation}\label{eq:geoder}
+ \abs{\{K_q^j\varphi_\eps(y)-\pi_q\varphi_\eps\}
+ -\{K_{q'}^j\varphi_\eps(y)-\pi_{q'}\varphi_\eps\}}
+ \le C'\rho^j\abs{q-q'},\qquad j\ge3.
+\end{equation}
+This summable \emph{derivative of a centered coupling} is the decisive step. A bound on the derivative of \(K_q^j\varphi_\eps(y)\) alone would not decay in \(j\).
+
+For the remaining \(j=1,2\), let \(g_1,\ldots,g_j\) denote the frozen observations. Their joint scalar-time density is \(\prod_{\ell=1}^jp_i(g_\ell-q)\). After changing integration variables to \(g_\ell\), the integrand \(\varphi_\eps(Y_j^y(g_1,\ldots,g_j))\) is bounded by \(C_\beta\), independently of \(q\) and epsilon. Differentiating \emph{the density} gives
+\begin{equation}\label{eq:densityder}
+ \abs{\partial_q K_q^j\varphi_\eps(y)}\le j C_\beta\norm{p_i'}_1\le2C_\beta J.
+\end{equation}
+The stationary expectation has bounded derivative independently of epsilon: in the stationary series \(m'=1\), \(|r'|\le1\), and \(|\partial_q\varphi_\eps(m,r)|\le C/r\), whose expectation is finite by Lemma~\ref{lem:inverse}. Therefore the first two centered summands are uniformly Lipschitz. Summing the \emph{Lipschitz differences} in \eqref{eq:geoder} and those two finite terms proves
+\[
+ \sup_{y\in\cone_M,\,0\le\eps\le\eps_0}
+ \abs{u_{\eps,q}(y)-u_{\eps,q'}(y)}\le L_{u,1}\abs{q-q'}.
+\]
+Uniform convergence of the centered series justifies passage to its limit. Compose with \(q_i(x)\) and sum coordinate bounds to obtain \eqref{eq:uniformu}. This proof requires \emph{Lipschitz regularity} of the corrector, not an unneeded assertion of global second differentiability.
+
+\textit{Step 3: the averaged drift.} The stationary derivative bound just used proves uniform Lipschitz continuity of \(\bar h_\eps\). If \(q\in C_b^2\), the stationary scalar map \(H_\eps(q)=\E[m(q)/(r(q)+\eps)]\) is twice differentiable: \(m'=1,m''=0,\ |r'|\le1,\ |r''|\le1/r\), hence \(|\partial_q^2\varphi_\eps(m(q),r(q))|\le C/r^2\). Three retained observations give a uniform integrable majorant, and four give the uniform-integrability margin needed for continuity of the derivative. The bounds \(\sup_{q,\eps}|H_\eps^{(k)}(q)|<\infty\) for \(k=0,1,2\) follow. Applying the chain rule to \(q_i(x)\) shows \(b_\eps\in C^2\) with its first and second derivatives bounded uniformly in epsilon.
+
+Finally the Poisson identity gives
+\[
+ \E_\zeta D_\eps(x,y,\zeta)=-K_xh_\eps-K_xu_{\eps,x}+u_{\eps,x}+\bar h_\eps(x)=0,
+\]
+and \(\norm D\le2\sqrt d C_\beta+2U\), proving the last claim.
+\end{proof}
+
+\begin{corollary}[Bounded-variation densities suffice]\label{cor:BV}
+Theorem~\ref{thm:corrector} and every later result that relies only on its \emph{boundedness and parameter Lipschitz} conclusions remain valid if the \(W^{1,1}\) condition in (AC) is replaced by the weaker condition that each scalar density \(p_i\in BV(\R)\cap L^\infty(\R)\), with finite uniform total variation \(\operatorname{TV}(p_i)\le J_{BV}\). In particular, centered \emph{uniform noise on an interval} is admissible, even though its density has jumps. Under this extension the corrector need not be everywhere differentiable in the parameter, but its global Lipschitz constant and all the transport, window and rate constants remain independent of epsilon.
+\end{corollary}
+\begin{proof}
+The inverse-moment lemma uses only the density bound, and the long-tail estimate \eqref{eq:geoder} for \(j\ge3\) differentiates the \emph{filter paths}, not the noise density. The sole use of \(W^{1,1}\) was the treatment of the finitely many terms \(j=1,2\) in \eqref{eq:densityder}. For any scalar density of finite total variation, the elementary translation inequality gives
+\[
+ \norm{p_i(\cdot-q)-p_i(\cdot-q')}_{L^1}\le
+ \operatorname{TV}(p_i)\abs{q-q'}.
+\]
+The total-variation distance of the laws of \(j\) independent shifted observations is at most \(j\operatorname{TV}(p_i)\abs{q-q'}\), so the two finite terms are directly Lipschitz with constant at most \(jC_\beta J_{BV}\). The stationary term remains smooth by inverse-moment differentiation. For the centered infinite tail, sum the uniformly Lipschitz bounds \eqref{eq:geoder} between \(q\) and \(q'\). This proves precisely the parameter Lipschitz estimate needed in the rest of the manuscript. No step in the discrete or SDE rate-transfer proof differentiates the corrector a second time.
+\end{proof}
+
+\begin{remark}[Why the logarithm disappears]
+The old \(O(\delta\log(1/\delta))\) parameter modulus followed by summing \(\min\{C\rho^j,C\delta\}\). The improved coupling differentiates \emph{the centered summand itself}; for \(j\ge3\), the parameter derivative is \(O(\rho^j)\). The sum is now \(O(\delta)\). Smooth noise handles only the finitely many unsmoothed initial terms, not every term of the series.
+\end{remark}
+
+\section{Uniform exact discrete-to-generator transport budget}
+\begin{theorem}[No inverse-epsilon constants in the corrected AdamW recursion]\label{thm:budget}
+Let \(u_{\eps,x}\) be Theorem~\ref{thm:corrector}'s corrector and \(y_n=(m_n,\sqrt{v_n})\). Put \(z_n=x_n-\eta_nu_{\eps,x_n}(y_n)\) and \(D_{n+1}=D_\eps(x_n,y_n,\zeta_{n+1})\). Then, for every epsilon in \([0,\eps_0]\),
+\begin{equation}\label{eq:exacttransport}
+ z_{n+1}-z_n=\eta_n\{b_\eps(z_n)+D_{n+1}\}+\widetilde R_{n+1},
+ \qquad \E[D_{n+1}\mid\F_n]=0,
+\end{equation}
+and there are constants \(C_R,K\), independent of epsilon and of \(n\), for which
+\begin{equation}\label{eq:transportR}
+ \norm{\widetilde R_{n+1}}\le C_R\left\{
+ \abs{\eta_n-\eta_{n+1}}+\eta_n^2+\eta_n\eta_{n+1}
+ +\eta_n(\beta_1^{n+1}+\beta_2^{n+1})\right\},
+ \qquad \norm{z_{n+1}-z_n}\le K\eta_n
+\end{equation}
+for nonincreasing steps. For harmonic \(\eta_n=a/(n+n_0)\) and fixed betas, one has the stronger uniform bound
+\begin{equation}\label{eq:quadraticbudget}
+ \boxed{\qquad \norm{\widetilde R_{n+1}}\le C\eta_n^2,
+ \qquad \norm{x_n-z_n}\le U\eta_n,\qquad\text{all }n\ge0,\ 0\le\eps\le\eps_0.\qquad}
+\end{equation}
+\end{theorem}
+\begin{proof}
+Insert and subtract \(\eta_nu_{\eps,x_n}(y_{n+1})\) into \(z_{n+1}-z_n\), and use the definition of \(D_{n+1}\). Before replacing \(b(x_n)\) by \(b(z_n)\), the remainder is \emph{exactly}
+\begin{align*}
+ R_{n+1}={}&(\eta_n-\eta_{n+1})u_{\eps,x_n}(y_{n+1})
+ +\eta_{n+1}\{u_{\eps,x_n}(y_{n+1})-u_{\eps,x_{n+1}}(y_{n+1})\}\\
+ &+\eta_n\{h_\eps(y_{n+1})-h_{\eps,n+1}(y_{n+1})\}.
+\end{align*}
+All states belong to the invariant cone. Theorem~\ref{thm:corrector} and Lemma~\ref{lem:cone} give \(\norm{R_{n+1}}\le U|\eta_n-\eta_{n+1}|+L_uB\eta_n\eta_{n+1}+C_{\mathrm{bias}}\eta_n(\beta_1^{n+1}+\beta_2^{n+1})\). The substitution \(b_\eps(x_n)=b_\eps(z_n)+O(L_bU\eta_n)\) contributes at most \(L_bU\eta_n^2\), with \(L_b=\lambda+L_h\) independent of epsilon. This explains the separate \(\eta_n^2\) term in the arbitrary-clock bound; it cannot in general be discarded for a rapidly changing stepsize schedule. This proves \eqref{eq:transportR}; the increment bound follows because \(b(x_n)\) is uniformly bounded along the physical trajectory, \(D\) is uniformly bounded and \(\eta_{n+1}\le\eta_n\).
+
+For harmonic steps, \(\abs{\eta_n-\eta_{n+1}}=\eta_n/(n+n_0+1)\le\eta_n^2/a\) and \(\eta_n\eta_{n+1}\le\eta_n^2\). Since the betas are fixed below one,
+\[
+ \sup_{n\ge0}\frac{\beta_i^{n+1}}{\eta_n}<\infty
+ \quad\text{for }i=1,2,
+\]
+so their startup bias correction is also bounded by \(C\eta_n^2\), with a finite constant depending on \(a,n_0,\beta_1,\beta_2\) but not epsilon. This proves \eqref{eq:quadraticbudget}. No replacement of the exact post-sample quotient has been made.
+\end{proof}
+\begin{remark}
+The harmonic uniform constant may become large when \(\beta_2\) is extremely close to one, or when the noise density is extremely concentrated. This theorem is uniform in \(\eps\), \emph{not} in the EMA parameters or the noise law. The logarithmic rate penalty and the \(\eps^{-1}\) prefactor from the earlier proof both disappear.
+\end{remark}
+
+\section{Finite-time Lyapunov rates with epsilon-uniform constants}
+The next theorem is a composition/transfer rule for \emph{any} deterministic observable having the stated drift and regularity bounds. It is not restricted to a quadratic Lyapunov function.
+\begin{theorem}[Uniform nonlinear Lyapunov rate transfer]\label{thm:lyap}
+Assume Theorem~\ref{thm:budget} with harmonic steps \(\eta_n=a/(n+n_0)\). Suppose a nonnegative \(V\in C^2(\R^d)\) and constants \(\kappa,K_1,K_2>0\), all \emph{independent of epsilon}, satisfy for every epsilon and every reachable corrected state,
+\begin{equation}\label{eq:lyapassumptions}
+ \ip{\nabla V(x)}{b_\eps(x)}\le-\kappa V(x),\qquad
+ \norm{\nabla V(x)}\le K_1\sqrt{V(x)(V(x)+1)},
+\end{equation}
+and, along each actual corrected increment segment,
+\begin{equation}\label{eq:hessassume}
+ \sup_{0\le s\le1}\norm{\nabla^2V(z_n+s(z_{n+1}-z_n))}\le K_2(V(z_n)+1).
+\end{equation}
+Then there are \(m_*\) and \(C<\infty\), independent of epsilon, for every \(n\ge m\ge m_*\),
+\begin{equation}\label{eq:finiteconv}
+ \boxed{\quad \E V(z_n)\le e^{-\kappa(t_n-t_m)}\E V(z_m)
+ +C\sum_{k=m}^{n-1}e^{-\kappa(t_n-t_{k+1})}\eta_k^2,\quad
+ t_n=\sum_{k=0}^{n-1}\eta_k.\quad}
+\end{equation}
+In particular, with \(\theta=a\kappa>0\), \emph{one constant simultaneously valid for all \(0\le\eps\le\eps_0\)} satisfies
+\begin{equation}\label{eq:3rates}
+ \boxed{\quad \sup_{0\le\eps\le\eps_0}\E V(z_n)\le C
+ \begin{cases}
+ (n+n_0)^{-\theta},&0<\theta<1,\\
+ (1+\log(n+n_0))/(n+n_0),&\theta=1,\\
+ (n+n_0)^{-1},&\theta>1.
+ \end{cases}\quad}
+\end{equation}
+The result remains valid if the drift inequality holds only on a fixed neighborhood containing all reachable corrected states and their short increment segments.
+\end{theorem}
+\begin{proof}
+Theorem~\ref{thm:budget} gives \(\Delta z_n=\eta_n(b_\eps(z_n)+D_{n+1})+\widetilde R_{n+1}\), where \(\E[D_{n+1}\mid\F_n]=0\), \(\norm{\Delta z_n}\le K\eta_n\), and \(\norm{\widetilde R_{n+1}}\le C_R\eta_n^2\), with \emph{uniform constants}. Taylor's theorem and \eqref{eq:hessassume} give, conditionally,
+\[
+ \E[V(z_{n+1})\mid\F_n]\le V(z_n)-\kappa\eta_nV(z_n)
+ +C\eta_n^2(V(z_n)+1)
+ +C\eta_n^2\sqrt{V(z_n)(V(z_n)+1)}.
+\]
+Set \(e_n=\E V(z_n)\). By Cauchy--Schwarz and \(\sqrt{e(e+1)}\le e+1\),
+\begin{equation}\label{eq:master}
+ e_{n+1}\le(1-\kappa\eta_n+C\eta_n^2)e_n+C\eta_n^2.
+\end{equation}
+For an epsilon-independent late index \(m_*\), \(C\eta_n\le\kappa/2\). The resulting recursion first yields \(\sup_{\eps,n\ge m_*}e_n<\infty\); the finitely many earlier moments are also uniformly bounded because the original increments are uniformly bounded and \(V\) is continuous. Returning to the uncompressed conditional bound, replace \(C\eta_n^2e_n\) and \(C\eta_n^2\sqrt{e_n(e_n+1)}\) by \(C'\eta_n^2\), without weakening the coefficient \(\kappa\). Thus
+\[
+ e_{n+1}\le(1-\kappa\eta_n)e_n+C'\eta_n^2
+ \le e^{-\kappa\eta_n}e_n+C'\eta_n^2
+\]
+for \(n\ge m_*\), after ensuring \(\kappa\eta_n\le1\). Iterating proves \eqref{eq:finiteconv}. The familiar harmonic convolution \(\sum_{k\le n}(k+n_0)^{\theta-2}\) proves \eqref{eq:3rates}. All constants in this argument came from the cone, density and Lyapunov estimates and are independent of epsilon.
+\end{proof}
+
+\section{Objective rates even at zero decay and zero offset}
+Here impose \(q=\nabla f\), and each scalar \(\zeta_i\) is symmetric with \(\sigma_i^2=\E\zeta_i^2>0\). Let
+\begin{equation}\label{eq:alignconstants}
+ a_j=(1-\beta_1)\beta_1^j,\quad b_j=(1-\beta_2)\beta_2^j,\quad
+ c_\beta=\sum_{j\ge0}a_jb_j
+ =\frac{(1-\beta_1)(1-\beta_2)}{1-\beta_1\beta_2},
+\end{equation}
+and choose the epsilon-uniform constant
+\begin{equation}\label{eq:c0}
+ \boxed{\quad c_0:=\frac{(1-c_\beta)\sigma_{\min}^2}{M(M+\eps_0)^2}>0,
+ \qquad \sigma_{\min}^2=\min_i\sigma_i^2.\quad}
+\end{equation}
+\begin{lemma}[Uniform alignment of the \emph{stationary} AdamW direction]\label{lem:align}
+For every \(0\le\eps\le\eps_0\) and every \(x\),
+\begin{equation}\label{eq:align}
+ \ip{\nabla f(x)}{\bar h_\eps(x)}\ge c_0\norm{\nabla f(x)}^2.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Fix a coordinate with mean gradient \(q\). In the stationary filter write \(g_j=q+\zeta_j\), \(m=\sum_j a_jg_j\) and \(r=(\sum_j b_jg_j^2)^{1/2}\). For a fixed \(j\), condition on all other observations and put \(C_j=\sum_{\ell\ne j}b_\ell g_\ell^2\). The scalar function
+\[
+ \phi_{j,C}(z)=\frac{z}{\sqrt{b_jz^2+C}+\eps}
+\]
+is odd and nondecreasing. For positive \(r_z=\sqrt{b_jz^2+C}\), its derivative satisfies
+\[
+ \phi_{j,C}'(z)=\frac{C+\eps r_z}{r_z(r_z+\eps)^2}
+ \ge\frac{\eps+C/M}{(M+\eps)^2}
+\]
+on the segment between \(z=\zeta_j\) and \(z=q+\zeta_j\), because both endpoint observations have magnitude at most \(M\) and hence \(r_z\le M\). The inequality extends by monotonicity through exceptional zeros. Symmetry gives \(\E[\phi_{j,C_j}(\zeta_j)\mid C_j]=0\). Integrating the derivative bound, multiplying by \(q\), and averaging yields
+\[
+ q\,\E\phi_{j,C_j}(q+\zeta_j)
+ \ge\frac{q^2}{(M+\eps)^2}\left(\eps+\frac{\E C_j}{M}\right),\quad
+ \E C_j=(1-b_j)(q^2+\sigma_i^2).
+\]
+Sum with weights \(a_j\). Since \(\sum_j a_j(1-b_j)=1-c_\beta\), we obtain
+\[
+ q\,\E\frac{m}{r+\eps}\ge
+ \frac{q^2}{(M+\eps)^2}\left(\eps+\frac{(1-c_\beta)(q^2+\sigma_i^2)}{M}\right)
+ \ge c_0q^2.
+\]
+Summing coordinates establishes \eqref{eq:align}. In the cone regime \(\beta_2>0\), one has \(c_\beta<1\); hence \(c_0>0\). The limit \(\eps=0\) is legitimate by bounded convergence using \eqref{eq:hbnd}.
+\end{proof}
+\begin{theorem}[Nonseparable global loss and mean-square rate: literal AdamW/Adam]\label{thm:cosh}
+Let \(T\in\R^{d\times d}\) be invertible and
+\begin{equation}\label{eq:cosh}
+ f(x)=\sum_{j=1}^d\log\cosh([Tx]_j),\qquad
+ q(x)=T^\top\tanh(Tx).
+\end{equation}
+Use the exact bias-corrected recursion \eqref{eq:adamw}, noise satisfying (AC) and coordinate symmetry/positive variance, and any fixed \(\lambda\ge0\). For harmonic \(\eta_n=a/(n+n_0)\), assume \(\lambda\eta_0\le1\) when \(\lambda>0\) and put
+\begin{equation}\label{eq:kcosh}
+ \kappa_T:=\lambda+2c_0\sigma_{\min}(T)^2,\qquad \theta_T=a\kappa_T.
+\end{equation}
+There is a single finite \(C\), independent of \(\eps\in[0,\eps_0]\), such that all \(n\ge1\) satisfy
+\begin{equation}\label{eq:coshrate}
+ \boxed{\qquad \sup_{0\le\eps\le\eps_0}
+ \E\left[\norm{x_n}^2+f(x_n)-f(0)\right]
+ \le C\begin{cases}
+ (n+n_0)^{-\theta_T},&0<\theta_T<1,\\
+ (1+\log(n+n_0))/(n+n_0),&\theta_T=1,\\
+ (n+n_0)^{-1},&\theta_T>1.
+ \end{cases}\qquad}
+\end{equation}
+In particular \(\lambda=0\) and \(\eps=0\) are allowed; the target is the \emph{original minimizer} \(x^*=0\), not a decay-shifted effective equilibrium. No iterate projection, coordinatewise gradient floor, diagonal separation, or large normalization offset is imposed.
+\end{theorem}
+\begin{proof}
+Take the \emph{composed} Lyapunov function \(V(x)=e^{2f(x)}-1=\prod_j\cosh^2([Tx]_j)-1\). Since \(f\ge0\) and \(\nabla V=2(V+1)\nabla f\), the alignment lemma gives
+\[
+ -\ip{\nabla V}{\bar h_\eps}\le-2c_0(V+1)\norm{\nabla f}^2.
+\]
+Writing \(u=Tx\), the gradient geometry satisfies
+\[
+ \norm{\nabla f(x)}^2\ge\sigma_{\min}(T)^2\sum_j\tanh^2u_j
+ \ge\sigma_{\min}(T)^2(1-e^{-2f(x)}),
+\]
+so \(-\ip{\nabla V}{\bar h_\eps}\le-2c_0\sigma_{\min}(T)^2V\). Convexity and \(f(0)=0\) give \(\ip{x}{\nabla f}\ge f(x)\). Therefore
+\[
+ \ip{x}{\nabla V}=2(V+1)\ip{x}{\nabla f}
+ \ge(V+1)\log(V+1)\ge V,
+\]
+and consequently \(\ip{\nabla V}{b_\eps}\le-\kappa_TV\), uniformly in epsilon.
+
+For clarity, the remaining composition hypotheses can be verified \emph{globally}, even with \(\lambda=0\) and unbounded positions. Write \(Q_f=\sup\norm{\nabla f}<\infty\) and \(L_f=\sup\norm{\nabla^2f}<\infty\). Smoothness and nonnegativity yield \(\norm{\nabla f}^2\le2L_ff\le L_fV\), while bounded gradients give \(\norm{\nabla f}^2\le Q_f^2\). Splitting into \(V\le1\) and \(V\ge1\) gives
+\(\norm{\nabla V}\le K_1\sqrt{V(V+1)}\).
+Also
+\[
+ \nabla^2V=2(V+1)\big\{\nabla^2f+2\nabla f\nabla f^\top\big\}.
+\]
+The physical and corrected increments are uniformly bounded by \(K\eta_n\), independent of epsilon. Since \(f\) is globally Lipschitz, along such increments \(V(z_n+s\Delta z_n)+1\le e^{2Q_fK\eta_0}(V(z_n)+1)\), which establishes \eqref{eq:hessassume} uniformly. Apply Theorem~\ref{thm:lyap}.
+
+The return from corrected to physical iterates is also epsilon-uniform: \(\norm{x_n-z_n}\le U\eta_n\), hence
+\[
+ V(x_n)+1\le e^{2Q_fU\eta_n}(V(z_n)+1),\qquad
+ \E V(x_n)\le C\{\E V(z_n)+\eta_n\}.
+\]
+Finally \(V(x)\ge\norm{Tx}^2\ge\sigma_{\min}(T)^2\norm x^2\) (because \(\cosh^2u_j=1+\sinh^2u_j\) and \(\abs{\sinh u}\ge\abs u\)), while \(f(x)=\tfrac12\log(1+V(x))\le V(x)/2\). Combining these inequalities gives \eqref{eq:coshrate} with one constant for the entire offset interval.
+\end{proof}
+\begin{corollary}[Uniform fixed-time spatial tails]\label{cor:tail}
+If \(\theta_T>1\), then for every \(n\ge1\), radius \(r>0\), and \(0\le\eps\le\eps_0\),
+\[
+ \PP\{\norm{x_n}\ge r\}\le
+ \frac{C}{(n+n_0)\sinh^2(\sigma_{\min}(T)r/\sqrt d)}.
+\]
+The constant \(C\) is independent of epsilon. This is a fixed-time probability bound, not a uniform-in-time confidence band.
+\end{corollary}
+\begin{proof}
+If \(\norm x\ge r\), at least one component of \(Tx\) has absolute value at least \(\sigma_{\min}(T)r/\sqrt d\); hence \(V(x)\ge\sinh^2(\sigma_{\min}(T)r/\sqrt d)\). Apply Markov's inequality to the bound from Theorem~\ref{thm:cosh}.
+\end{proof}
+
+\section{Uniform finite windows: ODE and matched SDE}
+This section addresses \emph{finite windows} directly, rather than inferring them from an asymptotic rate. Define the slow clock \(t_n=\sum_{k=0}^{n-1}\eta_k\) and the effective deterministic flow \(\Phi_s^\eps(x)\) by
+\begin{equation}\label{eq:flow}
+ \frac{d}{ds}\Phi_s^\eps(x)=b_\eps(\Phi_s^\eps(x)),\qquad \Phi_0^\eps(x)=x.
+\end{equation}
+The drift has epsilon-uniform bounded first and second derivatives when \(q\in C_b^2\), even though the pointwise raw normalization need not have a second derivative at zero. Its globally bounded nonlinear part and linear decay make the flow globally well-defined.
+
+\begin{theorem}[Uniform finite-window weak comparison]\label{thm:window}
+Assume Theorem~\ref{thm:budget} with harmonic steps and \(q\in C_b^2\). Let \(\varphi\in C_b^2(\R^d)\) have bounded first and second derivatives. For every \(T<\infty\) there exists \(C_{T,\varphi}<\infty\), independent of epsilon, \(m\), and \(n\), such that whenever \(n\ge m\) and \(t_n-t_m\le T\),
+\begin{equation}\label{eq:odeweak}
+ \boxed{\quad
+ \abs{\E[\varphi(x_n)\mid\F_m]
+ -\varphi(\Phi_{t_n-t_m}^\eps(x_m))}
+ \le C_{T,\varphi}\eta_m.\quad}
+\end{equation}
+Define the frozen Green--Kubo covariance by
+\begin{equation}\label{eq:cov}
+ A_\eps(x)=\int\!\pi_x(dy)\,\E_\zeta
+ \left[D_\eps(x,y,\zeta)D_\eps(x,y,\zeta)^\top\right],
+ \qquad \tr A_\eps(x)\le D_0^2.
+\end{equation}
+For the stepwise function \(\gamma(s)=\eta_k\) on \([t_k,t_{k+1})\), consider the covariance-matched diffusion
+\begin{equation}\label{eq:diffusion}
+ dZ_s=b_\eps(Z_s)\,ds+\sqrt{\gamma(s)}\,S_\eps(Z_s)\,dB_s,
+ \qquad S_\eps S_\eps^\top=A_\eps,
+ \qquad Z_{t_m}=x_m.
+\end{equation}
+For \emph{any weak solution} of \eqref{eq:diffusion} (conditional on \(x_m\)),
+\begin{equation}\label{eq:sdeweak}
+ \boxed{\quad
+ \abs{\E[\varphi(x_n)\mid\F_m]-\E[\varphi(Z_{t_n})\mid x_m]}
+ \le C_{T,\varphi}\eta_m,
+ \qquad t_n-t_m\le T.\quad}
+\end{equation}
+The same constant form works for all \(0\le\eps\le\eps_0\), provided the weak solutions exist. This is a genuine finite diffusion-time comparison, but \emph{not} a covariance-sharp \(o(\eta_m)\) weak approximation.
+\end{theorem}
+\begin{proof}
+Fix \(m,n\) and set \(T_{m,n}=t_n-t_m\le T\). Define the deterministic backward observable
+\[
+ \psi(s,x)=\varphi(\Phi_{T_{m,n}-s}^\eps(x)),\qquad 0\le s\le T_{m,n}.
+\]
+It solves \(\partial_s\psi+b_\eps\cdot\nabla\psi=0\). Standard differentiation of the flow ODE, using the uniform first and second derivative bounds on \(b_\eps\), shows that \(\norm{\nabla\psi}\) and \(\norm{\nabla^2\psi}\) are bounded uniformly in epsilon, in \(m,n\) and in \(s\le T\). Along actual iterates, the field \(b_\eps\) is also bounded uniformly because \(\lambda=0\) makes it globally bounded and \(\lambda>0\) gives the epsilon-independent box \eqref{eq:xbox} and a bounded correction \(\norm{x-z}\le U\eta_0\). Thus temporal second-derivative terms in the stepwise Taylor formula are uniformly bounded on the visited region.
+
+Apply the conditional space--time Taylor expansion of \(\psi\) to \eqref{eq:exacttransport} on each interval of length \(\eta_k\). The first-order drift cancels with \(\partial_s\psi\); the martingale term \(\eta_k\nabla\psi\cdot D_{k+1}\) has conditional mean zero; the transport remainder and quadratic Taylor terms are each \(O(\eta_k^2)\), uniformly in epsilon. Hence
+\[
+ \abs{\E[\psi(T_{m,n},z_n)\mid\F_m]-\psi(0,z_m)}
+ \le C_{T,\varphi}\sum_{k=m}^{n-1}\eta_k^2
+ \le C_{T,\varphi}T\eta_m.
+\]
+The initial and terminal replacements \(z_m\mapsto x_m\) and \(z_n\mapsto x_n\) cost at most \(C_{T,\varphi}U\eta_m\) because the flow and \(\varphi\) are Lipschitz, which proves \eqref{eq:odeweak}.
+
+For any weak solution of \eqref{eq:diffusion}, It\^o's formula for the \emph{same} backward observable gives
+\[
+ \E\varphi(Z_{t_n})-\varphi(\Phi_{T_{m,n}}^\eps(x_m))
+ =\frac12\E\int_{t_m}^{t_n}
+ \gamma(s)A_\eps(Z_s):\nabla^2\psi(s-t_m,Z_s)\,ds.
+\]
+Since \(\tr A_\eps\le D_0^2\) and \(\gamma(s)\le\eta_m\), the absolute value is at most \(C_{T,\varphi}T\eta_m\). Combine this with \eqref{eq:odeweak} to prove \eqref{eq:sdeweak}. The covariance was genuinely constructed from the exact Poisson martingale \eqref{eq:D}; note, however, that the \(O(\eta_m)\) conclusion does \emph{not} isolate its leading coefficient.
+\end{proof}
+\begin{remark}[Existence and interpretation of the matched diffusion]
+The comparison is conditional only on existence of a weak solution of \eqref{eq:diffusion}; it does not assume or assert uniqueness if \(A_\eps\) is degenerate. With smooth densities the frozen stationary representation and the bounded corrector yield a continuous covariance in the customary examples; its principal square root is continuous. Standard finite-dimensional weak-existence arguments can then be applied, but a separate uniqueness claim would require additional hypotheses. This avoids silently requiring a globally smooth diffusion square root.
+\end{remark}
+
+
+\begin{corollary}[A uniform SDE Lyapunov-generator certificate]\label{cor:sdegen}
+Under Theorem~\ref{thm:cosh}, let \(V=e^{2f}-1\) and consider any weak solution of the matched SDE \eqref{eq:diffusion}, with \(\gamma(s)\) as above. Its time-dependent generator obeys the \emph{epsilon-uniform} inequality
+\begin{equation}\label{eq:uniformgenerator}
+ \boxed{\quad \mathcal L_s^\eps V(x)
+ \le-\kappa_TV(x)+C_V\gamma(s)\{V(x)+1\},\quad
+ 0\le\eps\le\eps_0.\quad}
+\end{equation}
+If \(\sup_s\gamma(s)\le\kappa_T/(2C_V)\), then for \(s\ge t_m\),
+\begin{equation}\label{eq:sderate}
+ \E V(Z_s)\le e^{-\kappa_T(s-t_m)}\E V(Z_{t_m})
+ +C\int_{t_m}^{s}e^{-\kappa_T(s-u)}\gamma(u)\,du,
+\end{equation}
+where \(C\) may depend on the initial Lyapunov moment and the fixed clock upper bound but is independent of epsilon. The discrete estimate \eqref{eq:finiteconv} is therefore a transfer of the \emph{same} generator certificate, not an unrelated convergence argument.
+\end{corollary}
+\begin{proof}
+The log-cosh proof gives \(\nabla V\cdot b_\eps\le-\kappa_TV\) and \(\norm{\nabla^2V(x)}\le K_2(V(x)+1)\), uniformly. The covariance trace is bounded by \(D_0^2\), so It\^o's formula yields \eqref{eq:uniformgenerator} with \(C_V=K_2D_0^2/2\). Localization, stopping and monotone convergence justify the expectation inequality for the unbounded observable. Its differential form is \(e'(s)\le-\kappa_Te(s)+C_V\gamma(s)(e(s)+1)\). A first Gronwall pass using the stated small-clock condition bounds \(\sup_{u\ge t_m}e(u)\) by a finite constant independent of epsilon. Reinsert that bound to absorb the entire \(C_V\gamma(s)e(s)\) term into the \emph{additive} forcing and integrate with the full exponent \(\kappa_T\), proving \eqref{eq:sderate}.
+\end{proof}
+
+\begin{theorem}[Uniform high-probability finite-window tracking]\label{thm:tracking}
+Under the assumptions of Theorem~\ref{thm:window}, let \(A_{m,n}=\sum_{k=m}^{n-1}\eta_k^2\). For any \(\delta\in(0,1)\), with conditional probability at least \(1-\delta\), simultaneously for all \(j\in\{m,\ldots,n\}\) with \(t_j-t_m\le T\),
+\begin{equation}\label{eq:tracking}
+ \boxed{\quad
+ \norm{x_j-\Phi_{t_j-t_m}^\eps(x_m)}
+ \le C_T\left\{\eta_m+D_0\sqrt{2d\,A_{m,n}\log\frac{2d}{\delta}}\right\}.\quad}
+\end{equation}
+The constant \(C_T\) does not depend on epsilon. Since \(A_{m,n}\le T\eta_m\), the stochastic term has the explicit scale\[\sqrt{T\eta_m\log(2d/\delta)},\]uniformly down to \(\eps=0\).
+\end{theorem}
+\begin{proof}
+For each coordinate, \(M_j=\sum_{k=m}^{j-1}\eta_kD_{k+1}\) is a martingale with increments bounded in absolute value by \(D_0\eta_k\). Maximal Azuma--Hoeffding and a union bound give, with probability at least \(1-\delta\),
+\[
+ \max_{m\le j\le n}\norm{M_j}\le D_0\sqrt{2d A_{m,n}\log(2d/\delta)}.
+\]
+The difference between the corrected process and the forward Euler discretization of \eqref{eq:flow} is the martingale prefix plus \(\sum\widetilde R\), whose norm is at most \(C\sum\eta_k^2\le CT\eta_m\). The Euler local truncation error is at most \(C\eta_k^2\) on the visited region, uniformly in epsilon. Applying the discrete Gronwall inequality to the cumulative error, and then adding the endpoint and initial corrections \(\norm{x_j-z_j}\le U\eta_j\), proves \eqref{eq:tracking}. One may take \(C_T\) proportional to \(e^{L_bT}(1+T+U)\), with epsilon-independent parameters.
+\end{proof}
+
+\section{Uniform finite-horizon nonconvex stationarity}
+The method also controls averaged gradients without requiring a global drift contraction. This statement is for \(\lambda=0\); a fixed positive decay adds a genuine bias term against \(\nabla f\).
+\begin{theorem}[Expected and high-probability stationarity without epsilon blowup]\label{thm:nonconvex}
+Assume \(\lambda=0\), \(q=\nabla f\), \(f\) is bounded below by \(f_{\inf}\), \(\nabla f\) is bounded and globally Lipschitz, the noise is symmetric with positive coordinate variances, and the preceding smooth-density assumptions hold. Let \(\eta_n\) be any nonincreasing stepsize schedule, and set
+\[
+ S_{m,N}=\sum_{k=m}^{N-1}\eta_k,\quad A_{m,N}=\sum_{k=m}^{N-1}\eta_k^2,\quad
+ B_{m,N}=\sum_{k=m}^{N-1}(\abs{\eta_k-\eta_{k+1}}+\eta_k\eta_{k+1}+\eta_k(\beta_1^{k+1}+\beta_2^{k+1})).
+\]
+For deterministic \(m<N\), there are finite \(C,C_D\), independent of epsilon, such that
+\begin{equation}\label{eq:stationarity}
+ \boxed{\quad
+ c_0\E\sum_{k=m}^{N-1}\eta_k\norm{\nabla f(z_k)}^2
+ \le\E f(z_m)-f_{\inf}+C(A_{m,N}+B_{m,N}).\quad}
+\end{equation}
+Moreover with probability at least \(1-\delta\),
+\begin{equation}\label{eq:stationarityHP}
+ \boxed{\quad
+ c_0\sum_{k=m}^{N-1}\eta_k\norm{\nabla f(z_k)}^2
+ \le f(z_m)-f_{\inf}+C(A_{m,N}+B_{m,N})
+ +C_D\sqrt{2A_{m,N}\log(1/\delta)}.\quad}
+\end{equation}
+All statements also hold for physical \(x_k\) after replacing the left side by \(\frac{c_0}{2}\sum\eta_k\norm{\nabla f(x_k)}^2\) and increasing the right side by \(C\sum\eta_k^3\). In particular, for a horizon-dependent constant \(\eta_k=\eta/\sqrt N\) on \(0\le k<N\),
+\begin{equation}\label{eq:nonconvexrate}
+ \sup_{0\le\eps\le\eps_0}\frac1N\sum_{k=0}^{N-1}\E\norm{\nabla f(x_k)}^2
+ \le\frac{C}{\sqrt N},
+\end{equation}
+with the same \(N^{-1/2}\) exponent in the high-probability estimate up to \(\sqrt{\log(1/\delta)}\), if the startup bias term is retained exactly.
+\end{theorem}
+\begin{proof}
+Use the arbitrary-step transport bound \eqref{eq:transportR} and the global smoothness of \(f\). Because \(\lambda=0\), both \(\norm{b_\eps}\) and \(\norm{\nabla f}\) are uniformly bounded. The descent lemma gives \emph{pathwise}
+\[
+ f(z_{k+1})\le f(z_k)
+ -\eta_k\ip{\nabla f(z_k)}{\bar h_\eps(z_k)}
+ +\eta_k\ip{\nabla f(z_k)}{D_{k+1}}
+ +C\{\eta_k^2+\norm{\widetilde R_{k+1}}\}.
+\]
+The alignment lemma bounds the deterministic decrease by \(-c_0\eta_k\norm{\nabla f(z_k)}^2\). Sum from \(m\) to \(N-1\), use \(f(z_N)\ge f_{\inf}\), and take expectations to prove \eqref{eq:stationarity}. For \eqref{eq:stationarityHP}, the sum \(\sum\eta_k\ip{\nabla f(z_k)}{D_{k+1}}\) is a real martingale with increments bounded by \(\eta_k\sup\norm{\nabla f}\,D_0\). Apply Azuma--Hoeffding at confidence level \(\delta\). Finally \(\norm{x_k-z_k}\le U\eta_k\) and Lipschitzness of the gradient give
+\[
+ \norm{\nabla f(x_k)}^2\le2\norm{\nabla f(z_k)}^2+2L_q^2U^2\eta_k^2,
+\]
+which proves the physical-iterate formulation. For a constant \(\eta/\sqrt N\), the three costs scale as \(S_{0,N}=\eta\sqrt N\), \(A_{0,N}=\eta^2\), and \(\sum_{k=0}^{N-1}\eta_k(\beta_1^{k+1}+\beta_2^{k+1})=O(\eta/\sqrt N)\). Thus division by \(S_{0,N}\) gives \eqref{eq:nonconvexrate}. All constants are uniform in epsilon.
+\end{proof}
+
+\section{A coupled strongly convex quadratic: invariant-region transfer}
+The bounded-gradient assumption is incompatible with a globally strongly convex quadratic. The correct device is a \emph{proof-only extension} outside a pathwise invariant box, not an alteration of AdamW.
+\begin{theorem}[Small-offset uniform \(1/n\) rate for a full quadratic]\label{thm:quadratic}
+Let \(H=H^\top\succ0\) be an arbitrary (not necessarily diagonal) matrix and
+\(f(x)=\frac12x^\top Hx\). Let \(G(x,\xi)=Hx+\zeta(\xi)\) with bounded centered iid-in-time additive noise; its coordinate marginals satisfy (AC), are symmetric, and have positive variances. Take fixed \((\beta_1,\beta_2)\) as in \eqref{eq:betas}, \(\lambda>0\), \(0\le\eps\le\eps_0\), and harmonic steps \(\eta_n=a/(n+n_0)\) with \(\lambda\eta_0\le1\).
+
+Let \(R=\max\{\norm{x_0}_\infty,B_\beta/\lambda\}\), and choose a smooth bounded coordinatewise extension \(\tilde q(x)=H\tau(x)\) that agrees with \(Hx\) on \(\norm x_\infty\le R+2\), where \(\tau\) is any smooth bounded saturation equal to identity on that box. Build its epsilon-uniform corrector \(u\) from Theorem~\ref{thm:corrector}, with bound \(U\), and enlarge \(n_0\) (if necessary) so \(\eta_0U\le1\). Let \(M\) bound \(\abs{\tilde q_i(x)+\zeta_i}\), set \(c_0\) as in \eqref{eq:c0}, and put
+\begin{equation}\label{eq:quadkappa}
+ \kappa_H=2\{\lambda+c_0\lambda_{\min}(H)\},\qquad \theta_H=a\kappa_H.
+\end{equation}
+Then there is a constant \(C<\infty\) \emph{independent of \(\eps\in[0,\eps_0]\)} such that
+\begin{equation}\label{eq:quadrate}
+ \boxed{\quad \sup_{0\le\eps\le\eps_0}\E\{\norm{x_n}^2+f(x_n)\}
+ \le C\begin{cases}
+ (n+n_0)^{-\theta_H},&0<\theta_H<1,\\
+ (1+\log(n+n_0))/(n+n_0),&\theta_H=1,\\
+ (n+n_0)^{-1},&\theta_H>1.
+ \end{cases}\quad}
+\end{equation}
+The actual algorithm uses \emph{the unmodified quadratic oracle at every sampled iterate}; no clipping or projection is implemented.
+\end{theorem}
+\begin{proof}
+Lemma~\ref{lem:cone} gives \(|h_{\eps,n+1,i}|\le B_\beta\) with no bound on \(|Hx_n|\), because the cone inequality only uses a weighted ratio of the observed gradient history. Hence the decoupled recursion yields \(\norm{x_n}_\infty\le R\) for every sample path, every \(n\), and every epsilon. Consequently replacing \(Hx\) by \(\tilde q(x)\) outside the box produces \emph{exactly the same actual trajectories}.
+
+The extended oracle satisfies the global boundedness and differentiability conditions for Theorems~\ref{thm:corrector}--\ref{thm:lyap}; its constants are independent of epsilon. Also \(\norm{x_n-z_n}_\infty\le U\eta_n\le1\), so all corrected iterates lie in \(\norm z_n\_\infty\le R+1\), inside the region where \(\tilde q(z)=Hz\). (The displayed bound on the Euclidean norm implies the coordinatewise bound.) On this region, Lemma~\ref{lem:align} gives \(\ip{Hz}{\bar h_\eps(z)}\ge c_0\norm{Hz}^2\).
+
+For \(V(z)=\frac12z^\top Hz\),
+\[
+ \ip{\nabla V(z)}{b_\eps(z)}
+ =-\lambda z^\top Hz-\ip{Hz}{\bar h_\eps(z)}
+ \le-2\{\lambda+c_0\lambda_{\min}(H)\}V(z)=-\kappa_H V(z).
+\]
+Its Hessian is the constant matrix \(H\), and \(\norm{\nabla V(z)}\le\sqrt{2\lambda_{\max}(H)V(z)}\), so the localized conditions of Theorem~\ref{thm:lyap} hold. This proves \eqref{eq:quadrate} for \(z_n\). The replacement \(x_n=z_n+O(\eta_n)\) has a uniform \(O(\eta_n)\) cost in \(V\) on the invariant neighborhood, and \(\norm{x_n}^2\le2V(x_n)/\lambda_{\min}(H)\). The result follows.
+\end{proof}
+\begin{remark}
+The finite constant may be very large if the gradient range \(M\) of the saturation is large relative to the noise variance, if the decay \(\lambda\) is tiny, or if \(\beta_2\) is extremely close to one. Epsilon-uniformity is not a claim of dimension-free or hyperparameter-uniform efficiency. Removing positive decay in this unbounded-gradient quadratic is a different stability problem.
+\end{remark}
+
+\section{Small constant steps: an epsilon-uniform error floor}
+The same calculus works for constant steps after the exponentially decaying initialization bias has subsided. This is useful because constant steps are typical in practical AdamW training, even though we make no claim about general nonconvex deep-learning objectives.
+\begin{corollary}[Geometric transient and \(O(\eta)\) floor]\label{cor:constant}
+In the setting of Theorem~\ref{thm:cosh}, use a constant \(\eta_n=\eta>0\) small enough that \(\lambda\eta\le1\) and the Lyapunov Taylor constants obey \(C\eta\le\kappa_T/2\). Let
+\[
+ n_{\mathrm b}(\eta)=\min\{n\ge0:\ \beta_1^{n+1}+\beta_2^{n+1}\le\eta\}.
+\]
+Then for all \(n\ge n_{\mathrm b}(\eta)\),
+\begin{equation}\label{eq:constant}
+ \boxed{\qquad
+ \sup_{0\le\eps\le\eps_0}\E V(x_n)
+ \le C\exp\{-\tfrac12\kappa_T\eta(n-n_{\mathrm b})\}
+ \sup_{\eps}\E V(z_{n_{\mathrm b}})+C\eta,
+ \qquad V=e^{2f}-1.\qquad}
+\end{equation}
+The same \(O(\eta)\) stationary-order floor applies to \(\E\norm{x_n}^2\) and \(\E[f(x_n)-f(0)]\). The constants are uniform in epsilon, but the bias-correction burn-in depends on the fixed betas and \(\eta\).
+\end{corollary}
+\begin{proof}
+The exact arbitrary-clock bound \eqref{eq:transportR} gives \(\norm{\widetilde R_{n+1}}\le C\eta^2+C\eta(\beta_1^{n+1}+\beta_2^{n+1})\); after \(n_{\mathrm b}\) it is \(O(\eta^2)\). Repeat the one-step proof of Theorem~\ref{thm:lyap}: for a sufficiently small constant \(\eta\),
+\[
+ \E V(z_{n+1})\le(1-\kappa_T\eta/2)\E V(z_n)+C\eta^2.
+\]
+Iterating yields the exponential transient and \(O(\eta)\) floor. For the physical iterates, \(V(x_n)\le e^{2Q_fU\eta}(1+V(z_n))-1\), adding another \(O(\eta)\) term. Early states remain epsilon-uniformly bounded: the normalized steps are pathwise bounded, and \(\eta n_{\mathrm b}(\eta)=O(\eta\log(1/\eta))\) on any fixed small-step interval.
+\end{proof}
+
+\section{Sharp impossibility examples and the remaining bottleneck}
+\begin{proposition}[No uniform normalized-momentum moment with \(\beta_2=0<\beta_1\)]\label{prop:nodenominator}
+Let \(d=1\), \(q\equiv0\), \(\lambda=0\), \(0<\beta_1<1\), \(\beta_2=0\), and let the iid noise \(g_n=\zeta_n\) have a bounded, nondegenerate, smooth symmetric density \(p\) with \(p(0)>0\). At the second update of \emph{literal bias-corrected AdamW},
+\begin{equation}\label{eq:counterexample}
+ H_{2,\eps}=\frac{\beta_1g_1+g_2}{(1+\beta_1)(|g_2|+\eps)}.
+\end{equation}
+Then \(\E|H_{2,\eps}|\ge c\log(1/\eps)\) for sufficiently small positive epsilon, and \(\E|H_{2,0}|=\infty\). In particular no \emph{general} full-transfer estimate with epsilon-independent bounded update, martingale or corrector constants can hold in this parameter regime, even for smooth noise.
+\end{proposition}
+\begin{proof}
+Select \(s>0\) with \(\PP(|g_1|\ge s)>0\). By continuity, \(p(u)\ge p(0)/2\) for \(|u|\le\delta\) for some \(\delta>0\). Restrict to the positive-probability event \(|g_1|\ge s\) and to \(|g_2|\le\min(\delta,\beta_1s/2)\). The numerator of \eqref{eq:counterexample} then has magnitude at least \(\beta_1s/2\), and independence gives a lower bound \(c\int_0^{\delta'}(u+\eps)^{-1}du=c\log(1+\delta'/\eps)\). The bound diverges as epsilon decreases, and the integral is infinite at epsilon zero.
+\end{proof}
+\begin{proposition}[No uniform drift alignment for memoryless sign normalization]\label{prop:sign}
+Let \(\beta_1=\beta_2=0\) and take the scalar oracle \(g=q+\zeta\) with \(\zeta=\pm s\) equally likely and \(|q|<s\). Then
+\begin{equation}\label{eq:sign}
+ \E\frac{g}{|g|+\eps}=\frac{\eps q}{(s+\eps)^2-q^2}
+ \xrightarrow[\eps\downarrow0]{}0.
+\end{equation}
+No strictly positive \(\eps\)-uniform global alignment coefficient exists in this memoryless class. This example has discrete noise and is deliberately outside (AC); Proposition~\ref{prop:nodenominator} supplies a distinct obstruction with smooth noise.
+\end{proposition}
+\begin{proof}
+Directly average the two possible normalized values. At epsilon zero the update is a symmetric random sign independent of \(q\) on \((-s,s)\).
+\end{proof}
+
+\subsection{The honest higher-order bottleneck}
+The results above establish \emph{uniform first-order transfer}, including a genuine \(O(\eta_m)\) fixed-window weak comparison and epsilon-uniform \(O(1/n)\) loss and distance rates. They do \emph{not} identify the leading asymptotic \(1/n\) variance constant. The reason is precise:
+\begin{equation}\label{eq:secondobstruction}
+ \underbrace{\E\{\widetilde R_{n+1}\mid\F_n\}}_{O(\eta_n^2)}
+ \quad\text{and}\quad
+ \underbrace{\frac12\eta_n^2\E\{D_{n+1}D_{n+1}^\top\mid\F_n\}:\nabla^2\varphi}_{O(\eta_n^2)}
+\end{equation}
+enter the same one-step order. The covariance-matched SDE includes the stationary average \(A_\eps\), whereas the corrected discrete chain carries both a nonstationary conditional covariance and a nonzero second-order transport drift. An \(O(\eta_m)\) weak-window estimate cannot distinguish these contributions. Claiming a covariance-sharp \(o(\eta_m)\) result or a CLT-leading constant from the first Poisson corrector alone would therefore be unjustified.
+
+The natural next step is a \emph{second Poisson corrector} for the centered order-\(\eta^2\) drift and quadratic-variation observables, together with an explicit time-inhomogeneous learning-rate correction. Under smooth \(W^{k,1}\) noise densities, the inverse-moment argument can support higher derivatives (using at least \(k+1\) recent observations for a \(k\)-th inverse moment), so small epsilon is not itself the immediate obstruction in that subregime. What remains is to prove the second-order centered-series derivative bounds, identify the correction operator and establish a genuine \(o(\eta)\) finite-window defect. This manuscript does \emph{not} assert those steps are complete.
+
+\subsection{Proof-status ledger}
+\begin{center}\small
+\begin{tabular}{p{0.42\linewidth}p{0.31\linewidth}p{0.15\linewidth}}
+\toprule
+Result & Main hypotheses & Status \\
+\midrule
+Normalized cone, bias correction, invariant box & \(\beta_1^2<\beta_2\) & Derived \\
+Inverse \(r\)-moments of every finite order & Bounded scalar densities; time independence & Derived \\
+Uniform bounded and parameter-Lipschitz Poisson corrector & Cone; \(W^{1,1}\) scalar densities & Derived \\
+Uniform \(O(\eta_n^2)\) exact AdamW remainder & Harmonic clock & Derived \\
+Uniform finite slow-window weak and tail estimates & Smooth averaged drift & Derived \\
+Uniform original-loss \(O(1/n)\), zero decay & Symmetric noise; log-cosh geometry & Derived \\
+Uniform quadratic rate, positive decay & Pathwise invariant box; oracle extension & Derived \\
+Uniform nonconvex stationarity & Symmetric noise; no decay & Derived \\
+Covariance-sharp CLT/\(o(\eta)\) transfer & Second corrector and variance operator & Open \\
+Arbitrary stochastic-gradient laws & Beyond additive smooth noise & Open \\
+Uniformity as \(\beta_2\downarrow0\) & Impossible without other restrictions & Obstructed \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Audit notes and research implications}
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+\item \textbf{All epsilon quantifiers are simultaneous.} Every displayed bound marked \emph{uniform} has a constant depending on dimension, \(M,P,J,\beta_1,\beta_2,\lambda,\eps_0\), smoothness and initial/step parameters, but \emph{not} on \(\eps\in[0,\eps_0]\). The theorem does not claim these constants are small or uniform in dimension, density concentration or beta parameters.
+\item \textbf{The zero-offset algorithm is well-defined almost surely.} At each physical update, the coordinate observation has a density, so \(g_{n,i}=0\) has conditional probability zero. Hence \(v_{n,i}>0\) for all finite \(n\ge1\), almost surely, since \(\beta_2>0\). The stationary denominators are positive almost surely as well.
+\item \textbf{Same-sample dependence is retained.} The innovation \eqref{eq:D} evaluates both the normalized output and the corrector at the \emph{same} updated filter state; there is no conditional-independence substitution between numerator and denominator.
+\item \textbf{The smooth-noise hypothesis has two jobs.} A bounded density supplies negative moments from retained samples; an \(L^1\) density derivative regularizes the finite first terms of the Poisson series. Neither follows from unbiasedness alone.
+\item \textbf{The quadratic extension is a proof device only.} The invariant region comes from literal AdamW; the extended bounded oracle equals the true gradient at every actual visited position and at every corrected point where the Lyapunov drift is evaluated.
+\item \textbf{No novelty or independent audit claim.} These are source-level research arguments developed in the SGD--SDE project. Independent mathematical scrutiny is still needed, particularly of the parameter differentiation of the centered stationary coupling and the localized quadratic Lyapunov transfer.
+\end{enumerate}
+
+\paragraph{Suggested next proof task.} Develop a twice-differentiable, epsilon-uniform second Poisson corrector for the pair \((\text{order-}\eta^2\text{ drift},\,DD^\top-A_\eps)\) and test whether the nonstationary transport bias can be canceled to yield a uniform \(o(\eta_m)\) finite-window error and a correct leading covariance formula. That is now a \emph{higher-order homogenization problem}, rather than a first-order small-denominator problem.
+
+\begin{thebibliography}{9}\small
+\bibitem{previous1} SGD--SDE project, \emph{Actual AdamW through a Fast-Filter SDE Rate-Transfer Calculus}, research manuscript, 29 October 2026.
+\bibitem{previous2} SGD--SDE project, \emph{AdamW Finite-Time Bounds}, working manuscript, 29 October 2026.
+\bibitem{previous3} SGD--SDE project, \emph{AdamW Finite-Time Rate Transfer: Stronger Alignment, Zero-Decay Objective Rates, and Provable Bottlenecks}, research addendum, 29 October 2026.
+\end{thebibliography}
+\end{document}

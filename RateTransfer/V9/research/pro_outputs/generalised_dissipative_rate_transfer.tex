@@ -1,0 +1,2278 @@
+% Standalone research development. No repository files were modified.
+% Source checkpoint: neilwalton/SGD_SDE, 1d23c776050dd0366068745450ed6d01a2ec5bc4.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm,mathrsfs}
+\usepackage{microtype,booktabs,longtable,array}
+\usepackage[numbers]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlength{\emergencystretch}{2em}
+\setlength{\parskip}{3pt}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\numberwithin{equation}{section}
+\newcommand{\E}{\mathbb E}
+\newcommand{\R}{\mathbb R}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\newcommand{\polybrac}[1]{\langle\mkern-4.5mu\langle #1\rangle\mkern-4.5mu\rangle}
+\newcommand{\F}{\mathcal F}
+\newcommand{\Lgen}{\mathcal L}
+\newcommand{\Dcost}{\mathcal D}
+\newcommand{\Ccost}{\mathcal C^{\lambda}}
+\newcommand{\Beginproof}[1]{\begin{proof}\ignorespaces#1}
+\newcommand{\Endproof}{\end{proof}}
+\newcommand{\source}{\textup{V7}}
+\title{Generalised Dissipative Rate Transfer from\\Associated Stochastic Differential Equations}
+\author{}
+\date{Standalone research development --- 19 October 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+We extend the finite-window SDE rate-transfer argument to
+$\Lgen_tV\leq-\lambda(t)V-\Phi+g(t)$.
+The resulting bound retains the original exponential kernel and controls a
+right-endpoint-discounted sum of the dissipation observable. The original
+coefficient regularity, rate-function regularity and stochastic-approximation
+moment exponent are unchanged. A $C^1$ running cost with
+$\|\nabla\Phi(x)\|\leq C\polybrac{x}^{p-1}$ suffices for the global result.
+A separate $C^2$ condition permits a two-sided comparison with the cost along
+one SDE restarted at the beginning of an entire window. A counterexample
+shows why the latter claim does not follow from the proposed $C^1$
+condition alone. Both verification routes feed the same fixed-window
+restart proof; the original state, stochastic-flow, Taylor, Dynkin and
+stability calculations are retained below.
+\end{abstract}
+\noindent\textbf{Proof status.} Proofs completed under the displayed assumptions
+and self-checked in this research pass. This is not an independent audit or
+a claim of a proved AdaGrad theorem.
+
+\medskip
+\noindent\textbf{Source checkpoint.}
+The inspected repository is \texttt{neilwalton/SGD\_SDE}.
+\begin{quote}\small
+Commit: \texttt{1d23c776050dd0366068745450ed6d01a2ec5bc4}\\
+V7 source blob: \texttt{9ac65809acb1551983a395e5bcfce9720e0de89d}\\
+V6 source blob: \texttt{45c90563e45167730cf9c96a14ca38846af9a559}
+\end{quote}
+The principal source is \texttt{V7/main.tex}; the earlier dissipation source
+is \texttt{V6/main.tex}. Only read operations were made against GitHub.
+All notation, statements and proofs needed to compile and read this note
+are contained in this file.
+
+\tableofcontents
+
+\section{Objective and proof architecture}
+The original V7 rate-transfer theorem \citep{v7} uses an associated SDE inequality
+$\Lgen_tV\leq-\lambda(t)V+g(t)$. The additional nonnegative term $\Phi$
+measures dissipation that need not be proportional to $V$. We retain the
+separation between the continuous convergence mechanism, the local or
+finite-window approximation, and the global restart argument.
+
+There are two distinct approximation assertions. Under a suitable $C^2$
+condition on $\Phi$, the V7 backward-semigroup proof applies separately to
+$V$ and $\Phi$. A running-cost quadrature estimate then gives a two-sided
+comparison with \emph{one} SDE over the whole window. Under only $C^1$
+regularity of $\Phi$, the V6 one-step running-cost estimate \citep{v6} still gives the
+same final rate-transfer inequality. Its finite-window input is a certified
+\emph{SDE envelope}, obtained by composing the one-step SDE comparisons.
+It is not asserted to be a two-sided approximation to one unbroken SDE path.
+Proposition~\ref{prop:c1-obstruction} shows that this distinction is necessary
+at the generality requested.
+
+The main theorem states both routes. Section~\ref{sec:abstract} uses the V7
+fixed diffusion-time restart indices and the same product and residual
+estimates. The only new algebra there is to add previously accumulated,
+exponentially discounted dissipation to the expected Lyapunov value.
+The original Foster--Lyapunov certificate is denoted by $U$, reserving
+$\Phi$ for dissipation. No application-specific discrete convergence
+inequality is used to replace the SDE calculation.
+
+\section{Stochastic approximation and its associated SDE}
+\label{sec:setup}
+Let $(\Omega,\F,(\F_n)_{n\geq0},\mathbb P)$ be a filtered probability space.
+The adapted stochastic approximation is
+\begin{equation}\label{eq:v3-sa-recursion}
+ \bm X_{n+1}=\bm X_n+\alpha_n\bm H_{n+1},\qquad
+ \bm H_{n+1}=\bm b(\bm X_n)+\bm\varepsilon_{n+1},
+\end{equation}
+where $\bm H_{n+1}$ is $\F_{n+1}$-measurable,
+\begin{equation}\label{eq:noise}
+ \E[\bm\varepsilon_{n+1}\mid\F_n]=0,\qquad
+ \E[\bm\varepsilon_{n+1}\bm\varepsilon_{n+1}^{\top}\mid\F_n]
+ =A(\bm X_n),\qquad A=\sigma\sigma^\top.
+\end{equation}
+Here $\bm b:\R^d\to\R^d$ and $\sigma:\R^d\to\R^{d\times q}$.
+Conditional expectations are used with the requisite integrability; the
+moment assumptions below supply it on every finite prefix with an
+integrable starting weight. No Markov assumption on $\bm X_n$ is made.
+
+The stepsizes are deterministic and satisfy
+\begin{equation}\label{eq:schedule}
+ \alpha_n>0,\qquad \alpha_{\max}:=\sup_n\alpha_n<\infty,\qquad
+ \sum_{n\geq0}\alpha_n=\infty.
+\end{equation}
+Write
+\begin{equation}\label{eq:clock}
+ t_0=0,\qquad t_n=\sum_{k=0}^{n-1}\alpha_k,\qquad
+ \alpha(t)=\alpha_k\quad(t_k\leq t<t_{k+1}).
+\end{equation}
+For fixed $T>0$ define
+\begin{equation}\label{eq:fixed-window-endpoint}
+ N_T(m)=\min\{n>m:t_n-t_m\geq T\},\qquad S_T=T+\alpha_{\max}.
+\end{equation}
+The sum in \eqref{eq:schedule} ensures finiteness of $N_T(m)$, and positivity
+of the steps gives
+\begin{equation}\label{eq:overshoot}
+ T\leq t_{N_T(m)}-t_m<T+\alpha_{\max}.
+\end{equation}
+Indeed, the preceding mesh point is strictly before $t_m+T$ and the last
+increment is at most $\alpha_{\max}$. Nonincreasing steps are not assumed.
+
+On an auxiliary Brownian probability space consider
+\begin{equation}\label{eq:v3-associated-sde}
+ d\bm Z_t=\bm b(\bm Z_t)\,dt+
+ \sqrt{\alpha(t)}\,\sigma(\bm Z_t)\,d\bm B_t.
+\end{equation}
+For deterministic $(s,\bm x)$, $\bm Z^{s,\bm x}$ starts from $\bm x$ at time
+$s$, and
+\begin{equation}\label{eq:P-composition}
+ P_{s,t}f(\bm x)=\E f(\bm Z_t^{s,\bm x}),\qquad
+ P_{s,s}=I,\qquad P_{s,t}=P_{s,u}P_{u,t}\quad(s\leq u\leq t).
+\end{equation}
+The global Lipschitz assumptions below ensure a unique nonexplosive strong
+solution at every restart. The composition identity follows by splitting
+the driving Brownian increments at the deterministic time $u$ and using
+pathwise uniqueness. It does not require the stochastic approximation
+itself to be Markov or to share Brownian randomness with the SDE.
+For $f\in C^2$ the generator is
+\begin{equation}\label{eq:generator}
+ \Lgen_t f=\bm b^\top\nabla f+
+ \frac{\alpha(t)}2(\sigma\sigma^\top):\nabla^2 f,
+ \qquad A:B=\tr(A^\top B).
+\end{equation}
+
+For deterministic nonnegative locally integrable $\lambda$ and $g$, set
+\begin{equation}\label{eq:R-composition}
+ R(s,t)=\exp\left\{-\int_s^t\lambda(r)\,dr\right\},\qquad
+ G(s,t)=\int_s^tR(r,t)g(r)\,dr.
+\end{equation}
+Then $0<R(s,t)\leq1$ and $R(s,t)=R(s,u)R(u,t)$.
+For global transfer and the discounted quadrature estimate, assume
+$0\leq\lambda(t)\leq\bar\lambda<\infty$ almost everywhere.
+For a nonnegative observable $\Phi$ define
+\begin{align}
+ \Ccost_{s,t}\Phi(\bm x)
+ &=\E\int_s^t R(r,t)\Phi(\bm Z_r^{s,\bm x})\,dr,
+ \label{eq:continuous-cost}\\
+ \Dcost_{m,n}
+ &=\sum_{k=m}^{n-1}\alpha_k R(t_{k+1},t_n)\Phi(\bm X_k).
+ \label{eq:discrete-cost}
+\end{align}
+Both costs are zero when their endpoints coincide. Nonnegativity permits
+Tonelli before finiteness is established; the estimates below then establish
+finiteness. A crucial identity is
+\begin{equation}\label{eq:cost-cocycle}
+ \Dcost_{m_0,n}=R(t_m,t_n)\Dcost_{m_0,m}+\Dcost_{m,n},
+ \qquad m_0\leq m\leq n.
+\end{equation}
+The right-endpoint discount in \eqref{eq:discrete-cost} is the one obtained
+by propagating a step-$k$ cost after that step. It will therefore appear
+without an additional constant in the final estimate.
+
+\section{Primitive hypotheses and the new running cost}
+\label{sec:assumptions}
+Write $\polybrac{\bm x}=(1+\|\bm x\|^2)^{1/2}$. Matrix derivatives are
+viewed as multilinear maps with their Euclidean operator norms; $\|\cdot\|_F$
+is the Frobenius norm. All constants below may depend on the finite
+dimensions and fixed coefficient data, but never on a restart index or a
+terminal iteration unless explicitly stated.
+
+\begin{assumption}[V7 primitive finite-window assumptions]
+\label{assum:v3-primitive-finite-window}
+Let $\bm b\in C^3(\R^d;\R^d)$ and
+$\sigma\in C^3(\R^d;\R^{d\times q})$. For all $\bm x,\bm y$,
+\begin{equation}\label{eq:v3-primitive-global-lipschitz}
+ \|\bm b(\bm x)-\bm b(\bm y)\|\leq L_b\|\bm x-\bm y\|,
+ \qquad
+ \|\sigma(\bm x)-\sigma(\bm y)\|_F\leq L_\sigma\|\bm x-\bm y\|.
+\end{equation}
+For some $\kappa\geq0$,
+\begin{equation}\label{eq:v3-primitive-second-derivative-growth}
+ \|D^2\bm b(\bm x)\|+\sum_j\|D^2\sigma_j(\bm x)\|
+ \leq C\polybrac{\bm x}^{\kappa}.
+\end{equation}
+Let $V\in C^2(\R^d)$ be nonnegative and, for some $v\geq0$, satisfy
+\begin{equation}\label{eq:v3-primitive-lyapunov-growth}
+ \|\nabla V(\bm x)\|+\|\nabla^2 V(\bm x)\|
+ \leq C\polybrac{\bm x}^{v}.
+\end{equation}
+For a fixed real $p\geq v+\kappa+2$ and $M<\infty$, assume
+\begin{equation}\label{eq:v3-primitive-oracle-p-moment}
+ \E[\|\bm H_{k+1}\|^p\mid\F_k]\leq M\polybrac{\bm X_k}^p.
+\end{equation}
+\end{assumption}
+These are the original regularity and moment requirements. In particular,
+no global bound on the third coefficient derivatives is imposed. The
+$C^3$ assumption supplies the local $C^2$ stochastic flow; its moment bounds
+use only the displayed first and second derivative control.
+
+\begin{assumption}[$C^1$ running cost]
+\label{assum:phi1}
+The function $\Phi\in C^1(\R^d)$ is nonnegative, and
+\begin{equation}\label{eq:phi1}
+ \|\nabla\Phi(\bm x)\|\leq C_\Phi\polybrac{\bm x}^{p-1}.
+\end{equation}
+\end{assumption}
+No change to the already chosen $p$ is made. The value $\Phi(\bm0)$ is
+part of the fixed data. The fundamental theorem of calculus gives
+$\Phi(\bm x)\leq C\polybrac{\bm x}^p$.
+
+The following \emph{optional stronger} assumption is used only for the
+single-restarted-SDE, two-sided accumulated-cost comparison.
+\begin{assumption}[$C^2$ cost admissible for the original V7 weak theorem]
+\label{assum:phi2}
+For some $w\geq0$ with $w+\kappa+2\leq p$, $\Phi\in C^2(\R^d)$ is
+nonnegative and
+\begin{equation}\label{eq:phi2}
+ \|\nabla\Phi(\bm x)\|+\|\nabla^2\Phi(\bm x)\|
+ \leq C_\Phi\polybrac{\bm x}^{w}.
+\end{equation}
+\end{assumption}
+This implies Assumption~\ref{assum:phi1}. Merely adding $C^2$ to
+\eqref{eq:phi1} without controlling the Hessian and its growth is not what
+Assumption~\ref{assum:phi2} says. In particular, the restriction
+$w+\kappa+2\leq p$ is stated explicitly rather than silently increasing $p$.
+
+\section{Main generalised rate-transfer theorem}
+\label{sec:main}
+\begin{theorem}[Mixed contraction and dissipation transfer]
+\label{thm:main-mixed}
+Assume \eqref{eq:v3-sa-recursion}--\eqref{eq:schedule} and
+Assumption~\ref{assum:v3-primitive-finite-window}. Fix $T>0$.
+
+\textup{(a) Original endpoint comparison.} For every
+$m\leq n\leq N_T(m)$ with $\E\polybrac{\bm X_m}^p<\infty$,
+\begin{equation}\label{eq:main-endpoint}
+ \left|\E[V(\bm X_n)\mid\F_m]-P_{t_m,t_n}V(\bm X_m)\right|
+ \leq C_T^V\polybrac{\bm X_m}^{p}
+       \int_{t_m}^{t_n}\alpha(s)\,ds
+ \quad\text{almost surely}.
+\end{equation}
+The constant and proof can be chosen exactly as in the V7 endpoint argument.
+
+\textup{(b) Mixed finite-window envelope with a $C^1$ cost.}
+Suppose Assumption~\ref{assum:phi1} holds and
+\begin{equation}\label{eq:mixed-generator}
+ \Lgen_tV(\bm x)\leq-\lambda(t)V(\bm x)-\Phi(\bm x)+g(t),
+ \quad 0\leq\lambda(t)\leq\bar\lambda<\infty,
+\end{equation}
+for deterministic nonnegative locally integrable $\lambda,g$.
+Then, at every such restart,
+\begin{equation}\label{eq:main-window-envelope}
+ \E[V(\bm X_n)+\Dcost_{m,n}\mid\F_m]
+ \leq R(t_m,t_n)V(\bm X_m)+G(t_m,t_n)
+ +C_T^{\rm win}\polybrac{\bm X_m}^{p}
+       \int_{t_m}^{t_n}\alpha(s)\,ds.
+\end{equation}
+This is a one-sided comparison with the continuous Lyapunov envelope, not
+an assertion that the two accumulated path costs are close in absolute
+value.
+
+\textup{(c) Global estimate.} If in addition
+$M_p:=\sup_{k\geq0}\E\polybrac{\bm X_k}^{p}<\infty$, then for every $N\geq0$,
+\begin{equation}\label{eq:main-global}
+\begin{split}
+ \E V(\bm X_N)
+ +\sum_{k=0}^{N-1}\alpha_kR(t_{k+1},t_N)\E\Phi(\bm X_k)
+ \leq {}& R(0,t_N)\E V(\bm X_0)\\
+ &+\int_0^{t_N}R(s,t_N)
+       \{g(s)+C_T\alpha(s)\}\,ds.
+\end{split}
+\end{equation}
+One choice is $C_T=K_T C_T^{\rm win}M_p$, where
+$K_T=\exp\{\bar\lambda(T+\alpha_{\max})\}$. Constants are independent of $N$.
+The global moment condition may be established by
+Proposition~\ref{prop:foster-lyapunov-stability-transfer} below, without
+using \eqref{eq:main-global}.
+
+\textup{(d) Two-sided single-window comparison.} If
+Assumption~\ref{assum:phi2} holds, then without needing
+\eqref{eq:mixed-generator},
+\begin{equation}\label{eq:main-two-sided}
+\begin{split}
+ \big|\E[V(\bm X_n)+\Dcost_{m,n}\mid\F_m]
+  &-P_{t_m,t_n}V(\bm X_m)-\Ccost_{t_m,t_n}\Phi(\bm X_m)\big|\\
+ &\leq C_T^{\rm cmp}\polybrac{\bm X_m}^p
+       \int_{t_m}^{t_n}\alpha(s)\,ds.
+\end{split}
+\end{equation}
+Combining this with the continuous mixed envelope gives
+\eqref{eq:main-window-envelope} and hence \eqref{eq:main-global}
+by the original V7 proof route.
+\end{theorem}
+The proof is completed in Section~\ref{sec:proof-main}. Part (a) is retained
+rather than replaced. Parts (b) and (d) deliberately have different
+comparison targets and regularity hypotheses. Their distinction is
+verified by the counterexample in Appendix~\ref{sec:counterexample}.
+
+\section{The continuous dissipative Lyapunov envelope}
+\label{sec:continuous}
+\begin{lemma}[Finite-time mixed SDE Lyapunov envelope]
+\label{lem:mixed-envelope}
+Let $V\in C^2(\R^d)$ satisfy $V\geq0$, and let $\Phi\geq0$ be locally
+bounded and Borel measurable. Suppose the restarted SDE is nonexplosive on finite
+intervals, It\^o's formula applies locally, and
+\[
+ \Lgen_tV(\bm x)\leq-\lambda(t)V(\bm x)-\Phi(\bm x)+g(t),
+\]
+where $\lambda,g$ are deterministic, nonnegative and locally integrable.
+Then
+\begin{equation}\label{eq:continuous-mixed-envelope}
+ P_{s,t}V(\bm x)+\Ccost_{s,t}\Phi(\bm x)
+ \leq R(s,t)V(\bm x)+G(s,t),\qquad s\leq t.
+\end{equation}
+In particular both nonnegative terms on the left are finite. No upper
+bound on $\lambda$ is needed for this continuous lemma.
+\end{lemma}
+\begin{proof}
+This is the V7 integrating-factor proof, retaining its two localizations and
+adding the nonnegative running integral. Write
+$A_r=\int_s^r\lambda(q)\,dq$. It\^o's formula gives
+\[
+ dV(\bm Z_r^{s,\bm x})=\Lgen_rV(\bm Z_r^{s,\bm x})\,dr+dM_r.
+\]
+Since $e^{A_r}$ is deterministic and bounded on every fixed finite interval,
+$d\widetilde M_r=e^{A_r}\,dM_r$ defines a local martingale. The integrating
+factor has finite variation, so its quadratic covariation with
+$V(\bm Z_r^{s,\bm x})$ is zero. Therefore
+\begin{align*}
+ d\{e^{A_r}V(\bm Z_r^{s,\bm x})\}
+ &=e^{A_r}\{\Lgen_rV(\bm Z_r^{s,\bm x})
+             +\lambda(r)V(\bm Z_r^{s,\bm x})\}\,dr+d\widetilde M_r\\
+ &\leq-e^{A_r}\Phi(\bm Z_r^{s,\bm x})\,dr
+       +e^{A_r}g(r)\,dr+d\widetilde M_r.
+\end{align*}
+Let $\tau_R$ be the exit time from the ball of radius $R>\|\bm x\|$.
+Choose an increasing localization sequence $\sigma_j$ for
+$\widetilde M$; for example stop when its quadratic variation reaches $j$.
+On a finite time interval the latter stopping makes the stochastic integral
+square-integrable. Put $\eta_{R,j}=\tau_R\wedge\sigma_j$. Integrate to
+$t\wedge\eta_{R,j}$, take expectations and use the zero expectation of the
+stopped martingale to obtain
+\begin{align*}
+ &\E\left[e^{A_{t\wedge\eta_{R,j}}}
+             V(\bm Z_{t\wedge\eta_{R,j}}^{s,\bm x})
+       +\int_s^{t\wedge\eta_{R,j}}
+                   e^{A_r}\Phi(\bm Z_r^{s,\bm x})\,dr\right]\\
+ &\hspace{20mm}\leq V(\bm x)+\int_s^t e^{A_r}g(r)\,dr.
+\end{align*}
+All quantities on the left are nonnegative. First let $j\to\infty$ and
+apply Fatou to their sum; the running integral also increases to its
+$\tau_R$-stopped version. Next let $R\to\infty$. Nonexplosion makes
+$t\wedge\tau_R\to t$ almost surely, continuity gives convergence of the
+terminal value, and monotone convergence applies to the running integral.
+A second use of Fatou yields
+\[
+ e^{A_t}P_{s,t}V(\bm x)
+ +\E\int_s^t e^{A_r}\Phi(\bm Z_r^{s,\bm x})\,dr
+ \leq V(\bm x)+\int_s^t e^{A_r}g(r)\,dr.
+\]
+Multiplication by $e^{-A_t}$ proves \eqref{eq:continuous-mixed-envelope},
+since $e^{A_r-A_t}=R(r,t)$. The deterministic right-hand side is finite,
+which proves the asserted integrability as well.
+\end{proof}
+
+\section{Finite-window and running-cost comparisons}
+\label{sec:comparisons}
+\subsection{The original endpoint input}
+All technical results used here are proved in Appendix~\ref{sec:technical}.
+In particular Proposition~\ref{prop:v3-primitive-window-verification}
+retains the original backward functions
+\begin{equation}\label{eq:v3-backward-function}
+ u_{k,n}(\bm x)=P_{t_k,t_n}V(\bm x),\qquad
+ P_{t_k,t_{k+1}}u_{k+1,n}=u_{k,n},\qquad u_{n,n}=V.
+\end{equation}
+Its proof uses the unchanged first and second flow variations. Its
+conditional moment bound is
+\begin{equation}\label{eq:window-moment-used}
+ \E[\polybrac{\bm X_k}^p\mid\F_m]
+ \leq e^{c_p(t_k-t_m)}\polybrac{\bm X_m}^p,
+ \quad c_p=p-1+M,
+\end{equation}
+which is bounded by $e^{c_pS_T}\polybrac{\bm X_m}^p$ on a fixed window.
+No global moment bound is used to prove this local result.
+
+\subsection{The common new estimate: discounted running-cost quadrature}
+\begin{lemma}[Weighted running-cost quadrature under $C^1$ regularity]
+\label{lem:running-quadrature}
+Under Assumption~\ref{assum:phi1}, the coefficient assumptions of
+Lemma~\ref{lem:v3-restarted-state-moments}, and
+$0\leq\lambda\leq\bar\lambda$, there is a constant $C_Q$ independent of
+$k,\bm x$ such that
+\begin{equation}\label{eq:weighted-quadrature}
+ \left|\alpha_k\Phi(\bm x)
+       -\Ccost_{t_k,t_{k+1}}\Phi(\bm x)\right|
+ \leq C_Q\alpha_k^2\polybrac{\bm x}^{p}.
+\end{equation}
+The analogous unweighted estimate holds when $R\equiv1$.
+The constant depends on the fixed coefficient bounds and on
+$p$, $\alpha_{\max}$, $\bar\lambda$, $C_\Phi$ and $\Phi(\bm0)$.
+No stochastic-approximation moment of order higher than $p$ is required.
+\end{lemma}
+\begin{proof}
+Set $h=\alpha_k$ and $\bm Z_r=\bm Z_{t_k+r}^{t_k,\bm x}$ for $0\leq r\leq h$.
+Integration of \eqref{eq:phi1} along a line from zero gives
+\begin{equation}\label{eq:phi-growth}
+ 0\leq\Phi(\bm y)\leq C\polybrac{\bm y}^{p}.
+\end{equation}
+The same argument on the segment from $\bm x$ to $\bm y$ gives
+\begin{equation}\label{eq:phi-lipschitz}
+ |\Phi(\bm y)-\Phi(\bm x)|
+ \leq C\|\bm y-\bm x\|
+        (\polybrac{\bm x}^{p-1}+\polybrac{\bm y}^{p-1}).
+\end{equation}
+For example, the bracket at each point of the segment is bounded by
+$\polybrac{\bm x}+\polybrac{\bm y}$, so its $(p-1)$-st power is bounded by
+a fixed multiple of the sum in \eqref{eq:phi-lipschitz}.
+
+The original SDE displacement estimate
+\eqref{eq:v3-primitive-one-step-displacement} and the original state moments
+at order $2(p-1)$ now yield, by Cauchy--Schwarz,
+\begin{align}
+ \E|\Phi(\bm Z_r)-\Phi(\bm x)|
+ &\leq C(\E\|\bm Z_r-\bm x\|^2)^{1/2}
+ \left\{\polybrac{\bm x}^{p-1}
+          +(\E\polybrac{\bm Z_r}^{2(p-1)})^{1/2}\right\}\notag\\
+ &\leq C(r+\sqrt{hr})\polybrac{\bm x}^{p}.
+ \label{eq:phi-displacement}
+\end{align}
+These are moments of the SDE started at deterministic $\bm x$, which has
+moments of every finite order under global Lipschitzness. They are not
+additional oracle moments. Their polynomial dependence on $\bm x$ is
+exactly $p$. Equation~\eqref{eq:phi-growth} and the state moment bound also
+give $\E\Phi(\bm Z_r)\leq C\polybrac{\bm x}^p$ and justify the time
+integrals.
+
+For the unweighted running cost, integrating
+\eqref{eq:phi-displacement} gives
+\[
+ \left|h\Phi(\bm x)-\int_0^h\E\Phi(\bm Z_r)\,dr\right|
+ \leq C\polybrac{\bm x}^p\int_0^h(r+\sqrt{hr})\,dr
+ =\frac76 C h^2\polybrac{\bm x}^p.
+\]
+This is the V6 running-cost argument, using the SDE moment estimates
+already available in V7. For the discount, measurability and boundedness of
+$\lambda$ give
+\[
+ 0\leq1-R(t_k+r,t_{k+1})
+ \leq\int_{t_k+r}^{t_{k+1}}\lambda(s)\,ds
+ \leq\bar\lambda(h-r).
+\]
+Consequently the change caused by the discount has absolute value at most
+\[
+ \int_0^h\bar\lambda(h-r)\E\Phi(\bm Z_r)\,dr
+ \leq \frac12 C\bar\lambda h^2\polybrac{\bm x}^p.
+\]
+Adding the two estimates proves \eqref{eq:weighted-quadrature}.
+\end{proof}
+
+\begin{remark}[What regularity was used]
+The proof uses only \eqref{eq:phi-growth} and the weighted Lipschitz
+condition \eqref{eq:phi-lipschitz}. Thus $C^1$ is a convenient sufficient
+condition; weighted locally Lipschitz costs satisfying those two estimates
+also work. No Hessian of $\Phi$ and no time derivative of $\lambda$ occurs.
+For the optional quadrature weight
+$\beta_k=\int_{t_k}^{t_{k+1}}R(s,t_{k+1})\,ds$, the pure discount
+error disappears. Replacing $\beta_k$ by $\alpha_k$ costs at most
+$\bar\lambda\alpha_k^2\Phi(\bm x)/2$, so the stated left-value,
+right-discount convention retains the same first-order error.
+\end{remark}
+
+\subsection{Route A: one SDE per fixed window}
+\begin{proposition}[V7 extension for a $C^2$ accumulated observable]
+\label{prop:window-cost-comparison}
+Under Assumptions~\ref{assum:v3-primitive-finite-window} and
+\ref{assum:phi2}, \eqref{eq:main-two-sided} holds at all
+$m\leq n\leq N_T(m)$ with $\E\polybrac{\bm X_m}^p<\infty$.
+In particular the combined comparison is two-sided and has the same
+$\sum_{k=m}^{n-1}\alpha_k^2$ order as the original endpoint comparison.
+\end{proposition}
+\begin{proof}
+For $k\in[m,n]$, apply the original endpoint proposition to the test
+function $\Phi$ instead of $V$. Its hypotheses hold with exponent $w$
+instead of $v$, because $w+\kappa+2\leq p$. The coefficient assumptions
+and the oracle exponent $p$ are unchanged. Thus
+\begin{equation}\label{eq:phi-endpoint-window}
+ \left|\E[\Phi(\bm X_k)\mid\F_m]
+          -P_{t_m,t_k}\Phi(\bm X_m)\right|
+ \leq C_T^\Phi\polybrac{\bm X_m}^p
+                      \sum_{i=m}^{k-1}\alpha_i^2.
+\end{equation}
+The constants are uniform over $k$ in the fixed window; all backward
+horizons are at most $S_T$. Multiply by the nonnegative deterministic
+weight $\alpha_kR(t_{k+1},t_n)$ and sum. Since $R\leq1$,
+\begin{align}
+ &\left|\E[\Dcost_{m,n}\mid\F_m]
+       -\sum_{k=m}^{n-1}\alpha_kR(t_{k+1},t_n)
+                  P_{t_m,t_k}\Phi(\bm X_m)\right|\notag\\
+ &\quad\leq C_T^\Phi\polybrac{\bm X_m}^p
+           \sum_{k=m}^{n-1}\alpha_k\sum_{i=m}^{k-1}\alpha_i^2\notag\\
+ &\quad\leq C_T^\Phi S_T\polybrac{\bm X_m}^p
+                         \sum_{i=m}^{n-1}\alpha_i^2.
+ \label{eq:cost-double-sum}
+\end{align}
+The last inequality either exchanges the two finite sums, or bounds
+$\sum_k\alpha_k=t_n-t_m$ by $S_T$. There is no factor equal to the number
+of iterations in the window.
+
+For the remaining quadrature, Tonelli and the evolution-family identity
+imply the exact decomposition
+\begin{equation}\label{eq:continuous-cost-partition}
+ \Ccost_{t_m,t_n}\Phi
+ =\sum_{k=m}^{n-1}R(t_{k+1},t_n)
+       P_{t_m,t_k}\big(\Ccost_{t_k,t_{k+1}}\Phi\big).
+\end{equation}
+Indeed, split the time integral at the mesh points, write
+$R(s,t_n)=R(s,t_{k+1})R(t_{k+1},t_n)$, and use
+$P_{t_m,s}=P_{t_m,t_k}P_{t_k,s}$ on the $k$th subinterval.
+Subtract \eqref{eq:continuous-cost-partition} from the discrete SDE sum in
+\eqref{eq:cost-double-sum}. Positivity of $P$ and
+Lemma~\ref{lem:running-quadrature} bound the difference by
+\begin{align*}
+ & C_Q\sum_{k=m}^{n-1}R(t_{k+1},t_n)\alpha_k^2
+                   P_{t_m,t_k}(\polybrac{\cdot}^{p})(\bm X_m)\\
+ &\hspace{15mm}\leq C_Q C^Z_{p,S_T}\polybrac{\bm X_m}^p
+                         \sum_{k=m}^{n-1}\alpha_k^2.
+\end{align*}
+Here we used the restarted state-moment estimate, not a stronger oracle
+moment. Add this estimate, \eqref{eq:cost-double-sum}, and the original
+endpoint bound for $V$. Since
+$\sum_{k=m}^{n-1}\alpha_k^2=\int_{t_m}^{t_n}\alpha(s)\,ds$, this proves
+\eqref{eq:main-two-sided}. For example one may take
+\[
+ C_T^{\rm cmp}=C_T^V+S_T C_T^\Phi+C_Q C^Z_{p,S_T}.
+\]
+When $\Phi=0$, both running-cost constants can be taken to be zero, leaving
+exactly the original endpoint constant $C_T^V$.
+\end{proof}
+
+\subsection{\texorpdfstring{Route B: the $C^1$ comparison, incorporated into fixed windows}{Route B: the C1 comparison, incorporated into fixed windows}}
+\begin{proposition}[One-step mixed comparison]
+\label{prop:local-mixed-comparison}
+Under Assumptions~\ref{assum:v3-primitive-finite-window} and
+\ref{assum:phi1}, there is $C_{\rm loc}<\infty$ independent of $k$ such that
+\begin{equation}\label{eq:local-mixed-comparison}
+\begin{split}
+ \big|\E[V(\bm X_{k+1})\mid\F_k]+\alpha_k\Phi(\bm X_k)
+       &-P_{t_k,t_{k+1}}V(\bm X_k)
+       -\Ccost_{t_k,t_{k+1}}\Phi(\bm X_k)\big|\\
+       &\leq C_{\rm loc}\alpha_k^2\polybrac{\bm X_k}^{p}.
+\end{split}
+\end{equation}
+All expectations are well-defined at finite-moment starting indices.
+This comparison does not use the mixed generator inequality.
+\end{proposition}
+\begin{proof}
+Apply the original conditional Taylor bound
+\eqref{eq:window-taylor-conditional-p-moment-bound} to $u=V$ with
+$\gamma_1=v$, $\gamma_2=v+\kappa$, and $h=\alpha_k$.
+The Hessian bound for $V$ with exponent $v$ implies the weaker bound with
+$v+\kappa$, and $p\geq v+\kappa+2$. It gives
+\[
+ \left|\E[V(\bm X_{k+1})\mid\F_k]-V(\bm X_k)
+ -\alpha_k\bm b(\bm X_k)^\top\nabla V(\bm X_k)\right|
+ \leq C\alpha_k^2\polybrac{\bm X_k}^{p}.
+\]
+The original one-step SDE lemma, with the same test $V$, gives the same
+estimate for $P_{t_k,t_{k+1}}V(\bm X_k)$. Subtracting the common first-order
+expression gives a two-sided endpoint defect $C\alpha_k^2\polybrac{\bm X_k}^p$.
+Add the discounted running-cost defect of Lemma~\ref{lem:running-quadrature}.
+The triangle inequality proves \eqref{eq:local-mixed-comparison}.
+\end{proof}
+
+\begin{proposition}[Local SDE comparisons give the mixed window envelope]
+\label{prop:c1-window-envelope}
+Assume the hypotheses of Proposition~\ref{prop:local-mixed-comparison} and
+\eqref{eq:mixed-generator}. Then for any finite $m\leq n$ with
+$\E\polybrac{\bm X_m}^p<\infty$,
+\begin{equation}\label{eq:local-to-global-weighted-moments}
+\begin{split}
+ \E[V(\bm X_n)+\Dcost_{m,n}\mid\F_m]
+ \leq{}&R(t_m,t_n)V(\bm X_m)+G(t_m,t_n)\\
+ &+C_{\rm loc}\sum_{k=m}^{n-1}\alpha_k^2R(t_{k+1},t_n)
+                 \E[\polybrac{\bm X_k}^p\mid\F_m].
+\end{split}
+\end{equation}
+On a fixed window this implies \eqref{eq:main-window-envelope}, with
+$C_T^{\rm win}=C_{\rm loc}e^{c_pS_T}$ as one possible choice.
+\end{proposition}
+\begin{proof}
+The continuous mixed envelope supplies
+\[
+ P_{t_k,t_{k+1}}V(\bm X_k)
+ +\Ccost_{t_k,t_{k+1}}\Phi(\bm X_k)
+ \leq R(t_k,t_{k+1})V(\bm X_k)+G(t_k,t_{k+1}).
+\]
+Substitute this SDE inequality into \eqref{eq:local-mixed-comparison}, using
+its upper direction. The result is
+\begin{equation}\label{eq:one-step-from-sde}
+ \E[V(\bm X_{k+1})\mid\F_k]+\alpha_k\Phi(\bm X_k)
+ \leq R(t_k,t_{k+1})V(\bm X_k)+G(t_k,t_{k+1})
+       +C_{\rm loc}\alpha_k^2\polybrac{\bm X_k}^p.
+\end{equation}
+Thus $R$ and the negative dissipation have entered from the SDE envelope,
+not from a separately proved discrete Lyapunov contraction.
+
+For fixed $m,n$, multiply \eqref{eq:one-step-from-sde} by
+$R(t_{k+1},t_n)$, condition on $\F_m$, and sum over $m\leq k<n$.
+The coefficient of $\E[V(\bm X_k)\mid\F_m]$ on the right is
+$R(t_{k+1},t_n)R(t_k,t_{k+1})=R(t_k,t_n)$. Consequently the energy terms
+cancel exactly except for $\E[V(\bm X_n)\mid\F_m]$ and
+$R(t_m,t_n)V(\bm X_m)$. The running-cost sum is precisely
+$\E[\Dcost_{m,n}\mid\F_m]$, and
+\[
+ \sum_{k=m}^{n-1}R(t_{k+1},t_n)G(t_k,t_{k+1})=G(t_m,t_n).
+\]
+This proves \eqref{eq:local-to-global-weighted-moments}.
+On $n\leq N_T(m)$ use \eqref{eq:window-moment-used}, $R\leq1$, and
+$\sum_k\alpha_k^2=\int_{t_m}^{t_n}\alpha$.
+All sums are finite, and the initial finite moment propagates by
+\eqref{eq:window-moment-used}, justifying the tower property throughout.
+\end{proof}
+
+\begin{remark}[No unproved single-comparator assertion in Route B]
+Equation~\eqref{eq:main-window-envelope} supplies exactly the affine
+window input needed by the restart proposition below. Its proof uses fresh
+SDE comparisons on constituent steps. It does not give
+\eqref{eq:main-two-sided} under $C^1$ regularity, nor does it replace
+$\E\Phi(\bm X_k)$ by a single SDE expectation without a bound.
+The original V7 endpoint proof remains available in full, and Route A uses
+it for both observables. This is the precise, limited change of comparison
+interface needed to retain the weaker $C^1$ assumption.
+\end{remark}
+
+\begin{corollary}[Sharper local-route residual and finite-prefix scope]
+\label{cor:local-residual}
+For Route B with $M_p<\infty$, \eqref{eq:main-global} holds with the
+possibly smaller constant $e^{\bar\lambda \alpha_{\max}}C_{\rm loc}M_p$ in place of
+$K_T C_T^{\rm win}M_p$. Without a uniform moment bound the valid residual
+is the explicit weighted-moment sum in
+\eqref{eq:local-to-global-weighted-moments}.
+This finite-prefix assertion does not require divergence or monotonicity of
+the stepsizes.
+\end{corollary}
+\begin{proof}
+Take expectations in \eqref{eq:local-to-global-weighted-moments}. For
+$s\in[t_k,t_{k+1}]$,
+\[
+ R(t_{k+1},t_n)=\frac{R(s,t_n)}{R(s,t_{k+1})}
+ \leq e^{\bar\lambda \alpha_{\max}}R(s,t_n).
+\]
+Multiply by $\alpha_k$ and integrate over that subinterval. Summing proves
+\[
+ \sum_{k<n}\alpha_k^2R(t_{k+1},t_n)
+ \leq e^{\bar\lambda \alpha_{\max}}\int_0^{t_n}R(s,t_n)\alpha(s)\,ds.
+\]
+The proof used only finitely many steps. It therefore works on any finite
+positive mesh for which the local SDE and comparison hypotheses hold.
+The main theorem is nevertheless deduced through the fixed-window restart
+argument, to preserve the V7 organisation and its abstract-error extension.
+\end{proof}
+
+\section{Generalised abstract transfer and the V7 restart proof}
+\label{sec:abstract}
+\begin{proposition}[General mixed block-residual transfer]
+\label{prop:finite-window-block-residual-transfer}
+Fix a starting index $m_0$ and the deterministic mesh
+\eqref{eq:schedule}. Let $u_n\geq0$ and $f_n\geq0$ be finite deterministic
+numbers for $n\geq m_0$. Let $\lambda,g$ be nonnegative, deterministic and
+locally integrable. Set $m_{j+1}=N_T(m_j)$. Suppose that at every restart
+start $m=m_j$ and every $m\leq n\leq N_T(m)$,
+\begin{equation}\label{eq:abstract-window-input}
+ u_n+\sum_{k=m}^{n-1}\alpha_kR(t_{k+1},t_n)f_k
+ \leq \{R(t_m,t_n)+\epsilon_m\}u_m+G(t_m,t_n)+r_{m,n},
+\end{equation}
+where $\epsilon_m,r_{m,n}\geq0$ are deterministic. Put
+\[
+ R_j=R(t_{m_j},t_{m_{j+1}}),\qquad
+ C_\epsilon=\exp\left\{\sum_{j\geq0}\frac{\epsilon_{m_j}}{R_j}\right\},
+\]
+and assume that the sum is finite. For $n>m_0$, choose $J$ so that
+$m_J<n\leq m_{J+1}$. Then
+\begin{equation}\label{eq:abstract-block-conclusion}
+\begin{split}
+ u_n+\sum_{k=m_0}^{n-1}\alpha_kR(t_{k+1},t_n)f_k
+ \leq C_\epsilon\Big[&R(t_{m_0},t_n)u_{m_0}+G(t_{m_0},t_n)\\
+ &+\sum_{j=0}^{J-1}R(t_{m_{j+1}},t_n)r_{m_j,m_{j+1}}
+       +r_{m_J,n}\Big].
+\end{split}
+\end{equation}
+\end{proposition}
+\begin{proof}
+The only additional step relative to V7 is to propagate the earlier
+nonnegative dissipation. Define
+\[
+ B_n=\sum_{k=m_0}^{n-1}\alpha_kR(t_{k+1},t_n)f_k,
+ \qquad d_n=u_n+B_n.
+\]
+The kernel composition gives
+\[
+ B_n=R(t_m,t_n)B_m+
+       \sum_{k=m}^{n-1}\alpha_kR(t_{k+1},t_n)f_k.
+\]
+Adding $R(t_m,t_n)B_m$ to \eqref{eq:abstract-window-input} therefore gives
+\begin{align}
+ d_n
+ &\leq\{R(t_m,t_n)+\epsilon_m\}d_m+G(t_m,t_n)+r_{m,n}
+                  -\epsilon_m B_m\notag\\
+ &\leq\{R(t_m,t_n)+\epsilon_m\}d_m+G(t_m,t_n)+r_{m,n}.
+ \label{eq:augmented-recurrence}
+\end{align}
+Here $B_m\geq0$ and $\epsilon_m\geq0$ are exactly what justify the last
+inequality. There is no extra multiplicative error on the accumulated cost.
+
+We now retain the V7 product calculation. For the fixed terminal $n$, let
+$\widetilde u_j=d_{m_j}$ for $0\leq j\leq J$, and
+$\widetilde u_{J+1}=d_n$. Set
+\[
+ R'_j=R_j\ (j<J),\quad R'_J=R(t_{m_J},t_n),\qquad
+ r'_j=r_{m_j,m_{j+1}}\ (j<J),\quad r'_J=r_{m_J,n},
+\]
+and
+\[
+ G_j=G(t_{m_j},t_{m_{j+1}})\ (j<J),\qquad
+ G_J=G(t_{m_J},t_n).
+\]
+Equation~\eqref{eq:augmented-recurrence} becomes
+\[
+ \widetilde u_{j+1}
+ \leq(R'_j+\epsilon_{m_j})\widetilde u_j+G_j+r'_j,
+ \qquad 0\leq j\leq J.
+\]
+Induction, substituting the preceding inequality at each step, gives the
+same discrete Gr\"onwall expansion as in V7:
+\begin{align}
+ \widetilde u_{J+1}
+ \leq{}&\left\{\prod_{j=0}^{J}(R'_j+\epsilon_{m_j})\right\}
+                   \widetilde u_0\notag\\
+ &+\sum_{\ell=0}^{J}
+      \left\{\prod_{j=\ell+1}^{J}(R'_j+\epsilon_{m_j})\right\}
+                          (G_\ell+r'_\ell).
+ \label{eq:gronwall-product}
+\end{align}
+The terminal partial interval causes no loss: nonnegative $\lambda$ gives
+\[
+ R'_J=R(t_{m_J},t_n)\geq R(t_{m_J},t_{m_{J+1}})=R_J,
+ \qquad \frac{\epsilon_{m_J}}{R'_J}\leq\frac{\epsilon_{m_J}}{R_J}.
+\]
+For $0\leq\ell\leq J$ the original product estimate is
+\begin{align*}
+ \prod_{j=\ell}^{J}(R'_j+\epsilon_{m_j})
+ &=R(t_{m_\ell},t_n)
+          \prod_{j=\ell}^{J}\left(1+\frac{\epsilon_{m_j}}{R'_j}\right)\\
+ &\leq R(t_{m_\ell},t_n)
+        \exp\left\{\sum_{j=\ell}^{J}\frac{\epsilon_{m_j}}{R_j}\right\}
+ \leq C_\epsilon R(t_{m_\ell},t_n).
+\end{align*}
+The empty product at the final additive term equals one and is also bounded
+by $C_\epsilon$. Since $\widetilde u_0=u_{m_0}\geq0$, and $G_j,r'_j\geq0$,
+these upper bounds can be substituted into \eqref{eq:gronwall-product}.
+Finally kernel composition gives exactly
+\[
+ \sum_{\ell=0}^{J-1}R(t_{m_{\ell+1}},t_n)G_\ell+G_J
+ =G(t_{m_0},t_n).
+\]
+This proves \eqref{eq:abstract-block-conclusion}.
+For a terminal index equal to a restart point, our choice
+$m_J<n\leq m_{J+1}$ simply makes the final interval a full block. For $n=m_0$
+the cost is zero and the inequality is immediate. Empty full-block sums
+when $J=0$ are also covered by the calculation.
+\end{proof}
+
+\begin{theorem}[Abstract mixed SDE rate transfer]
+\label{thm:finite-window-sde-rate-transfer}
+Assume the continuous mixed envelope of Lemma~\ref{lem:mixed-envelope},
+$0\leq\lambda\leq\bar\lambda$, and $\E V(\bm X_{m_0})<\infty$.
+At the required restart starts, suppose either that
+\begin{equation}\label{eq:abstract-paired-comparison}
+\begin{split}
+ \E[V(\bm X_n)+\Dcost_{m,n}]
+ \leq {}&\E\left[P_{t_m,t_n}V(\bm X_m)
+                +\Ccost_{t_m,t_n}\Phi(\bm X_m)\right]\\
+ &+\epsilon_m\E V(\bm X_m)+\int_{t_m}^{t_n}\rho(s)\,ds,
+ \quad m\leq n\leq N_T(m),
+\end{split}
+\end{equation}
+or that \eqref{eq:abstract-window-input} has been verified from the SDE
+comparisons directly, with
+$u_n=\E V(\bm X_n)$, $f_n=\E\Phi(\bm X_n)$ and
+$r_{m,n}=\int_{t_m}^{t_n}\rho(s)\,ds$.
+Here $\rho\geq0$ is deterministic and locally integrable, and
+$\epsilon_m$ satisfies the same summability hypothesis as in
+Proposition~\ref{prop:finite-window-block-residual-transfer}. The
+nonnegative expectations in the local input may initially be read in the
+extended sense; their finiteness at the needed indices follows from the
+finite initial energy, the local inequality and the continuous envelope.
+Then, for every $n\geq m_0$,
+\begin{equation}\label{eq:abstract-integral-conclusion}
+\begin{split}
+ \E[V(\bm X_n)+\Dcost_{m_0,n}]
+ \leq C_\epsilon\Big[&R(t_{m_0},t_n)\E V(\bm X_{m_0})\\
+ &+\int_{t_{m_0}}^{t_n}R(s,t_n)\{g(s)+K_T\rho(s)\}\,ds\Big],
+ \qquad K_T=e^{\bar\lambda(T+\alpha_{\max})}.
+\end{split}
+\end{equation}
+\end{theorem}
+\begin{proof}
+For \eqref{eq:abstract-paired-comparison}, apply the continuous mixed
+envelope at $\bm X_m$ and take expectations to obtain
+\eqref{eq:abstract-window-input}. The alternative hypothesis already provides
+that same input. At the first restart, the right-hand side is finite since
+$\E V(\bm X_{m_0})<\infty$. Nonnegativity makes both the endpoint
+energy and all costs within this window integrable. In particular the next
+restart energy has finite expectation. Induction over restart windows proves
+finiteness at every finite index. For $m_j\leq k<m_{j+1}$, taking
+$n=k+1$ also proves $\E\Phi(\bm X_k)<\infty$, since its cost coefficient
+$\alpha_k$ is positive. Thus the finite scalar hypotheses of the preceding
+proposition have been verified, rather than imposed as extra global moments.
+It gives the block-residual bound. Its conversion to a convolution is
+unchanged from V7.
+For $s\in[t_{m_j},t_{m_{j+1}}]$,
+\[
+ R(s,t_{m_{j+1}})\geq e^{-\bar\lambda(T+\alpha_{\max})}=K_T^{-1}.
+\]
+For $s\in[t_{m_J},t_n]$ the same bound holds for $R(s,t_n)$.
+Consequently,
+\begin{align*}
+ &\sum_{j=0}^{J-1}R(t_{m_{j+1}},t_n)
+                      \int_{t_{m_j}}^{t_{m_{j+1}}}\rho(s)\,ds
+       +\int_{t_{m_J}}^{t_n}\rho(s)\,ds\\
+ &=\sum_{j=0}^{J-1}\int_{t_{m_j}}^{t_{m_{j+1}}}
+       \frac{R(s,t_n)}{R(s,t_{m_{j+1}})}\rho(s)\,ds
+       +\int_{t_{m_J}}^{t_n}\frac{R(s,t_n)}{R(s,t_n)}\rho(s)\,ds\\
+ &\leq K_T\int_{t_{m_0}}^{t_n}R(s,t_n)\rho(s)\,ds.
+\end{align*}
+Substitution proves the theorem. No new constant multiplies the dissipation
+on the left, and no final partial-window term remains outside the
+convolution.
+\end{proof}
+
+\section{Foster--Lyapunov moment stability}
+\label{sec:stability}
+The following two results reproduce the V7 stability mechanism. The only
+change of principal notation is $\Phi\mapsto U$ for the stability
+certificate. The new dissipation observable $\Phi$ is not used in either
+proof.
+
+\begin{proposition}[Foster--Lyapunov Stability Transfer]
+\label{prop:foster-lyapunov-stability-transfer}
+Suppose the stochastic approximation and associated SDE satisfy
+Assumption~\ref{assum:v3-primitive-finite-window} with $p\geq2$.
+Let $U\in C^2(\R^d)$ satisfy $U\geq1$ and
+\[
+ \polybrac{\bm x}^p\leq C_U U(\bm x),\qquad
+ \|\nabla U(\bm x)\|\leq C_U\polybrac{\bm x}^{p-1},\qquad
+ \|\nabla^2U(\bm x)\|\leq C_U\polybrac{\bm x}^{p-2}.
+\]
+Assume $\E U(\bm X_0)<\infty$ and that for $\gamma>0$, $K\geq0$ and a
+finite index $N_0$,
+\[
+ \Lgen_tU(\bm x)\leq-\gamma U(\bm x)+K,
+ \qquad t\geq t_{N_0},\quad\bm x\in\R^d.
+\]
+There is a sufficiently small $\bar\alpha>0$, depending only on the fixed
+constants in these assumptions, such that if for some finite $N\geq N_0$
+we have $\alpha_n<\bar\alpha$ for all $n\geq N$, then
+\[
+ \sup_{n\geq0}\E U(\bm X_n)<\infty,\qquad
+ M_p:=\sup_{n\geq0}\E\polybrac{\bm X_n}^p<\infty.
+\]
+\end{proposition}
+\begin{proof}
+We first control the finite initial segment. Integrating the gradient of
+$U$ along the line from $\bm0$ to $\bm x$ gives
+\[
+ U(\bm x)=U(\bm0)+\int_0^1\nabla U(\theta\bm x)^\top\bm x\,d\theta
+ \leq U(\bm0)+C_U\|\bm x\|\int_0^1\polybrac{\theta\bm x}^{p-1}\,d\theta
+ \leq C\polybrac{\bm x}^{p}.
+\]
+The polynomial translation inequality and oracle bound give
+\begin{align*}
+ \E[\polybrac{\bm X_{k+1}}^p\mid\F_k]
+ &\leq C_p\{\polybrac{\bm X_k}^p+
+                  \alpha_k^p\E[\|\bm H_{k+1}\|^p\mid\F_k]\}\\
+ &\leq C_p(1+M\alpha_k^p)\polybrac{\bm X_k}^p.
+\end{align*}
+Coercivity and $\E U(\bm X_0)<\infty$ give the finite initial $p$-moment.
+Every $\alpha_k$ is finite, so induction gives finite moments through $N$.
+The polynomial upper bound on $U$ then gives finite $\E U(\bm X_k)$ on this
+prefix, in particular at $N$. No smallness condition was needed there.
+
+For $n\geq N$ set $h=\alpha_n$. The same integral Taylor expansion as in
+V7 is
+\begin{align*}
+ U(\bm X_n+h\bm H_{n+1})
+ ={}&U(\bm X_n)+h\nabla U(\bm X_n)^\top\bm H_{n+1}\\
+ &+h^2\int_0^1(1-\theta)
+    \bm H_{n+1}^\top\nabla^2U(\bm X_n+\theta h\bm H_{n+1})
+                             \bm H_{n+1}\,d\theta.
+\end{align*}
+The conditional expectation of the absolute remainder is at most
+\[
+ Ch^2\left\{\polybrac{\bm X_n}^{p-2}
+                 \E[\|\bm H_{n+1}\|^2\mid\F_n]
+        +h^{p-2}\E[\|\bm H_{n+1}\|^p\mid\F_n]\right\}.
+\]
+Conditional Jensen gives
+$\E[\|\bm H_{n+1}\|^2\mid\F_n]
+ \leq M^{2/p}\polybrac{\bm X_n}^{2}$.
+Choose $\bar\alpha\leq1$. The remainder is then bounded by
+$Ch^2\polybrac{\bm X_n}^p\leq Ch^2U(\bm X_n)$, and
+\[
+ \E[U(\bm X_{n+1})\mid\F_n]
+ \leq U(\bm X_n)+h\bm b(\bm X_n)^\top\nabla U(\bm X_n)
+                  +Ch^2U(\bm X_n).
+\]
+Global Lipschitzness gives $\|\sigma(\bm x)\|_F\leq C\polybrac{\bm x}$,
+hence
+\[
+ |A(\bm x):\nabla^2U(\bm x)|\leq C\polybrac{\bm x}^{p}
+                                      \leq CU(\bm x).
+\]
+Using $\alpha(t_n)=h$ and the tail SDE drift yields
+\[
+ \bm b(\bm x)^\top\nabla U(\bm x)
+ =\Lgen_{t_n}U(\bm x)-\tfrac h2 A(\bm x):\nabla^2U(\bm x)
+ \leq-\gamma U(\bm x)+K+ChU(\bm x).
+\]
+Therefore
+\[
+ \E[U(\bm X_{n+1})\mid\F_n]
+ \leq(1-\gamma h+Ch^2)U(\bm X_n)+Kh.
+\]
+Decrease $\bar\alpha$ so that $C\bar\alpha\leq\gamma/2$ and
+$\bar\alpha\leq2/\gamma$. Taking expectations gives
+\[
+ u_{n+1}\leq(1-\gamma\alpha_n/2)u_n
+                    +(\gamma\alpha_n/2)(2K/\gamma),
+ \qquad u_n=\E U(\bm X_n).
+\]
+The coefficients form a convex combination. Induction and the finite
+prefix show
+\[
+ \sup_n\E U(\bm X_n)
+ \leq\max\left\{\max_{0\leq k\leq N}\E U(\bm X_k),\,2K/\gamma\right\}
+ <\infty.
+\]
+Coercivity gives $M_p\leq C_U\sup_n\E U(\bm X_n)<\infty$.
+This argument supplies stability only; it has not been used to obtain the
+rate or accumulated dissipation for $V$.
+\end{proof}
+
+\begin{lemma}[Power lifting]
+\label{lem:power-lifting-sde-stability}
+Let $W\in C^2(\R^d)$ satisfy $W\geq0$, and let $2\leq p_0\leq p$.
+For positive finite $c_-,c_+,C_W$, suppose
+\[
+ c_-\polybrac{\bm x}^{p_0}\leq1+W(\bm x)\leq c_+\polybrac{\bm x}^{p_0},
+ \quad\|\nabla W(\bm x)\|\leq C_W\polybrac{\bm x}^{p_0-1},
+ \quad\|\nabla^2W(\bm x)\|\leq C_W\polybrac{\bm x}^{p_0-2}.
+\]
+Assume $\sigma$ is globally Lipschitz and, on a tail,
+$\Lgen_tW\leq-\lambda_0W+K_0$, where $\lambda_0>0$ and $K_0<\infty$.
+Set $r=p/p_0$ and $U=(1+W)^r$. Then $U\asymp\polybrac{\bm x}^p$,
+\[
+ \|\nabla U\|\leq C\polybrac{\bm x}^{p-1},\qquad
+ \|\nabla^2U\|\leq C\polybrac{\bm x}^{p-2},
+\]
+and there are $c,C,\bar\alpha>0$ such that, wherever the lower-order
+Foster inequality holds and $\alpha(t)\leq\bar\alpha$,
+$\Lgen_tU\leq-cU+C$.
+\end{lemma}
+\begin{proof}
+The two-sided growth bound gives $U\asymp\polybrac{\bm x}^p$.
+Differentiation gives
+\[
+ \nabla U=r(1+W)^{r-1}\nabla W,\qquad
+ \nabla^2U=r(1+W)^{r-1}\nabla^2W
+       +r(r-1)(1+W)^{r-2}\nabla W\nabla W^\top.
+\]
+The derivative exponents are respectively $p-1$ and $p-2$.
+When $1\leq r<2$, use the lower coercivity bound to control the negative
+power $r-2$ in the second Hessian term. The generator chain rule gives
+\[
+ \Lgen_tU=r(1+W)^{r-1}\Lgen_tW
+  +\frac{\alpha(t)}2r(r-1)(1+W)^{r-2}
+                              \|\sigma^\top\nabla W\|^2.
+\]
+Writing $z=1+W$, the drift term is at most
+$-r\lambda_0z^r+Cz^{r-1}\leq-c_0z^r+C$.
+Linear growth of $\sigma$ and the displayed growth bounds imply
+\[
+ (1+W)^{r-2}\|\sigma^\top\nabla W\|^2\leq C(1+W)^r=CU.
+\]
+Thus $\Lgen_tU\leq-c_0U+C+C\alpha(t)U$. A sufficiently small upper
+bound on $\alpha(t)$ absorbs the final term. This is the original V7
+power-lifting calculation with $U$ in place of its stability symbol $\Phi$.
+\end{proof}
+
+\section{Completion of the main proof}
+\label{sec:proof-main}
+\begin{proof}[Proof of Theorem~\ref{thm:main-mixed}]
+Part (a) is Proposition~\ref{prop:v3-primitive-window-verification}, whose
+complete V7 proof is reproduced in Appendix~\ref{sec:technical}.
+It uses stochastic-flow estimates only for $V$.
+Part (b) follows from Lemma~\ref{lem:mixed-envelope},
+Proposition~\ref{prop:local-mixed-comparison}, and
+Proposition~\ref{prop:c1-window-envelope}.
+Part (d) is Proposition~\ref{prop:window-cost-comparison}, which uses the
+same V7 endpoint result a second time for the admissible $C^2$ cost.
+
+For part (c), take expectations in \eqref{eq:main-window-envelope} and use
+$\E\polybrac{\bm X_m}^p\leq M_p$. This verifies the mixed block input
+\eqref{eq:abstract-window-input} at every fixed-window restart, with
+\[
+ u_n=\E V(\bm X_n),\quad f_n=\E\Phi(\bm X_n),\quad
+ \epsilon_m=0,\quad
+ r_{m,n}=C_T^{\rm win}M_p\int_{t_m}^{t_n}\alpha(s)\,ds.
+\]
+Alternatively, under Assumption~\ref{assum:phi2}, take expectations in
+\eqref{eq:main-two-sided} to verify the single-comparator input
+\eqref{eq:abstract-paired-comparison} with $C_T^{\rm cmp}$.
+The choice $\epsilon_m=0$ gives $C_\epsilon=1$. The abstract mixed transfer
+then yields \eqref{eq:main-global} with
+$C_T=K_T C_T^{\rm win}M_p$, or $K_T C_T^{\rm cmp}M_p$ for Route A.
+All constants are independent of the terminal iteration.
+Finiteness follows from $V(\bm x)\leq C\polybrac{\bm x}^{v+1}$,
+$\Phi(\bm x)\leq C\polybrac{\bm x}^p$ and $M_p<\infty$.
+The auxiliary stability proposition is an optional sufficient condition
+for $M_p$; neither comparison has used its global conclusion circularly.
+\end{proof}
+
+\begin{remark}[Iteration zero and eventual stability]
+The mixed generator inequality in the main theorem is assumed from time
+zero, and the conclusion is consequently valid from iteration zero.
+The stability certificate $U$ may have its Foster drift only on a tail:
+its proof first checks the entire finite prefix and still supplies a global
+$M_p$. If the \emph{rate} inequality for $V$ itself holds only after $m_*$,
+apply the abstract result from $m_0=m_*$ instead. Its initial term is then
+$R(t_{m_*},t_N)\E V(\bm X_{m_*})$; no zero-start statement is inferred
+without a bound for the preceding interval.
+\end{remark}
+
+\appendix
+\section{Retained V7 technical estimates and their proofs}
+\label{sec:technical}
+This appendix reproduces the mathematical statements and proof sequence
+used in V7 for the endpoint comparison. The argument is unchanged by the
+new dissipation observable. We suppress manuscript-only navigation and
+review commands, use distinct names for proof-local functions that V7
+called $\Phi$, and explicitly require an integrable starting weight when
+subtracting expectations. These are not additional smoothness or moment-order
+requirements. The stochastic-flow existence theorem is a stated external
+input; the required quantitative bounds are proved here.
+
+\subsection{Polynomial weights and the linear energy estimate}
+For $r\geq0$, the regularised Euclidean norm satisfies
+\begin{equation}\label{eq:polybrac-translation}
+ \polybrac{\bm x+\bm z}\leq\polybrac{\bm x}+\|\bm z\|,
+ \qquad
+ \polybrac{\bm x+\bm z}^{r}
+ \leq C_r\bigl(\polybrac{\bm x}^{r}+\|\bm z\|^{r}\bigr).
+\end{equation}
+The first inequality is the triangle inequality in $\R^{d+1}$ applied
+to $(1,\bm x)+(0,\bm z)$; the second follows from
+$(a+b)^r\leq\max(1,2^{r-1})(a^r+b^r)$. At $r=0$ the inequality is
+interpreted with constant weights. We also use
+$\polybrac{\bm x}^{r}\asymp_r1+\|\bm x\|^r$ and
+$\polybrac{\bm x}^{r}\leq\polybrac{\bm x}^{s}$ for $0\leq r\leq s$.
+
+\begin{remark}[SDE well-posedness]\label{rem:v3-global-lipschitz}
+Global Lipschitzness gives linear growth of $\bm b$ and $\sigma$.
+The time-dependent coefficient $\sqrt{\alpha(t)}\sigma(\bm x)$ is Borel
+in time, uniformly Lipschitz in space, and of uniformly linear growth
+because $\alpha(t)\leq \alpha_{\max}$. The global Lipschitz existence and uniqueness
+theorem for It\^o SDEs, in its time-dependent form, gives a unique
+nonexplosive strong solution for every deterministic restart; see
+\citet[Theorem 5.2.1]{oksendal}. No ellipticity is assumed.
+\end{remark}
+
+\begin{lemma}[An inhomogeneous linear energy estimate]
+\label{lem:window-linear-energy}
+Consider a continuous adapted $\R^d$-valued process $\bm Y$ satisfying
+\begin{equation}\label{eq:window-linear-energy-sde}
+ d\bm Y_t=(A_t\bm Y_t+\bm f_t)\,dt
+ +\sum_j(\Sigma_{j,t}\bm Y_t+\bm g_{j,t})\,dB_t^j,
+\end{equation}
+with progressively measurable coefficient processes for which this SDE
+is defined. Suppose almost surely
+\begin{equation}\label{eq:window-linear-energy-coefficient-bounds}
+ \langle\bm y,A_t\bm y\rangle\leq L\|\bm y\|^2,
+ \qquad \sum_j\|\Sigma_{j,t}\|^2\leq L_1^2.
+\end{equation}
+For every real $r\geq2$ and fixed $S>0$, if $0\leq t-s\leq S$, then
+\begin{equation}\label{eq:window-linear-energy-estimate}
+ \E\sup_{s\leq u\leq t}\|\bm Y_u\|^r
+ \leq C^Y_{r,S}\left\{
+ \E\|\bm Y_s\|^r+
+ \int_s^t\E\left[\|\bm f_u\|^r+
+       \Big(\sum_j\|\bm g_{j,u}\|^2\Big)^{r/2}\right]du\right\}.
+\end{equation}
+The constant depends on $r,S,L,L_1$, but not on an operator-norm
+bound for $A_t$ or on the absolute starting time $s$.
+\end{lemma}
+\begin{proof}
+Set $G_u=(\sum_j\|\bm g_{j,u}\|^2)^{1/2}$ and
+$\bm Z_{j,u}=\Sigma_{j,u}\bm Y_u+\bm g_{j,u}$.
+It suffices to consider a finite right-hand side of
+\eqref{eq:window-linear-energy-estimate}. For $n\geq1$, put
+\[
+ \tau_n=\inf\{u\in[s,t]:\|\bm Y_u\|\geq n\}\wedge t.
+\]
+Continuity on the compact interval implies $\tau_n=t$ for all sufficiently
+large $n$, almost surely. The possibility $\|\bm Y_s\|\geq n$ gives
+$\tau_n=s$ and causes no difficulty. It\^o's formula yields
+\begin{align}
+ \|\bm Y_{u\wedge\tau_n}\|^r
+ ={}&\|\bm Y_s\|^r
+ +r\int_s^{u\wedge\tau_n}\|\bm Y_q\|^{r-2}
+      \langle\bm Y_q,A_q\bm Y_q+\bm f_q\rangle\,dq\notag\\
+ &+\frac r2\int_s^{u\wedge\tau_n}\|\bm Y_q\|^{r-2}
+                 \sum_j\|\bm Z_{j,q}\|^2\,dq\notag\\
+ &+\frac{r(r-2)}2\int_s^{u\wedge\tau_n}\|\bm Y_q\|^{r-4}
+                 \sum_j\langle\bm Y_q,\bm Z_{j,q}\rangle^2\,dq
+ +M_{u\wedge\tau_n},\label{eq:energy-ito}
+\end{align}
+where
+\[
+ M_u=r\sum_j\int_s^u\|\bm Y_q\|^{r-2}
+              \langle\bm Y_q,\bm Z_{j,q}\rangle\,dB_q^j.
+\]
+At zero, the Hessian terms are understood by their continuous extension;
+when $r=2$ the term multiplied by $r-2$ is zero.
+The coefficient hypotheses and the triangle inequality give
+\begin{equation}\label{eq:energy-Z}
+ \sum_j\|\bm Z_{j,q}\|^2
+ \leq2L_1^2\|\bm Y_q\|^2+2G_q^2.
+\end{equation}
+Cauchy--Schwarz bounds the second Hessian term in
+\eqref{eq:energy-ito} by
+$r(r-2)\|\bm Y_q\|^{r-2}\sum_j\|\bm Z_{j,q}\|^2/2$.
+The two Young inequalities
+\[
+ r\|\bm Y\|^{r-1}\|\bm f\|
+ \leq(r-1)\|\bm Y\|^r+\|\bm f\|^r,
+ \qquad
+ \|\bm Y\|^{r-2}G^2
+ \leq\frac{r-2}{r}\|\bm Y\|^r+\frac2rG^r
+\]
+therefore bound the entire finite-variation integrand by
+$C_1(\|\bm Y_q\|^r+\|\bm f_q\|^r+G_q^r)$.
+Consequently,
+\begin{equation}\label{eq:energy-finite-variation}
+ \|\bm Y_{u\wedge\tau_n}\|^r
+ \leq\|\bm Y_s\|^r+
+ C_1\int_s^{u\wedge\tau_n}
+ (\|\bm Y_q\|^r+\|\bm f_q\|^r+G_q^r)\,dq+M_{u\wedge\tau_n}.
+\end{equation}
+
+We justify the martingale estimate before taking expectations.
+Write
+\[
+ Y_n^*(u)=\sup_{s\leq q\leq u}\|\bm Y_{q\wedge\tau_n}\|^r.
+\]
+Then $Y_n^*(u)\leq n^r\vee\|\bm Y_s\|^r$ and $\E Y_n^*(u)<\infty$.
+Using \eqref{eq:energy-Z}, the quadratic variation is bounded by
+\begin{align}
+ \langle M\rangle_{u\wedge\tau_n}
+ &\leq C_2\int_s^{u\wedge\tau_n}
+   (\|\bm Y_q\|^{2r}+\|\bm Y_q\|^{2r-2}G_q^2)\,dq\notag\\
+ &\leq C_2\bigl(Y_n^*(u)\wedge n^r\bigr)
+       \int_s^{u\wedge\tau_n}
+          (\|\bm Y_q\|^r+\|\bm Y_q\|^{r-2}G_q^2)\,dq.
+ \label{eq:energy-qv}
+\end{align}
+The bound before the hitting time suffices for these time integrals.
+In particular, H\"older in time and Jensen in probability show
+\begin{align*}
+ \E\langle M\rangle_{t\wedge\tau_n}
+ &\leq C_2\left(Sn^{2r}
+       +n^{2r-2}\E\int_s^tG_q^2\,dq\right)\\
+ &\leq C_2\left(Sn^{2r}
+       +n^{2r-2}S^{1-2/r}
+          \left(\int_s^t\E G_q^r\,dq\right)^{2/r}\right)<\infty.
+\end{align*}
+Thus $M^{\tau_n}$ is square-integrable, rather than merely a local
+martingale. Burkholder--Davis--Gundy and Young now give
+\begin{align*}
+ \E\sup_{s\leq q\leq u}|M_{q\wedge\tau_n}|
+ &\leq C_r\E\langle M\rangle_{u\wedge\tau_n}^{1/2}\\
+ &\leq\frac12\E Y_n^*(u)
+       +C_3\int_s^u\bigl(\E Y_n^*(q)+\E G_q^r\bigr)\,dq.
+\end{align*}
+Here \eqref{eq:energy-qv} supplies the product under the square root,
+and the preceding Young bound on $\|\bm Y\|^{r-2}G^2$ supplies its integral.
+Take the supremum and expectations in
+\eqref{eq:energy-finite-variation}. With $F_n(u)=\E Y_n^*(u)$,
+absorb $F_n(u)/2$ to obtain
+\[
+ F_n(u)\leq C_4\left(\E\|\bm Y_s\|^r
+       +\int_s^u\E[\|\bm f_q\|^r+G_q^r]dq\right)
+       +C_4\int_s^u F_n(q)dq.
+\]
+Gronwall on an interval of length at most $S$ proves
+\eqref{eq:window-linear-energy-estimate} with the stopped supremum and
+constant independent of $n$. Finally $\tau_n\uparrow t$ almost surely;
+continuity and Fatou's lemma remove the stopping. The drift matrix has
+entered only through the one-sided bound in
+\eqref{eq:window-linear-energy-coefficient-bounds}.
+\end{proof}
+
+\subsection{Moments of the restarted state}
+\begin{lemma}[Fixed-window moments of the restarted SDE]
+\label{lem:v3-restarted-state-moments}
+Suppose $\bm b,\sigma$ are $C^1$ and globally Lipschitz, and $\alpha_{\max}<\infty$.
+For every fixed $S>0$ and finite real $r>0$,
+\begin{equation}\label{eq:v3-restarted-state-moments}
+ \E\sup_{s\leq u\leq s+S}\polybrac{\bm Z_u^{s,\bm x}}^r
+ \leq C^Z_{r,S}\polybrac{\bm x}^r.
+\end{equation}
+The constant is independent of $s,\bm x$.
+\end{lemma}
+\begin{proof}
+Write $\bm Z_u=\bm Z_u^{s,\bm x}$ and set
+\[
+ A_u=\int_0^1D\bm b(\theta\bm Z_u)\,d\theta,
+ \quad
+ \Sigma_{j,u}=\sqrt{\alpha(u)}\int_0^1D\sigma_j(\theta\bm Z_u)\,d\theta,
+ \quad
+ \bm g_{j,u}=\sqrt{\alpha(u)}\sigma_j(\bm0).
+\]
+The fundamental theorem of calculus gives
+$\bm b(\bm Z_u)=A_u\bm Z_u+\bm b(\bm0)$ and
+$\sqrt{\alpha(u)}\sigma_j(\bm Z_u)=\Sigma_{j,u}\bm Z_u+\bm g_{j,u}$.
+Thus the state equation is of the form
+\eqref{eq:window-linear-energy-sde} with $\bm f_u=\bm b(\bm0)$.
+Continuity of these functions of the adapted continuous state, and
+Borel measurability of $\alpha$, ensure progressive measurability.
+
+Let $K_b=\sup_{\bm y}\|D\bm b(\bm y)\|$ and
+$K_\sigma^2=\sup_{\bm y}\sum_j\|D\sigma_j(\bm y)\|^2$.
+They are finite under the Lipschitz assumptions. Then
+\[
+ \langle\bm y,A_u\bm y\rangle\leq K_b\|\bm y\|^2,
+ \qquad
+ \sum_j\|\Sigma_{j,u}\|^2
+ \leq\alpha(u)\sum_j\int_0^1\|D\sigma_j(\theta\bm Z_u)\|^2d\theta
+ \leq \alpha_{\max}K_\sigma^2.
+\]
+The independent forcing terms satisfy
+\[
+ \|\bm f_u\|^r=\|\bm b(\bm0)\|^r,
+ \qquad
+ \Big(\sum_j\|\bm g_{j,u}\|^2\Big)^{r/2}
+ \leq \alpha_{\max}^{r/2}\|\sigma(\bm0)\|_F^r.
+\]
+For $r\geq2$, Lemma~\ref{lem:window-linear-energy} therefore gives
+\[
+ \E\sup_{s\leq u\leq s+S}\|\bm Z_u\|^r
+ \leq C^Y_{r,S}\left\{\|\bm x\|^r
+       +S\bigl(\|\bm b(\bm0)\|^r+\alpha_{\max}^{r/2}\|\sigma(\bm0)\|_F^r\bigr)\right\}.
+\]
+Polynomial-weight equivalence proves \eqref{eq:v3-restarted-state-moments}.
+For $0<r<2$, Jensen applied to the nonnegative random variable
+$\sup_{s\leq u\leq s+S}\polybrac{\bm Z_u}^2$ gives
+\[
+ \E\sup_{s\leq u\leq s+S}\polybrac{\bm Z_u}^{r}
+ \leq\left(\E\sup_{s\leq u\leq s+S}\polybrac{\bm Z_u}^2\right)^{r/2}
+ \leq (C^Z_{2,S})^{r/2}\polybrac{\bm x}^r.
+\]
+This covers every required order. These are moments of the SDE restarted
+at a fixed state, not additional moment hypotheses on the SA oracle.
+\end{proof}
+
+\subsection{First and second flow variations and semigroup derivatives}
+\begin{lemma}[Polynomial control of semigroup derivatives]
+\label{lem:v3-polynomial-window-control}
+Under the coefficient and $V$ assumptions in
+Assumption~\ref{assum:v3-primitive-finite-window}, for every $S>0$ and
+$0\leq t-s\leq S$, $P_{s,t}V\in C^2(\R^d)$ and
+\begin{equation}\label{eq:v3-polynomial-window-derivative-bounds}
+ \|\nabla P_{s,t}V(\bm x)\|\leq C_S\polybrac{\bm x}^{v},
+ \qquad
+ \|\nabla^2P_{s,t}V(\bm x)\|\leq C_S\polybrac{\bm x}^{v+\kappa}.
+\end{equation}
+The constant depends on $S$, the displayed derivative-growth constants,
+$\alpha_{\max}$ and the fixed coefficient data, but not on $s,t,\bm x$ within this window.
+\end{lemma}
+\begin{proof}
+\emph{Existence and the coefficient cutoffs.}
+For bounded $C^3$ It\^o vector fields with bounded derivatives through
+order three, \citet[Theorem 4.10.8]{matsumoto} supplies a $C^2$ solution flow
+in the initial state and its variational equations. For each radius $R$,
+smooth cutoffs of $\bm b,\sigma$ agree with the original coefficients on
+$B(\bm0,R)$ and have those properties. The cutoff solutions agree with the
+original solution up to exit by pathwise uniqueness. The original solution
+is nonexplosive. For fixed initial $\bm x$, on any compact time interval
+its path lies in some ball almost surely. Continuity in the initial state
+of a cutoff flow then gives a neighbourhood of that initial point on which
+the same cutoff representation applies until the end of the interval.
+Consequently these representations give the local $C^2$ flow and its
+variational equations for the original coefficients.
+
+On each interval $[t_k,t_{k+1})$, the coefficient $\alpha$ is constant,
+so the vector fields are $\bm b$ and $\sqrt{\alpha_k}\sigma_j$.
+Every finite diffusion-time interval meets only finitely many such slabs,
+because $t_n\uparrow\infty$. Compose their $C^2$ flow maps to obtain the
+restarted flow through the whole interval. This is the same cutoff and
+finite-slab construction as V7; the quantitative estimates below are applied
+to the original variational equations, not to global cutoff derivative norms.
+No constant depending on third derivatives or the cutoff radius is retained.
+
+\emph{First variation.}
+For $J_u=D_{\bm x}\bm Z_u^{s,\bm x}$, $J_s=I$, differentiation gives
+\begin{equation}\label{eq:v3-first-variation-equation}
+ dJ_u=D\bm b(\bm Z_u)J_u\,du+
+       \sqrt{\alpha(u)}\sum_jD\sigma_j(\bm Z_u)J_u\,dB_u^j.
+\end{equation}
+For a fixed direction $\bm a$, apply
+Lemma~\ref{lem:window-linear-energy} to $J_u\bm a$ with zero forcing.
+The coefficient bounds are
+\[
+ \langle\bm y,D\bm b(\bm Z_u)\bm y\rangle\leq L_b\|\bm y\|^2,
+ \qquad
+ \alpha(u)\sum_j\|D\sigma_j(\bm Z_u)\|^2\leq \alpha_{\max}qL_\sigma^2.
+\]
+Thus, for every finite $r\geq2$,
+\[
+ \E\sup_{s\leq u\leq s+S}\|J_u\bm a\|^r\leq C_{r,S}\|\bm a\|^r.
+\]
+For an orthonormal basis $(\bm e_i)_{i=1}^d$, use
+$\|J_u\|\leq\|J_u\|_F\leq\sum_i\|J_u\bm e_i\|$ to obtain
+\begin{equation}\label{eq:v3-first-variation-operator-moment}
+ \E\sup_{s\leq u\leq s+S}\|J_u\|^r\leq C^J_{r,S}.
+\end{equation}
+All these coefficient processes are progressively measurable; localising
+first, if needed, makes each application to a variational SDE legitimate.
+
+\emph{Second variation.}
+For directions $\bm a,\bm c$, let
+$K_u[\bm a,\bm c]=D_{\bm x}^2\bm Z_u^{s,\bm x}[\bm a,\bm c]$.
+Its initial value is zero and its equation is
+\begin{align}
+ dK_u[\bm a,\bm c]
+ ={}&\{D\bm b(\bm Z_u)K_u[\bm a,\bm c]
+       +D^2\bm b(\bm Z_u)[J_u\bm c,J_u\bm a]\}\,du\notag\\
+ &+\sqrt{\alpha(u)}\sum_j
+   \{D\sigma_j(\bm Z_u)K_u[\bm a,\bm c]
+       +D^2\sigma_j(\bm Z_u)[J_u\bm c,J_u\bm a]\}\,dB_u^j.
+ \label{eq:v3-second-variation-equation}
+\end{align}
+The homogeneous coefficients are exactly those already checked for $J$.
+With
+\[
+ \bm f_u=D^2\bm b(\bm Z_u)[J_u\bm c,J_u\bm a],\qquad
+ \bm g_{j,u}=\sqrt{\alpha(u)}D^2\sigma_j(\bm Z_u)[J_u\bm c,J_u\bm a],
+\]
+the growth assumptions imply
+\[
+ \|\bm f_u\|+\Big(\sum_j\|\bm g_{j,u}\|^2\Big)^{1/2}
+ \leq C\polybrac{\bm Z_u}^{\kappa}\|J_u\|^2\|\bm a\|\|\bm c\|.
+\]
+H\"older's inequality separates the state and Jacobian factors:
+\[
+ \E[\polybrac{\bm Z_u}^{\kappa r}\|J_u\|^{2r}]
+ \leq(\E\polybrac{\bm Z_u}^{2\kappa r})^{1/2}
+      (\E\|J_u\|^{4r})^{1/2}
+ \leq C_{r,S}\polybrac{\bm x}^{\kappa r}.
+\]
+When $\kappa=0$ its first factor is one. State moments at $2\kappa r$ and
+Jacobian moments at $4r$ have both been proved, for every finite $r$.
+The inhomogeneous linear energy lemma now gives
+\begin{equation}\label{eq:v3-second-variation-moment-bound}
+ \E\sup_{s\leq u\leq s+S}\|K_u[\bm a,\bm c]\|^r
+ \leq C^K_{r,S}\polybrac{\bm x}^{\kappa r}
+                   \|\bm a\|^r\|\bm c\|^r.
+\end{equation}
+Finite coordinate pairs give the corresponding bilinear operator-norm bound.
+This calculation neither differentiates the coefficients a third time nor
+requires a higher moment of the discrete oracle.
+
+\emph{Differentiation through expectation.}
+For fixed $s,t$, denote the random function $V(\bm Z_t^{s,\bm y})$ by
+$\mathscr V(\bm y)$. The pathwise chain rule gives
+\begin{align*}
+ D\mathscr V(\bm y)[\bm a]
+ &=\nabla V(\bm Z_t^{s,\bm y})^\top J_t^{\bm y}\bm a,\\
+ D^2\mathscr V(\bm y)[\bm a,\bm c]
+ &=\nabla^2V(\bm Z_t^{s,\bm y})
+       [J_t^{\bm y}\bm c,J_t^{\bm y}\bm a]
+   +\nabla V(\bm Z_t^{s,\bm y})^\top
+       K_t^{\bm y}[\bm a,\bm c].
+\end{align*}
+The gradient bound on $V$ gives
+\begin{equation}\label{eq:V-growth}
+ |V(\bm y)|\leq|V(\bm0)|+
+       \|\bm y\|\int_0^1\|\nabla V(\theta\bm y)\|d\theta
+ \leq C\polybrac{\bm y}^{v+1}.
+\end{equation}
+Hence $\mathscr V(\bm y)$ is integrable. On each bounded set of deterministic
+initial states, the state, $J$ and $K$ estimates and H\"older's inequality
+supply uniform $L^2$ bounds for the displayed first and second derivatives.
+Their pathwise continuity and these bounds imply continuity in $L^1$.
+To justify differentiation without assuming an integrable pathwise supremum
+over initial states, use the pathwise fundamental theorem of calculus on a
+line segment and then Fubini. For example,
+\[
+ \E[\mathscr V(\bm y+h\bm a)-\mathscr V(\bm y)]
+ =\int_0^h\E[D\mathscr V(\bm y+u\bm a)[\bm a]]\,du.
+\]
+The integrals are justified by the uniform $L^2$ bounds on that segment.
+Divide by $h$ and use the $L^1$ continuity. Applying the same argument to
+the first derivative and using the second-derivative $L^1$ continuity gives
+$P_{s,t}V\in C^2$ and
+\begin{align}
+ \nabla P_{s,t}V(\bm x)^\top\bm a
+ &=\E[\nabla V(\bm Z_t)^\top J_t\bm a],
+ \label{eq:v3-semigroup-gradient-representation}\\
+ \nabla^2P_{s,t}V(\bm x)[\bm a,\bm c]
+ &=\E[\nabla^2V(\bm Z_t)[J_t\bm c,J_t\bm a]
+       +\nabla V(\bm Z_t)^\top K_t[\bm a,\bm c]].
+ \label{eq:v3-semigroup-hessian-representation}
+\end{align}
+Cauchy--Schwarz and the state/$J$ bounds give
+$|\nabla P_{s,t}V(\bm x)^\top\bm a|
+ \leq C_S\polybrac{\bm x}^{v}\|\bm a\|$.
+The first term of \eqref{eq:v3-semigroup-hessian-representation} is bounded
+by $C_S\polybrac{\bm x}^{v}\|\bm a\|\|\bm c\|$, using the fourth moment
+of $J$ and the appropriate state moment. The second is bounded by
+$C_S\polybrac{\bm x}^{v+\kappa}\|\bm a\|\|\bm c\|$ using
+\eqref{eq:v3-second-variation-moment-bound}. Since $\kappa\geq0$, these
+prove \eqref{eq:v3-polynomial-window-derivative-bounds}.
+\end{proof}
+
+\subsection{Taylor remainder and conditional increment estimates}
+\begin{lemma}[Taylor remainder using both derivative bounds]
+\label{lem:window-two-bound-taylor}
+Let $u\in C^2(\R^d)$, $0\leq\gamma_1\leq\gamma_2$, and suppose
+\[
+ \|\nabla u(\bm x)\|\leq C_1\polybrac{\bm x}^{\gamma_1},\qquad
+ \|\nabla^2u(\bm x)\|\leq C_2\polybrac{\bm x}^{\gamma_2}.
+\]
+Set $\gamma_3=\max(2,\gamma_1+1)$. Then
+\begin{equation}\label{eq:window-taylor-deterministic-remainder}
+ |u(\bm x+\bm z)-u(\bm x)-\nabla u(\bm x)^\top\bm z|
+ \leq C_3\{\polybrac{\bm x}^{\gamma_2}\|\bm z\|^2
+                            +\|\bm z\|^{\gamma_3}\}.
+\end{equation}
+If $\bm x$ is $\F$-measurable and, for $M_0<\infty$ and $\gamma_4\geq0$,
+$\E[\|\bm H\|^{\gamma_3}\mid\F]\leq M_0\polybrac{\bm x}^{\gamma_4}$,
+then for $0<h\leq \alpha_{\max}$,
+\begin{equation}\label{eq:window-taylor-conditional-bound}
+ \left|\E[u(\bm x+h\bm H)\mid\F]-u(\bm x)
+       -h\nabla u(\bm x)^\top\E[\bm H\mid\F]\right|
+ \leq C_4h^2\polybrac{\bm x}^{\gamma_5},
+ \quad \gamma_5=\max\left(\gamma_2+\frac{2\gamma_4}{\gamma_3},\gamma_4\right).
+\end{equation}
+In particular, if $p\geq\gamma_2+2$ and
+$\E[\|\bm H\|^p\mid\F]\leq M\polybrac{\bm x}^p$, then
+\begin{equation}\label{eq:window-taylor-conditional-p-moment-bound}
+ \left|\E[u(\bm x+h\bm H)\mid\F]-u(\bm x)
+       -h\nabla u(\bm x)^\top\E[\bm H\mid\F]\right|
+ \leq C_5h^2\polybrac{\bm x}^{\gamma_2+2}.
+\end{equation}
+These conditional formulas apply whenever their expectations are defined;
+in all uses below the finite starting polynomial moment ensures this.
+The constants depend only on the displayed growth and moment data and $\alpha_{\max}$.
+\end{lemma}
+\begin{proof}
+For $\|\bm z\|\leq1$, Taylor's integral formula and
+$\polybrac{\bm x+\theta\bm z}\leq2\polybrac{\bm x}$ give
+\begin{align*}
+ |u(\bm x+\bm z)-u(\bm x)-\nabla u(\bm x)^\top\bm z|
+ &\leq C_2\|\bm z\|^2\int_0^1(1-\theta)
+                  \polybrac{\bm x+\theta\bm z}^{\gamma_2}d\theta\\
+ &\leq 2^{\gamma_2-1}C_2\polybrac{\bm x}^{\gamma_2}\|\bm z\|^2.
+\end{align*}
+For $\|\bm z\|>1$, use the gradient rather than the Hessian:
+\begin{align*}
+ |u(\bm x+\bm z)-u(\bm x)-\nabla u(\bm x)^\top\bm z|
+ &\leq\|\bm z\|\int_0^1\|\nabla u(\bm x+\theta\bm z)\|d\theta
+        +\|\bm z\|\|\nabla u(\bm x)\|\\
+ &\leq C\|\bm z\|\{\polybrac{\bm x}^{\gamma_1}+\|\bm z\|^{\gamma_1}\}\\
+ &\leq C\{\polybrac{\bm x}^{\gamma_2}\|\bm z\|^2
+                                  +\|\bm z\|^{\gamma_3}\}.
+\end{align*}
+The last line uses $\gamma_1\leq\gamma_2$, $\|\bm z\|>1$ and
+$\gamma_3\geq\gamma_1+1$. This proves the deterministic assertion without
+requiring the larger increment power $\gamma_2+2$ in the large-increment case.
+
+Substitute $\bm z=h\bm H$ and take conditional expectations.
+Conditional Jensen gives
+$\E[\|\bm H\|^2\mid\F]
+ \leq M_0^{2/\gamma_3}\polybrac{\bm x}^{2\gamma_4/\gamma_3}$.
+Thus the remainder is at most
+\[
+ C_3M_0^{2/\gamma_3}h^2
+        \polybrac{\bm x}^{\gamma_2+2\gamma_4/\gamma_3}
+ +C_3M_0h^{\gamma_3}\polybrac{\bm x}^{\gamma_4}.
+\]
+Since $h^{\gamma_3}\leq \alpha_{\max}^{\gamma_3-2}h^2$, this proves
+\eqref{eq:window-taylor-conditional-bound}. For its final specialization,
+$\gamma_3\leq\gamma_2+2\leq p$, so
+\[
+ \E[\|\bm H\|^{\gamma_3}\mid\F]
+ \leq M^{\gamma_3/p}\polybrac{\bm x}^{\gamma_3}.
+\]
+Use $\gamma_4=\gamma_3$ in the preceding result. Then
+$\gamma_5=\max(\gamma_2+2,\gamma_3)=\gamma_2+2$, as required.
+\end{proof}
+
+\subsection{Dynkin's formula and one-step SDE approximation}
+\begin{lemma}[Dynkin formula on a fixed window]
+\label{lem:v3-fixed-window-dynkin}
+Under Lemma~\ref{lem:v3-restarted-state-moments}, let $u\in C^2(\R^d)$
+satisfy $\|\nabla u(\bm y)\|\leq C_u\polybrac{\bm y}^a$ and
+$\|\nabla^2u(\bm y)\|\leq C_u\polybrac{\bm y}^b$ for finite $a,b\geq0$.
+For $0\leq t-s\leq S$,
+\begin{align}
+ P_{s,t}u(\bm x)
+ ={}&u(\bm x)+\int_s^t\E[\bm b(\bm Z_r^{s,\bm x})^\top
+                                  \nabla u(\bm Z_r^{s,\bm x})]dr\notag\\
+ &+\frac12\int_s^t\alpha(r)\E[(\sigma\sigma^\top)(\bm Z_r^{s,\bm x})
+                                   :\nabla^2u(\bm Z_r^{s,\bm x})]dr.
+ \label{eq:v3-fixed-window-dynkin}
+\end{align}
+\end{lemma}
+\begin{proof}
+Let $\tau_R$ be the first exit of the restarted SDE from $B(\bm0,R)$,
+where $R>\|\bm x\|$. On the closed ball, coefficients and the first two
+derivatives of $u$ are bounded. Apply It\^o's formula up to
+$t\wedge\tau_R$. Its stochastic-integral integrand is bounded by a
+constant times $\sqrt{\alpha_{\max}}$, on a finite time interval. The stopped
+stochastic integral is therefore square-integrable with mean zero.
+Taking expectations and Fubini gives
+\begin{align*}
+ \E u(\bm Z_{t\wedge\tau_R}^{s,\bm x})
+ ={}&u(\bm x)+\int_s^t\E[\mathbf1_{\{r<\tau_R\}}
+                    \bm b(\bm Z_r)^\top\nabla u(\bm Z_r)]dr\\
+ &+\frac12\int_s^t\alpha(r)\E[\mathbf1_{\{r<\tau_R\}}
+                    (\sigma\sigma^\top)(\bm Z_r):\nabla^2u(\bm Z_r)]dr.
+\end{align*}
+The fundamental theorem of calculus gives $|u(\bm y)|\leq C\polybrac{\bm y}^{a+1}$.
+Linear coefficient growth yields
+\[
+ |\bm b^\top\nabla u(\bm y)|\leq C\polybrac{\bm y}^{a+1},
+ \qquad |(\sigma\sigma^\top):\nabla^2u(\bm y)|
+           \leq C\polybrac{\bm y}^{b+2}.
+\]
+The path suprema of these polynomial weights on $[s,t]$ are integrable
+by Lemma~\ref{lem:v3-restarted-state-moments}. They dominate the stopped
+terminal value and the absolute integrands. Nonexplosion gives
+$\tau_R\to\infty$ almost surely. Dominated convergence in probability
+space and in the time--probability product space removes the stopping
+from each term, proving \eqref{eq:v3-fixed-window-dynkin}.
+\end{proof}
+
+\begin{lemma}[One-step SDE approximation]
+\label{lem:v3-sde-one-step-expansion}
+Under Lemma~\ref{lem:v3-restarted-state-moments}, let $v,\kappa\geq0$ and
+$u\in C^2(\R^d)$ satisfy
+\[
+ \|\nabla u(\bm y)\|\leq C_u\polybrac{\bm y}^{v},\qquad
+ \|\nabla^2u(\bm y)\|\leq C_u\polybrac{\bm y}^{v+\kappa}.
+\]
+Set $q_0=v+\kappa+2$. Uniformly in $k,\bm x$,
+\begin{equation}\label{eq:v3-sde-one-step-expansion}
+ \left|P_{t_k,t_{k+1}}u(\bm x)-u(\bm x)
+          -\alpha_k\bm b(\bm x)^\top\nabla u(\bm x)\right|
+ \leq C\alpha_k^2\polybrac{\bm x}^{q_0}.
+\end{equation}
+The constant may depend on $\alpha_{\max}$ and the displayed data but not on $k$.
+\end{lemma}
+\begin{proof}
+Write $h=\alpha_k$, $F(\bm y)=\bm b(\bm y)^\top\nabla u(\bm y)$ and
+$\bm Z_r=\bm Z_{t_k+r}^{t_k,\bm x}$, $0\leq r\leq h$.
+Because the SDE diffusion scale is constant on this step, Dynkin's formula
+implies the exact error identity
+\begin{align}
+ P_{t_k,t_{k+1}}u(\bm x)-u(\bm x)-hF(\bm x)
+ ={}&\int_0^h\E[F(\bm Z_r)-F(\bm x)]dr\notag\\
+ &+\frac h2\int_0^h\E[(\sigma\sigma^\top)(\bm Z_r)
+                                      :\nabla^2u(\bm Z_r)]dr.
+ \label{eq:one-step-exact-error}
+\end{align}
+Linear growth, It\^o isometry and Cauchy--Schwarz give
+\begin{align}
+ \E\|\bm Z_r-\bm x\|^2
+ &\leq2r\int_0^r\E\|\bm b(\bm Z_s)\|^2ds
+       +2h\int_0^r\E\|\sigma(\bm Z_s)\|_F^2ds\notag\\
+ &\leq C(r^2+hr)\polybrac{\bm x}^2,
+ \qquad 0\leq r\leq h.
+ \label{eq:v3-primitive-one-step-displacement}
+\end{align}
+Here the state moment lemma is used at order two on a horizon $\alpha_{\max}$.
+The derivative of $F$ satisfies
+\[
+ DF=D\bm b^\top\nabla u+\nabla^2u\,\bm b,
+ \qquad \|DF(\bm y)\|\leq C\polybrac{\bm y}^{v+\kappa+1}.
+\]
+The fundamental theorem of calculus and polynomial translation therefore give
+\[
+ |F(\bm y)-F(\bm x)|\leq C\|\bm y-\bm x\|
+       (\polybrac{\bm x}^{v+\kappa+1}+\polybrac{\bm y}^{v+\kappa+1}).
+\]
+Cauchy--Schwarz, \eqref{eq:v3-primitive-one-step-displacement} and the
+SDE state moment of order $2(v+\kappa+1)$ yield
+\begin{equation}\label{eq:sde-drift-variation}
+ \E|F(\bm Z_r)-F(\bm x)|
+ \leq C(r+\sqrt{hr})\polybrac{\bm x}^{v+\kappa+2}.
+\end{equation}
+For the second integrand in \eqref{eq:one-step-exact-error},
+linear growth of $\sigma$ and the Hessian bound imply
+\[
+ |(\sigma\sigma^\top)(\bm y):\nabla^2u(\bm y)|
+ \leq C\polybrac{\bm y}^{v+\kappa+2}.
+\]
+Its expectation is at most $C\polybrac{\bm x}^{q_0}$ by the state lemma.
+Finally,
+\[
+ \int_0^h(r+\sqrt{hr})dr=\frac76h^2,
+ \qquad h\int_0^h dr=h^2.
+\]
+Substitution proves \eqref{eq:v3-sde-one-step-expansion}. The only high
+moments used here belong to the restarted SDE at deterministic $\bm x$;
+the stochastic approximation still requires only its fixed $p$-moment.
+\end{proof}
+
+\subsection{The original backward-semigroup finite-window comparison}
+\begin{proposition}[Primitive finite-window verification]
+\label{prop:v3-primitive-window-verification}
+Under Assumption~\ref{assum:v3-primitive-finite-window}, for fixed $T>0$
+and $m\leq n\leq N_T(m)$ with $\E\polybrac{\bm X_m}^p<\infty$,
+\begin{equation}\label{eq:v3-primitive-window-conditional}
+ \left|\E[V(\bm X_n)\mid\F_m]
+         -P_{t_m,t_n}V(\bm X_m)\right|
+ \leq C_T\polybrac{\bm X_m}^p\sum_{k=m}^{n-1}\alpha_k^2.
+\end{equation}
+Consequently,
+\begin{equation}\label{eq:v3-primitive-window-comparison}
+ \left|\E V(\bm X_n)-\E[P_{t_m,t_n}V(\bm X_m)]\right|
+ \leq C_T\E\polybrac{\bm X_m}^p
+                   \int_{t_m}^{t_n}\alpha(s)ds.
+\end{equation}
+If the steps are nonincreasing, the right side is at most
+$\widetilde C_T\alpha_m\E\polybrac{\bm X_m}^p$.
+If $M_p=\sup_k\E\polybrac{\bm X_k}^p<\infty$, then the one-sided endpoint
+comparison holds with residual density $C_TM_p\alpha$ and no
+multiplicative residual. No monotonicity is needed for this last assertion.
+\end{proposition}
+\begin{proof}
+We retain V7's order: discrete window moments, a backward one-step defect,
+and then the conditional telescope. Embed $(1,\bm X_k)$ and
+$(0,\bm H_{k+1})$ in $\R^{d+1}$ and use convexity to get
+\[
+ \polybrac{\bm X_k+\alpha_k\bm H_{k+1}}^p
+ \leq(1+\alpha_k)^{p-1}
+       (\polybrac{\bm X_k}^p+\alpha_k\|\bm H_{k+1}\|^p).
+\]
+Taking conditional expectations, the oracle moment bound gives
+\begin{align*}
+ \E[\polybrac{\bm X_{k+1}}^p\mid\F_k]
+ &\leq(1+\alpha_k)^{p-1}(1+M\alpha_k)\polybrac{\bm X_k}^p\\
+ &\leq e^{(p-1+M)\alpha_k}\polybrac{\bm X_k}^p.
+\end{align*}
+Iterating only over the current window, whose length is at most $S_T$, gives
+\begin{equation}\label{eq:v3-discrete-window-p-moment}
+ \E[\polybrac{\bm X_k}^p\mid\F_m]
+ \leq e^{(p-1+M)S_T}\polybrac{\bm X_m}^p,
+ \qquad m\leq k\leq N_T(m).
+\end{equation}
+This proves finite moments on the window from the assumed finite starting
+weight, without a global $M_p$ hypothesis.
+
+For the fixed terminal $n$, set
+$u_{k,n}=P_{t_k,t_n}V$. The evolution family gives
+$u_{k,n}=P_{t_k,t_{k+1}}u_{k+1,n}$ and $u_{n,n}=V$.
+All horizons are at most $S_T$, so the semigroup derivative lemma supplies
+uniform bounds on $\nabla u_{k+1,n}$ and its Hessian with exponents
+$v,v+\kappa$. Put $q_0=v+\kappa+2\leq p$.
+The SDE one-step lemma implies
+\[
+ \left|P_{t_k,t_{k+1}}u_{k+1,n}(\bm X_k)-u_{k+1,n}(\bm X_k)
+      -\alpha_k\bm b(\bm X_k)^\top\nabla u_{k+1,n}(\bm X_k)\right|
+ \leq C_T\alpha_k^2\polybrac{\bm X_k}^{q_0}.
+\]
+The conditional Taylor lemma with $\gamma_1=v$, $\gamma_2=v+\kappa$
+and $p\geq q_0$ gives
+\begin{align*}
+ \big|\E[u_{k+1,n}(\bm X_{k+1})\mid\F_k]-u_{k+1,n}(\bm X_k)
+       -\alpha_k\bm b(\bm X_k)^\top\nabla u_{k+1,n}(\bm X_k)\big|
+ \leq C_T\alpha_k^2\polybrac{\bm X_k}^{q_0}.
+\end{align*}
+The conditional mean of $\bm H_{k+1}$ is $\bm b(\bm X_k)$, so the leading
+terms are identical. The triangle inequality and $q_0\leq p$ yield
+\begin{equation}\label{eq:v3-primitive-one-step-defect}
+ \left|\E[u_{k+1,n}(\bm X_{k+1})\mid\F_k]-u_{k,n}(\bm X_k)\right|
+ \leq C_T\alpha_k^2\polybrac{\bm X_k}^p.
+\end{equation}
+All variables in the telescope are integrable. For example, the SDE state
+moment bound and \eqref{eq:V-growth} give
+$|u_{k,n}(\bm x)|\leq C_T\polybrac{\bm x}^{v+1}$, and
+$v+1\leq p$, while \eqref{eq:v3-discrete-window-p-moment} supplies the
+corresponding SA moments. Therefore conditional expectations and the tower
+property give the exact identity
+\begin{align*}
+ &\E[V(\bm X_n)\mid\F_m]-P_{t_m,t_n}V(\bm X_m)\\
+ &\qquad=\sum_{k=m}^{n-1}\E\left[
+       \E[u_{k+1,n}(\bm X_{k+1})\mid\F_k]-u_{k,n}(\bm X_k)
+                                    \,\middle|\,\F_m\right].
+\end{align*}
+Using \eqref{eq:v3-primitive-one-step-defect} and
+\eqref{eq:v3-discrete-window-p-moment} proves the conditional assertion.
+Since $t_{k+1}-t_k=\alpha_k$,
+$\sum_{k=m}^{n-1}\alpha_k^2=\int_{t_m}^{t_n}\alpha(s)ds$.
+Taking expectations and using $|\E Y|\leq\E|Y|$ proves
+\eqref{eq:v3-primitive-window-comparison}. Under monotonicity this integral
+is at most $\alpha_m(t_n-t_m)\leq S_T\alpha_m$.
+Finally $\E\polybrac{\bm X_m}^p\leq M_p$ supplies the deterministic residual
+density when the global moment is available. None of these calculations
+uses the additional observable $\Phi$ or a global SDE approximation.
+\end{proof}
+
+\section{Special cases, rates and assumption comparison}
+\label{sec:special}
+\subsection{Zero additional dissipation: recovery of V7}
+Set $\Phi=0$. The running-cost operators and every discrete cost are zero.
+Assumption~\ref{assum:phi1} is automatic. For the optional Route A,
+choose $w=0$, which satisfies $w+\kappa+2\leq p$ because
+$p\geq v+\kappa+2$ and $v\geq0$. No additional hypothesis on the original
+model has therefore been imposed. In the proof of
+Proposition~\ref{prop:window-cost-comparison}, take its cost-comparison and
+quadrature constants equal to zero. Its remaining constant is exactly an
+admissible constant from the original endpoint comparison.
+The augmented scalar in the restart proof reduces to $d_n=u_n$.
+Consequently the original $R$, $R_j$, $C_\epsilon$, $K_T$, forcing and residual
+convolutions are recovered, without an additional prefactor or a weaker
+exponent. The endpoint theorem is the V7 theorem, with the previously
+implicit finiteness condition made explicit in its local absolute difference.
+
+The C1 local verification is also available when $\Phi=0$, but it is not
+necessary to use its possibly different numerical constant to make this
+reduction. The theorem permits the original endpoint comparison as its
+window input. Equality of unspecified constants from different proofs is
+not being asserted; the original V7 constant remains an admissible choice.
+
+\subsection{Zero contraction: recovery of accumulated dissipation}
+If $\lambda=0$, then $R=1$, $K_T=1$, and the main inequality becomes
+\begin{equation}\label{eq:lambda-zero}
+ \E V(\bm X_N)+\sum_{k<N}\alpha_k\E\Phi(\bm X_k)
+ \leq\E V(\bm X_0)+\int_0^{t_N}g(s)ds
+                +C_T\sum_{k<N}\alpha_k^2.
+\end{equation}
+More precisely, the local verification before taking a uniform moment bound
+in Proposition~\ref{prop:c1-window-envelope} gives
+\begin{align*}
+ \E[V(\bm X_N)\mid\F_m]
+ +\sum_{k=m}^{N-1}\alpha_k\E[\Phi(\bm X_k)\mid\F_m]
+ \leq V(\bm X_m)+\int_{t_m}^{t_N}g(s)ds
+     +C_{\rm loc}\sum_{k=m}^{N-1}\alpha_k^2
+                   \E[\polybrac{\bm X_k}^p\mid\F_m].
+\end{align*}
+This is the polynomial V6 accumulated-dissipation inequality on the common
+hypotheses. The purely abstract V6 theorem is more general than our main
+primitive theorem: it can assume an arbitrary already-verified local error
+$d_kW(\bm X_k)$, needs no backward-flow regularity, and for a finite terminal
+index requires neither monotonicity nor divergence of the stepsize sum.
+Corollary~\ref{cor:local-residual} retains precisely those local-composition
+features. We do not claim that the full V6 hypothesis set follows from the
+more specialised V7 primitive assumptions, or conversely.
+
+\subsection{Simultaneous contraction and dissipation}
+For $\lambda>0$ and $\Phi\ne0$ the theorem controls the endpoint energy
+and a \emph{discounted} accumulated cost. It does not generally control the
+entire undiscounted past cost uniformly in $N$. For a fixed past index $k$,
+its weight $R(t_{k+1},t_N)$ decreases with the terminal time.
+For any $s_0<t_N$, those indices with $s_0\leq t_{k+1}\leq t_N$ satisfy
+\[
+ R(t_{k+1},t_N)\geq e^{-\bar\lambda(t_N-s_0)}.
+\]
+Thus a bound on the discounted cost also bounds its recent, undiscounted
+portion, after multiplication by $e^{\bar\lambda(t_N-s_0)}$.
+No pointwise convergence rate for $\Phi(\bm X_N)$ is inferred solely from
+an accumulated-cost bound.
+
+If $g=0$ and all comparison residuals are zero, the abstract theorem with
+$\epsilon_m=0$ gives
+\[
+ \E V(\bm X_N)+\E\Dcost_{m_0,N}
+ \leq R(t_{m_0},t_N)\E V(\bm X_{m_0}).
+\]
+This is the exact pure-contraction/dissipation budget. Zero SDE noise alone
+does not imply zero transfer error: deterministic Euler and running-cost
+quadrature errors may remain.
+
+\subsection{Common clocks and what rate is actually controlled}
+Suppose $\lambda(t)=\lambda>0$ is constant and $g(t)\leq C_g\alpha(t)$.
+Write $B=C_g+C_T$ and $E_0=\E V(\bm X_0)$. The main bound reads
+\begin{equation}\label{eq:rate-schedule-input}
+ \E V(\bm X_N)+\E\Dcost_{0,N}
+ \leq e^{-\lambda t_N}E_0+B I_N,
+ \quad
+ I_N=\int_0^{t_N}e^{-\lambda(t_N-s)}\alpha(s)ds.
+\end{equation}
+For constant $\alpha_k=h$,
+$I_N=h(1-e^{-\lambda Nh})/\lambda$ exactly. Thus the endpoint and the
+combined discounted quantity have a geometric transient plus an $O(h)$
+upper bound when the coefficient and moment constants are uniform over the
+small-$h$ family under consideration. Uniformity in $h$ is an application
+hypothesis to verify, not an automatic consequence of a bound for one
+fixed schedule.
+
+For $\alpha_k=a/(k+n_0)^\theta$ with $n_0>0$ and $0<\theta<1$, splitting
+the integral at $t_{\lfloor N/2\rfloor}$ gives
+\[
+ I_N\leq\frac{\alpha_0}{\lambda}
+      e^{-\lambda(t_N-t_{\lfloor N/2\rfloor})}
+       +\frac{\alpha_{\lfloor N/2\rfloor}}{\lambda}
+ =O(N^{-\theta}).
+\]
+Indeed, the intervening sum of steps is bounded below by a positive
+constant times $N^{1-\theta}$, while
+$\alpha_{\lfloor N/2\rfloor}=O(N^{-\theta})$.
+Integral comparison also gives $t_N\asymp N^{1-\theta}$.
+This recovers the original stretched-exponential transient and polynomial
+forcing rate.
+
+For the harmonic schedule $\alpha_k=a/(k+n_0)$, let $A=\lambda a$.
+Integral comparison of the harmonic sums implies
+\[
+ e^{-\lambda t_N}\leq C(N+n_0)^{-A},\qquad
+ e^{-\lambda(t_N-t_{k+1})}
+ \leq C\left(\frac{k+n_0}{N+n_0}\right)^A,
+\]
+where changing $k+n_0$ to $k+1+n_0$ changes only a constant depending on
+$n_0$. On step $k$, the integral defining $I_N$ is bounded by
+$\alpha_k^2e^{-\lambda(t_N-t_{k+1})}$. Hence
+\[
+ I_N\leq C(N+n_0)^{-A}
+              \sum_{k<N}(k+n_0)^{A-2}.
+\]
+Comparison with the integral of $x^{A-2}$ gives, respectively,
+$O(N^{-1})$ for $A>1$, $O(N^{-1}\log N)$ for $A=1$, and
+$O(N^{-A})$ for $0<A<1$. These are the original harmonic regimes,
+now bounding the endpoint \emph{plus} discounted dissipation. No exponent
+has been lost.
+
+When $\lambda=0$, let $S_{1,N}=\sum_{k<N}\alpha_k>0$ and
+$S_{2,N}=\sum_{k<N}\alpha_k^2$. Nonnegativity of $V$ gives the weighted
+average bound
+\begin{equation}\label{eq:dissipation-average}
+ \frac{\sum_{k<N}\alpha_k\E\Phi(\bm X_k)}{S_{1,N}}
+ \leq\frac{E_0+\int_0^{t_N}g(s)ds+C_TS_{2,N}}{S_{1,N}}.
+\end{equation}
+If $g\leq C_g\alpha$ and a finite-horizon family uses
+$\alpha_k=a/\sqrt N$ for $k<N$, then $S_{1,N}=a\sqrt N$ and
+$S_{2,N}=a^2$. Under uniform comparison/moment constants this gives
+$O(N^{-1/2})$ average dissipation. This conclusion concerns the specified
+weighted average (or a randomly sampled iterate with those weights),
+not a last-iterate bound for $\Phi$ without further structure.
+
+\subsection{Exact assumptions retained and added}
+The main C1 theorem retains the V7 coefficient smoothness $C^3$, the same
+Lipschitz and polynomial second-derivative hypotheses, $V\in C^2$ with the
+same growth exponent $v$, and the same chosen $p\geq v+\kappa+2$.
+Its only new analytic condition is the weighted regularity of $\Phi$ in
+Assumption~\ref{assum:phi1}. Its generator assumption is the explicitly
+stronger mixed inequality, as required by the research question; it is not
+inferred from the old contraction inequality.
+The deterministic $\lambda,g$ assumptions and the boundedness of $\lambda$
+used by V7's residual convolution are retained. The same global $M_p$ is
+sufficient, and its Foster verification is unchanged apart from notation.
+
+For the two-sided whole-window comparison, the optional stronger condition
+is not merely ``$\Phi\in C^2$''. Its gradient and Hessian must fit the old
+weak-comparison class with $w+\kappa+2\leq p$.
+This keeps the \emph{same} $p$ by restricting the admissible cost growth,
+rather than by increasing the oracle moment order.
+The old SDE state and flow moments at higher deterministic starting-state
+orders do not impose higher moments on the discrete noise.
+
+\section{Why the C1 theorem does not assert a whole-window weak comparison}
+\label{sec:counterexample}
+A one-step running-cost error of order $\alpha_k^2$ is not the same as
+an order-$\sum\alpha_k^2$ approximation of that cost along a single SDE over
+a fixed macroscopic window. In the latter claim, one must also compare
+$\Phi(\bm X_k)$ with its expectation along the SDE started at $m$.
+The following counterexample makes this distinction rigorous for the
+proposed C1 hypothesis and moment-only uniformity.
+
+\begin{proposition}[Obstruction to a uniform C1 single-comparator theorem]
+\label{prop:c1-obstruction}
+There are fixed $\bm b,\sigma,V,\Phi,\lambda,g$, with $d=1$, satisfying all
+hypotheses of the main C1 theorem with $v=\kappa=0$, $p=2$, and a family
+of constant-step stochastic approximations with uniformly bounded oracle
+second-moment constants and uniformly bounded $M_2$, for which the
+following assertion fails: a two-sided, or even SA-minus-SDE one-sided,
+whole-window comparison of the form \eqref{eq:main-two-sided} with an
+$O(\sum\alpha_k^2)$ constant controlled only by those data and a common
+upper bound on the steps. The steps tend to zero in this family, while the
+window length stays fixed.
+\end{proposition}
+\begin{proof}
+Fix $r\in(1,2)$ and take a smooth cutoff $\chi$ such that
+$0\leq\chi\leq1$, $\chi=1$ on $[-1/2,1/2]$, and $\chi=0$ outside $(-1,1)$.
+Define
+\[
+ \psi(x)=\chi(x)|x|^r,\qquad \Phi(x)=1-\psi(x),\qquad
+ V(x)=1,\quad b(x)=-x,\quad\sigma(x)=1,\quad\lambda=0,\quad g=1.
+\]
+The cost is nonnegative, bounded, $C^1$, and has bounded derivative; it is
+not $C^2$ at zero. Thus $|\Phi'(x)|\leq C\polybrac{x}$ as required for
+$p=2$. The coefficients are globally Lipschitz and $C^3$ with zero second
+derivatives. The Lyapunov derivatives vanish, so $v=0$ is admissible.
+The mixed drift inequality holds because
+$\Lgen_tV=0\leq-\Phi+1=\psi$.
+
+For each $h\in(0,1)$, choose independent random variables
+$\eta_k^{(h)}$ with probabilities $h/2,h/2,1-h$ at $1,-1,0$.
+Set $\xi_k^{(h)}=h^{-1/2}\eta_k^{(h)}$, so
+$\E\xi_k^{(h)}=0$ and $\E(\xi_k^{(h)})^2=1$. Starting at $X_0=0$, use
+\begin{equation}\label{eq:counterexample-recursion}
+ X_{k+1}=(1-h)X_k+\sqrt h\,\eta_{k+1}^{(h)}
+        =X_k+h(-X_k+\xi_{k+1}^{(h)}).
+\end{equation}
+Its covariance factor is exactly $\sigma=1$, and
+\[
+ \E[|{-X_k+\xi_{k+1}^{(h)}}|^2\mid\F_k]=X_k^2+1=\polybrac{X_k}^2.
+\]
+Thus the oracle constant is $M=1$ for every $h$. The mean is zero and
+iteration of the second-moment identity gives
+\[
+ \E X_k^2=\frac{h}{2-h}\{1-(1-h)^{2k}\}\leq1,
+ \qquad \sup_{h\in(0,1),k\geq0}\E\polybrac{X_k}^2\leq2.
+\]
+All the stated data and a common gain cap, for example $1$, are uniform.
+No higher oracle moments are assumed to be uniform, and none is required
+by the proposed $p=2$ theorem.
+
+Fix a small $T>0$, to be selected below, and take $h=T/N$ with
+$N\to\infty$. Then $N_T(0)=N$ exactly. The associated SDE is
+$dZ_t=-Z_tdt+\sqrt h\,dB_t$, $Z_0=0$.
+Let $Y_t=Z_t/\sqrt h$. It is a centred Gaussian OU process with variance
+$q(t)=(1-e^{-2t})/2$. By dominated convergence on time and probability,
+\begin{equation}\label{eq:counter-continuous-limit}
+ h^{-r/2}\int_0^T\E\psi(Z_t)dt
+ \longrightarrow B(T):=c_r\int_0^Tq(t)^{r/2}dt,
+ \qquad c_r=\E|G|^r>0,
+\end{equation}
+where $G$ is standard normal. Indeed the integrand is
+$\E[\chi(\sqrt hY_t)|Y_t|^r]$, bounded by the integrable Gaussian moment.
+Since $q(t)=\int_0^t e^{-2(t-s)}ds\geq e^{-2T}t$ for $t\leq T$,
+\begin{equation}\label{eq:counter-continuous-lower}
+ B(T)\geq\frac{c_r e^{-rT}}{1+r/2}T^{1+r/2}.
+\end{equation}
+
+For the discrete process let $Y_k=X_k/\sqrt h$ and let
+$J_k=\sum_{j=1}^k\mathbf1_{\{\eta_j^{(h)}\ne0\}}$.
+From \eqref{eq:counterexample-recursion}, $|Y_k|\leq J_k$ because
+$0<1-h<1$. Since $J_k$ is a nonnegative integer and $r<2$,
+$J_k^r\leq J_k^2$. The binomial second moment gives
+\[
+ \E J_k^2=kh(1-h)+(kh)^2\leq kh+(kh)^2.
+\]
+It follows that
+\begin{equation}\label{eq:counter-discrete-upper}
+ h\sum_{k<N}\E\psi(X_k)
+ \leq h^{r/2}h\sum_{k<N}\{kh+(kh)^2\}
+ \leq h^{r/2}\left(\frac{T^2}{2}+\frac{T^3}{3}\right).
+\end{equation}
+Because $1+r/2<2$, choose $T>0$ sufficiently small that the lower bound
+in \eqref{eq:counter-continuous-lower} is strictly greater than
+$2A(T)$, where $A(T)=T^2/2+T^3/3$.
+By \eqref{eq:counter-continuous-limit}, for all sufficiently large $N$,
+\[
+ \int_0^T\E\psi(Z_t)dt-h\sum_{k<N}\E\psi(X_k)
+ \geq \{B(T)/2-A(T)\}h^{r/2}=c_T h^{r/2},
+ \quad c_T>0.
+\]
+The two terminal $V$ values equal one, while the constant component of each
+running cost equals $T$. Consequently this is precisely the difference
+\[
+ \E[V(X_N)+\Dcost_{0,N}]
+       -\{P_{0,T}V(0)+\Ccost_{0,T}\Phi(0)\}
+ \geq c_T h^{r/2}.
+\]
+The proposed order-$\sum\alpha_k^2$ right side would be $C_TNh^2=C_TTh$.
+Since $r/2<1$, the ratio $h^{r/2}/h$ diverges as $N\to\infty$.
+No such constant uniform in this fixed-data family exists.
+\end{proof}
+
+\begin{remark}[What the obstruction does and does not establish]
+The counterexample concerns the uniform class of oracles allowed by the
+stated moment assumption; the oracle law in the family depends on $h$ but
+its mean, covariance and required moment bound are fixed. A proof of a bound
+with constants controlled by the displayed moment/coefficient data must
+cover this family. It is not a claim that every fixed noise law and every
+C1 observable fails. Stronger noise hypotheses, additional smoothing, or
+other observable classes may yield whole-window bounds under weaker
+smoothness than the convenient C2 condition. No such extra hypothesis is
+needed for the main C1 \emph{rate-transfer} theorem.
+
+There is no contradiction with Route B. That route gives a one-sided
+comparison to the continuous \emph{envelope}. Here this envelope is $1+T$,
+whereas both actual paired expectations can lie strictly below it by
+different amounts of order $h^{r/2}$. The correct one-step comparisons can
+be composed into an envelope bound even though they do not imply a sharp
+whole-window comparison to the single restarted SDE.
+\end{remark}
+
+\section{Proof audit, source correspondence and future applicability}
+\label{sec:audit}
+\subsection{Correspondence with the inspected sources}
+All source comparisons refer to commit
+\nolinkurl{1d23c776050dd0366068745450ed6d01a2ec5bc4}.
+V7 is the source for the deterministic-clock endpoint machinery;
+V6 is the source for the earlier one-step dissipation comparison.
+The repository context, audit ledger, task notes, working research plan,
+predictable-stepsize note and V7 README were inspected read-only.
+Some ledgers still describe V4/V6 as active. Their historical status lines
+are not treated as a certification of this new theorem or of the AdaGrad
+material. The source files themselves, rather than those stale headings,
+determine the inherited hypotheses in this document.
+
+\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}}
+\toprule
+Source result & Result here / status & Nature of the change\\
+\midrule
+\endhead
+V7 linear energy and restarted state moment lemmas &
+Lemmas~\ref{lem:window-linear-energy}--\ref{lem:v3-restarted-state-moments}:
+UNCHANGED &
+Same stopped It\^o, quadratic-variation, BDG, Gronwall and state-linearisation
+proofs. Proof-local moment exponent renamed $r$ to distinguish the fixed
+SA exponent $p$.\\[3pt]
+V7 first/second stochastic-flow variations and backward derivatives &
+Lemma~\ref{lem:v3-polynomial-window-control}: UNCHANGED &
+Same cutoff/slab construction, variational equations and polynomial estimates.
+The expectation interchange is spelled out using segment integrals and
+uniform integrability. No third variation or stronger coefficient bound.\\[3pt]
+V7 Taylor, Dynkin and one-step SDE lemmas &
+Lemmas~\ref{lem:window-two-bound-taylor}--\ref{lem:v3-sde-one-step-expansion}:
+UNCHANGED &
+Same derivative exponents, two-regime Taylor argument, displacement and
+$7h^2/6$ integration. Conditional statements explicitly require defined
+expectations.\\[3pt]
+V7 primitive window proposition &
+Proposition~\ref{prop:v3-primitive-window-verification}: UNCHANGED PROOF &
+Finite starting $p$-moment explicitly stated to rule out $\infty-\infty$.
+Conditional form is displayed from its original proof. No moment-order change.\\[3pt]
+V7 SDE Lyapunov envelope &
+Lemma~\ref{lem:mixed-envelope}: EXTENDED &
+The integrating-factor process gains a nonnegative accumulated cost.
+The same two localizations and Fatou passages are retained.\\[3pt]
+V6 polynomial running-cost comparison &
+Lemma~\ref{lem:running-quadrature}: EXTENDED &
+Its C1 weighted displacement bound is retained. The deterministic discount
+adds $O(\bar\lambda h^2\polybrac{x}^p)$, with no derivative of $\lambda$.\\[3pt]
+V7 endpoint comparison used for $\Phi$ &
+Proposition~\ref{prop:window-cost-comparison}: NEW ASSEMBLY &
+Reuse the existing theorem for an admissible C2 cost; prove the double-sum
+and the discounted quadrature estimate.\\[3pt]
+V6 local dissipation plus V7 fixed-window composition &
+Propositions~\ref{prop:local-mixed-comparison}--\ref{prop:c1-window-envelope}:
+EXTENDED &
+C1 paired one-step comparison and continuous envelope provide a window input.
+No unsupported whole-window C1 weak approximation is used.\\[3pt]
+V7 block-residual proposition and abstract theorem &
+Section~\ref{sec:abstract}: EXTENDED &
+Add past discounted cost to $u_n$. Its nonnegativity gives the original
+recursion, same $C_\epsilon$, product bound and final partial-block treatment.\\[3pt]
+V7 Foster transfer and power lifting &
+Section~\ref{sec:stability}: NOTATION ONLY &
+The stability function is $U$ rather than $\Phi$; the finite-prefix, tail,
+Taylor, generator and convex-combination proof is retained.\\[3pt]
+C1 versus C2 distinction &
+Proposition~\ref{prop:c1-obstruction}: NEW &
+A uniform moment-class counterexample separates a full single-comparator
+weak estimate from the weaker envelope estimate sufficient for rates.\\
+\bottomrule
+\end{longtable}
+\normalsize
+
+``Unchanged'' in this table means unchanged mathematical assertion and proof
+mechanism, with the stated finite-expectation conventions. The appendix is
+self-contained exposition of that mathematics, not a byte-for-byte export
+of the original LaTeX and not a claim that manuscript-only errors should be
+preserved. Original labels are retained where their mathematical roles agree.
+
+\subsection{Checks of the new argument}
+The continuous identity uses $e^{\int_s^r\lambda}$, so division by the
+terminal factor produces $R(r,t)$, not $R(s,r)$. On step $k$, the scalar
+cost is charged before the next recurrence and therefore receives the
+future multiplier $R(t_{k+1},t_N)$. Using $R(t_k,t_N)$ instead would be a
+different quadrature convention; bounded $\lambda$ permits comparison at
+order $\alpha_k^2$, but the displayed convention is the one exactly supplied
+by this proof.
+
+The C1 quadrature uses the SDE second displacement moment and a higher
+\emph{SDE} state moment; it never uses a higher SA moment. The double sum in
+Route A is bounded by $S_T\sum\alpha_k^2$, not by the number of discrete
+steps, which may diverge as the mesh shrinks. The final partial block is
+included by $R'_J\geq R_J$ and the same $K_T$ bound. Past cost nonnegativity
+is used exactly once to discard $-\epsilon_m B_m$ in the augmented recursion.
+Thus the multiplicative comparison error does not become a new error on
+running cost, and the coefficient of the final dissipation sum remains one.
+
+Finiteness of the original window expectations is explicit. The main
+$M_p$ condition makes every finite sum and expectation in the rate bound
+finite. The auxiliary Foster calculation is logically prior to substituting
+$M_p$; its proof uses no global convergence rate. The result needs neither
+an elliptic diffusion nor monotone gains, except where a separately stated
+schedule or endpoint simplification uses monotonicity.
+
+The external stochastic-analysis inputs are It\^o's formula and isometry,
+the Burkholder--Davis--Gundy inequality, and the Lipschitz SDE existence
+and uniqueness theorem. The local $C^2$ flow theorem is quoted with its
+hypotheses in Appendix~\ref{sec:technical}. Their use is explicit; they are
+not replaced by an assumption that the desired weak comparison holds.
+This pass supplies a self-audit, not an independent audit or a formal proof
+assistant certification.
+
+\subsection{A limited compensated-budget extension}
+The nonnegativity of $V$ is essential to the Fatou step and, with nonzero
+multiplicative residual, to bounding the Gronwall products. A potential
+$\widetilde V=F-B$ with $F,B\geq0$ must not be inserted into the theorem
+without a new integrability argument.
+There is nevertheless a simple conditional extension of the \emph{abstract}
+zero-multiplicative-error argument.
+
+\begin{proposition}[Abstract signed potential with an explicit terminal budget]
+\label{prop:budget}
+Let $\widetilde V(\bm X_n)=F(\bm X_n)-B(\bm X_n)$, with $F,B\geq0$ and
+finite expectations for every finite $n$. Suppose the fixed-window input
+\eqref{eq:abstract-window-input} is established with $u_n=\E\widetilde V(\bm X_n)$,
+$f_n=\E\Phi(\bm X_n)\geq0$, and $\epsilon_m=0$.
+Then the zero-error-product version of that result gives
+\begin{align}
+ \E F(\bm X_N)+\E\Dcost_{m_0,N}
+ \leq{}&R(t_{m_0},t_N)\E F(\bm X_{m_0})
+       -R(t_{m_0},t_N)\E B(\bm X_{m_0})+\E B(\bm X_N)\notag\\
+ &+G(t_{m_0},t_N)
+       +\sum_{j<J}R(t_{m_{j+1}},t_N)r_{m_j,m_{j+1}}
+       +r_{m_J,N}.
+ \label{eq:budget-bound}
+\end{align}
+This assertion does not by itself verify the window input or bound the
+terminal budget.
+\end{proposition}
+\begin{proof}
+With $\epsilon=0$, the accumulated signed energy satisfies
+$d_{i_{j+1}}\leq R'_j d_{i_j}+G_j+r_j$ exactly as in
+Section~\ref{sec:abstract}. Its finite product expansion is valid for
+finite signed $d_{i_j}$, because all multiplying factors are positive and
+there is no estimate replacing a product times a negative initial value
+by a larger product. The product equals the scalar kernel $R$ exactly.
+Recombining the forcing and substituting
+$u_N=\E F(\bm X_N)-\E B(\bm X_N)$ proves the result.
+\end{proof}
+
+For a continuous signed-potential envelope, suppose $\widetilde V\in C^2$
+satisfies the same mixed generator inequality and local It\^o conditions
+as Lemma~\ref{lem:mixed-envelope}, but without nonnegativity.
+A sufficient additional condition for its proof is uniform integrability
+of the stopped negative parts on each finite horizon. In the present notation this follows, for
+example, from uniform integrability of
+\[
+ \left\{e^{\int_s^{t\wedge\eta}\lambda(r)dr}
+             B(\bm Z_{t\wedge\eta}^{s,\bm x}):
+       \eta=\tau_R\wedge\sigma_j\right\}.
+\]
+Indeed the negative part of the stopped energy plus nonnegative cost is
+bounded by this family. Truncate it below at $-K$, apply Fatou to the
+result after adding $K$, then let $K\to\infty$ using uniform integrability.
+This is the signed replacement for the two nonnegative Fatou passages.
+Such a condition must be proved for a proposed compensated model; it does
+not follow merely from $F,B\geq0$.
+
+\subsection{What is still required for AdaGrad}
+The inspected V6 diagonal AdaGrad section is explicitly marked as awaiting
+independent audit. It has an augmented accumulator and a compensated energy
+$W=F-B$, and its formal continuous calculation produces
+$\Lgen W=-\Phi-\Psi$ with $\Psi\geq0$. These features motivate the present
+extension but do not meet its primitive hypotheses automatically.
+
+First, $W$ is not nonnegative, so a justified signed envelope and an explicit
+terminal budget such as \eqref{eq:budget-bound} are required. Second, an
+accumulator can grow indefinitely. A uniform polynomial moment of the
+\emph{full augmented state} may therefore fail even when the optimisation
+coordinate behaves well. The explicit weighted-moment residual in
+\eqref{eq:local-to-global-weighted-moments}, or a model-specific budget
+estimate, must replace an unsupported appeal to $M_p$.
+Third, coefficient derivatives and inverse accumulator factors must be
+controlled on the actual state domain and uniformly in any parameter for
+which a rate is claimed. Positive initialisation is not a global Lipschitz
+proof on all of Euclidean space.
+
+Fourth, V6's displayed auxiliary AdaGrad diffusion has a deterministic
+accumulator equation, whereas the discrete squared-gradient accumulator is
+random. The squared-gradient covariance and its correlations with the
+parameter update cannot simply be declared matched. They must either be
+included in a genuine joint diffusion factor, or be charged explicitly to a
+local defect, as the V6 proposed surplus/budget calculation attempts. To use
+$\Psi$ to absorb that defect one needs a verified inequality comparing the
+actual defect to $\Psi$ plus a controlled budget increment. Neither the
+present theorem nor the existence of a formal $-\Psi$ term proves that
+inequality.
+
+Finally, predictable clocks and fresh-gradient-dependent gains require the
+appropriate filtration or augmented-state comparison. The present theorem
+keeps the deterministic V7 clock. Even a completed stochastic AdaGrad
+application would concern the specified stochastic model, not automatically
+the original adversarial online-regret theorem. No such application or
+adversarial regret claim is made here.
+
+\begin{thebibliography}{9}
+\bibitem[Walton(2026a)]{v7}
+N. Walton. \emph{A Rate Transfer Method: Convergence Rates in Stochastic
+Gradient Descent via Stochastic Calculus}. Working manuscript
+\texttt{V7/main.tex}, repository \texttt{neilwalton/SGD\_SDE}, commit
+\nolinkurl{1d23c776050dd0366068745450ed6d01a2ec5bc4}.
+Original endpoint transfer, technical estimates and stability proofs used
+as the mathematical baseline of this note.
+
+\bibitem[Walton(2026b)]{v6}
+N. Walton. Earlier manuscript \texttt{V6/main.tex}, same repository and
+commit. Sections ``Accumulated-dissipation transfer'' and ``Diagonal AdaGrad
+through SDE dissipation transfer''. The latter remains a motivating,
+independent-audit-pending calculation, not an assumed theorem here.
+
+\bibitem[Matsumoto and Taniguchi(2016)]{matsumoto}
+H. Matsumoto and S. Taniguchi.
+\emph{Stochastic Analysis: It\^o and Malliavin Calculus in Tandem}.
+Cambridge University Press, 2016. Theorem 4.10.8 and its variational-equation
+proof in Section 4.10.
+
+\bibitem[Kunita(1990)]{kunita}
+H. Kunita. \emph{Stochastic Flows and Stochastic Differential Equations}.
+Cambridge University Press, 1990. Section 4.6.
+
+\bibitem[{\O}ksendal(2003)]{oksendal}
+B. {\O}ksendal. \emph{Stochastic Differential Equations: An Introduction
+with Applications}. Sixth edition, Springer, 2003.
+Theorems 5.2.1 and 7.4.1.
+\end{thebibliography}
+\end{document}

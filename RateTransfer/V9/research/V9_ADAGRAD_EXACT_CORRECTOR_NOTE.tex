@@ -1,0 +1,264 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=29mm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,mathrsfs}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,urlcolor=blue!45!black,citecolor=blue!45!black]{hyperref}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{booktabs}
+\usepackage{array}
+\setlist[itemize]{topsep=3pt,itemsep=2pt,leftmargin=18pt}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Fk}{\mathcal F_k}
+\newcommand{\R}{\mathbb R}
+\newcommand{\dd}{\mathrm d}
+\newcommand{\sD}{\widetilde s_h}
+\newcommand{\tV}{\widetilde V}
+\newcommand{\tF}{\widetilde F}
+\newcommand{\Xbar}{\overline X_N}
+\newcommand{\Dk}{D_{k,i}}
+\definecolor{dblue}{RGB}{33,61,92}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{dblue}V9 research note --- exact AdaGrad corrector}
+\fancyhead[R]{\small 25 October 2026}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\title{\vspace{-10mm}\color{dblue}\bfseries An Exact-Corrector Transfer for\\ Diagonal Dual-Averaging AdaGrad\\[4pt]
+\large A shorter application of the compensated SDE generator theorem}
+\author{SGD\_SDE --- V9 research working note}
+\date{25 October 2026}
+\begin{document}
+\maketitle
+\vspace{-5mm}
+\begin{abstract}
+We revisit the diagonal dual-averaging AdaGrad application in the V9 compensated SDE rate-transfer argument. An exact identity for a single adaptive update replaces its third-order Taylor calculation. The identity gives a reciprocal-accumulator error with coefficient $1/2$. Equivalently, adding a nonnegative reciprocal-accumulator corrector to the SDE Lyapunov energy makes the local generator comparison lossless. Under the bounded-coordinate oracle assumptions, the resulting averaged objective bound holds for every positive accumulator regularisation $\delta_i$; the earlier restriction $\delta_i^2\geq 2L_i^2$ is not needed for this calculation. This is a proposed, source-level mathematical argument, not independent proof certification. It concerns dual averaging, not the standard directly preconditioned AdaGrad update.
+\end{abstract}
+
+\noindent\textbf{Research status and provenance.}
+This note proposes an alternative verification of the application in the 23 October 2026 V9 proof-reading edition and the archived source
+\href{https://github.com/neilwalton/SGD_SDE/blob/main/V9/research/original_sources/compensated_mixed_rate_transfer_proof.tex}{\texttt{compensated\_mixed\_rate\_transfer\_proof.tex}}.
+The earlier proof is preserved unchanged. The exact algebraic identities below have been checked symbolically, but the note has not received an independent mathematical or Lean audit. No claim about the whole-window semigroup approximation of V8 is made.
+
+\section{Model and objective}
+We use the notation of the V9 diagonal dual-averaging example. Let $f:\R^d\to\R$ be convex and continuously differentiable with minimiser $x^\star$. Write $m=\nabla f$. Given $\Fk$, the oracle vector $G_{k+1}$ satisfies
+\begin{equation}\label{eq:oracle}
+ \E[G_{k+1}\mid\Fk]=m(X_k),\qquad
+ \E[G_{k+1,i}^2\mid\Fk]=a_i(X_k),\qquad
+ |G_{k+1,i}|\leq L_i\quad\text{a.s.}
+\end{equation}
+Here $L_i\geq0$, $\Sigma(x)=\operatorname{Cov}(G_{k+1}\mid X_k=x)$, and $a_i(x)=m_i(x)^2+\Sigma_{ii}(x)$. We assume globally $|m_i(x)|\leq L_i$ and $0\leq a_i(x)\leq L_i^2$; the functions $m,a$, and a factor $\sigma$ of $\Sigma=\sigma\sigma^{\mathsf T}$ are locally Lipschitz on $\R^d$.
+
+Fix $\eta>0$, put $h=\eta^2$, and choose \emph{any} $\delta_i>0$. The recursion is
+\begin{equation}\label{eq:algorithm}
+\begin{aligned}
+Y_{k+1,i}&=Y_{k,i}-hG_{k+1,i}, &Y_{0,i}&=0,\\
+Z_{k+1,i}&=Z_{k,i}+hG_{k+1,i}^2,&Z_{0,i}&=h\delta_i^2,\\
+D_{k,i}&=\sqrt{Z_{k,i}},&X_{k,i}&=Y_{k,i}/D_{k,i}.
+\end{aligned}
+\end{equation}
+This is the \emph{dual-averaging} recursion: it is not the primal update $X_{k+1}=X_k-\eta G_{k+1}/D_{k+1}$. Gradient coordinates may be dependent.
+
+The associated reduced augmented SDE, for $(Y_t,Z_t)\in\R^d\times(0,\infty)^d$, is
+\begin{equation}\label{eq:sde}
+\dd Y_t=-m(X_t)\,\dd t+\sqrt h\,\sigma(X_t)\,\dd W_t,
+\qquad \dd Z_{i,t}=a_i(X_t)\,\dd t,
+\qquad X_{i,t}=Y_{i,t}/\sqrt{Z_{i,t}}.
+\end{equation}
+It deliberately has no Brownian component in the accumulator. Its generator, on smooth functions $q(y,z)$, is
+\begin{equation}\label{eq:generator}
+\mathcal L_h q=-m(x)\cdot D_yq+\sum_i a_i(x)\,\partial_{z_i}q
+ +\frac h2\Sigma(x):D^2_{yy}q.
+\end{equation}
+The positivity of the accumulator gives $Z_{i,t}\geq h\delta_i^2$ and $Z_{k,i}\geq h\delta_i^2$. On each finite horizon, the bounded coefficients and local Lipschitz assumptions give a unique nonexplosive strong SDE solution, finite second moments of $\sup_{t\leq T}\|Y_t\|$, and the integrability needed below. No lower bound on $\delta_i$ other than positivity is needed.
+
+\section{The SDE certificate and a reciprocal corrector}
+Define $D_i=\sqrt{z_i}$, $x_i=y_i/D_i$, and
+\begin{equation}\label{eq:FBV}
+\begin{aligned}
+F(y,z)&=\frac12\sum_iD_i(x_i-x_i^\star)^2,\\
+B(y,z)&=\sum_i\left(\frac{(x_i^\star)^2}{2}+h\right)D_i,\\
+V(y,z)&=F-B=\sum_i\left(\frac{y_i^2}{2D_i}-x_i^\star y_i-hD_i\right),\\
+\Phi(y,z)&=(x-x^\star)\cdot m(x)\ \geq\ f(x)-f(x^\star)\ \geq0.
+\end{aligned}
+\end{equation}
+The original V9 generator calculation gives
+\begin{equation}\label{eq:originalGen}
+\mathcal L_hV=-\Phi-s_h,\qquad
+s_h(y,z)=\sum_i\left[\frac{x_i^2a_i(x)}{4D_i}+\frac{h\,m_i(x)^2}{2D_i}\right]\geq0.
+\end{equation}
+
+Introduce the nonnegative correction
+\begin{equation}\label{eq:corrector}
+ C_h(y,z)=\frac{h^2}{2}\sum_i\frac{L_i^2}{D_i},\qquad
+ \tV=V+C_h=\underbrace{(F+C_h)}_{\tF}-B.
+\end{equation}
+It depends only on the accumulator and is smooth on the positive state domain.
+
+\begin{lemma}[Corrected continuous generator]\label{lem:generator}
+For the SDE \eqref{eq:sde},
+\begin{equation}\label{eq:correctedGen}
+\boxed{\ \mathcal L_h\tV=-\Phi-\sD,\qquad
+\sD=s_h+\frac{h^2}{4}\sum_i\frac{L_i^2a_i(x)}{D_i^3}\geq0.\ }
+\end{equation}
+For its solution started from any deterministic state in $\R^d\times(0,\infty)^d$, the finite-time compensated identity is
+\begin{equation}\label{eq:continuous-envelope}
+\E\tF(Y_T,Z_T)+\E\int_0^T[\Phi(Y_t,Z_t)+\sD(Y_t,Z_t)]\,\dd t
+=\tF(Y_0,Z_0)+\E[B(Y_T,Z_T)-B(Y_0,Z_0)].
+\end{equation}
+\end{lemma}
+\begin{proof}
+The correction has no $y$-derivatives, while
+$\partial_{z_i}(L_i^2h^2/(2\sqrt{z_i}))=-h^2L_i^2/(4D_i^3)$. Consequently
+$\mathcal L_h C_h=-\sum_i h^2L_i^2a_i/(4D_i^3)$. Add this to \eqref{eq:originalGen}.
+For the second claim, use It\^o's formula on the signed potential $\tV=\tF-B$. On a finite horizon $Z_i$ stays in a deterministic compact subinterval of $(0,\infty)$ and the bounded drift and diffusion give $\E\sup_{t\leq T}\|Y_t\|^2<\infty$. The stochastic integral is a true martingale: its integrand is $(x-x^\star)^\mathsf T\sigma(x)$ up to $\sqrt h$, and has finite expected quadratic variation. The other terms are integrable. Take expectations and rearrange.
+\end{proof}
+
+\section{Exact discrete geometry: no Taylor expansion}
+The entire application-specific comparison can be reduced to the following one-coordinate identity.
+
+\begin{lemma}[Exact increment and corrected increment]\label{lem:exact}
+Let $D>0$, $h>0$, $g\in\R$, $L\geq |g|$, and $x^\star\in\R$. Put
+\[
+D'=\sqrt{D^2+hg^2},\qquad \Delta D=D'-D\geq0,\qquad
+x=y/D,\qquad x'=(y-hg)/D'.
+\]
+For $w(y,D)=y^2/(2D)-x^\star y-hD$, the exact identity is
+\begin{equation}\label{eq:uncorrected-exact}
+\boxed{\ w(y-hg,D')-w(y,D)+h(x-x^\star)g
+=-\frac{D'\Delta D}{2D}(x')^2+\frac{h(\Delta D)^2}{2D}.\ }
+\end{equation}
+Moreover, with $\widetilde w(y,D)=w(y,D)+h^2L^2/(2D)$,
+\begin{equation}\label{eq:corrected-exact}
+\boxed{\begin{aligned}
+&\widetilde w(y-hg,D')-\widetilde w(y,D)+h(x-x^\star)g\\
+&\quad=-\frac{D'\Delta D}{2D}(x')^2
+-\frac{h(\Delta D)^2}{2D'}
+-\frac{h^2(L^2-g^2)}2\left(\frac1D-\frac1{D'}\right)\ \leq0.
+\end{aligned}}
+\end{equation}
+In particular,
+\begin{equation}\label{eq:resid-bound}
+\frac{h(\Delta D)^2}{2D}\leq
+\frac{h^2L^2}{2}\left(\frac1D-\frac1{D'}\right).
+\end{equation}
+\end{lemma}
+\begin{proof}
+The $x^\star$ terms cancel in the left side of \eqref{eq:uncorrected-exact}. Expand the remaining quadratic difference, use $y'=y-hg=D'x'$ and $D'^2-D^2=hg^2$, and collect the square in $x'$. This gives \eqref{eq:uncorrected-exact} exactly, without taking expectations.
+
+Next, $\Delta D(D'+D)=hg^2$, and hence
+\[
+\frac{h(\Delta D)^2}{2D}
+= -\frac{h(\Delta D)^2}{2D'}
++\frac{h^2g^2}{2}\left(\frac1D-\frac1{D'}\right).
+\]
+Adding the corrector increment $\frac{h^2L^2}{2}(1/D'-1/D)$ proves \eqref{eq:corrected-exact}. Each of its three displayed terms is nonpositive, including when $g=0$ or $L=0$. Dropping the negative first two terms proves \eqref{eq:resid-bound}.
+\end{proof}
+
+\begin{proposition}[Lossless local comparison]\label{prop:comparison}
+For the dual-averaging recursion \eqref{eq:algorithm},
+\begin{equation}\label{eq:discrete-drift}
+\E[\tV(U_{k+1})-\tV(U_k)\mid\Fk]\leq-h\Phi(U_k).
+\end{equation}
+In particular, the \emph{actual} conditional generator defect satisfies
+\begin{equation}\label{eq:generator-reserve}
+\underbrace{\E[\tV(U_{k+1})-\tV(U_k)\mid\Fk]-h\mathcal L_h\tV(U_k)}_{d_k^{\mathrm{exact}}}
+\leq h\sD(U_k).
+\end{equation}
+Thus the integrated generator-surplus reserve test holds with $e_k=0$ when $\lambda=g=0$.
+\end{proposition}
+\begin{proof}
+Apply \eqref{eq:corrected-exact} to each coordinate with $g=G_{k+1,i}$ and $L=L_i$, and sum. The resulting inequality is pathwise:
+$\tV(U_{k+1})-\tV(U_k)\leq-h(X_k-x^\star)\cdot G_{k+1}$.
+Condition on $\Fk$ and use the conditional unbiasedness in \eqref{eq:oracle}; independence of the gradient coordinates is not used. Finally insert \eqref{eq:correctedGen} to get \eqref{eq:generator-reserve}.
+\end{proof}
+
+\begin{remark}[How the V9 transfer theorem is invoked]\label{rem:test}
+The V9 compensated theorem lists $C^2$ and $C^3$ Taylor upper bounds as two \emph{sufficient} primitive tests. Proposition~\ref{prop:comparison} supplies a third, exact-increment test. It is not a claim that the original $C^3$ \emph{upper bound} itself meets the reserve condition with zero error. The proof of the V9 one-step compensated envelope uses only a conditional upper bound of the form $\E_k\Delta\tV-h\mathcal L_h\tV\leq d_k$ together with $d_k\leq h\sD+e_k$ when $\lambda=0$. Taking $d_k=d_k^{\mathrm{exact}}$ in \eqref{eq:generator-reserve} gives $e_k=0$ and leaves that transfer proof unchanged. The exact test is derived from the update; no discrete Lyapunov inequality is assumed.
+\end{remark}
+
+\section{Averaged AdaGrad rate}
+For $N\geq1$ define
+\begin{equation}\label{eq:SN}
+ S_{N,i}=\delta_i^2+\sum_{k=0}^{N-1}G_{k+1,i}^2,\qquad
+ \Xbar=\frac1N\sum_{k=0}^{N-1}X_k.
+\end{equation}
+Then $D_{0,i}=\eta\delta_i$ and $D_{N,i}=\eta\sqrt{S_{N,i}}$.
+
+\begin{theorem}[Exact-corrector AdaGrad bound]\label{thm:rate}
+Under \eqref{eq:oracle}--\eqref{eq:algorithm} and the stated coefficient assumptions, for every $\eta>0$, $\delta_i>0$, and integer $N\geq1$,
+\begin{equation}\label{eq:rate}
+\boxed{\begin{aligned}
+\E[f(\Xbar)-f(x^\star)]\leq\frac1N\sum_{i=1}^d\Bigg\{
+&\left(\frac{(x_i^\star)^2}{2\eta}+\eta\right)\E\sqrt{S_{N,i}}
+-\eta\delta_i\\
+&+\frac{\eta L_i^2}{2}\left(\frac1{\delta_i}-\E\frac1{\sqrt{S_{N,i}}}\right)
+\Bigg\}.
+\end{aligned}}
+\end{equation}
+For fixed $\eta$, $\delta_i$, and $L_i$ the right side is $O(N^{-1/2})$. The explicit additional correction is $O(N^{-1})$.
+\end{theorem}
+\begin{proof}
+The generator identity \eqref{eq:correctedGen} and the verified primitive reserve \eqref{eq:generator-reserve} give the zero-discount, zero-error compensated transfer bound
+\begin{equation}\label{eq:transfer}
+\E\tF(U_N)+h\sum_{k=0}^{N-1}\E\Phi(U_k)
+\leq\tF(U_0)+\E[B(U_N)-B(U_0)].
+\end{equation}
+Equivalently, sum \eqref{eq:discrete-drift} and use $\tV=\tF-B$. This equivalence makes clear that the exact test is stronger than the comparison needed by the transfer theorem.
+
+Since $\tF=F+C_h$ and $F(U_N)\geq0$, equation \eqref{eq:transfer} gives
+\[
+h\sum_{k<N}\E\Phi(U_k)
+\leq V(U_0)+\E B(U_N)+C_h(U_0)-\E C_h(U_N).
+\]
+At the prescribed initial state $V(U_0)=-h\sum_iD_{0,i}$, while
+$B(U_N)=\sum_i[(x_i^\star)^2/2+h]D_{N,i}$. Insert these identities, the corrector \eqref{eq:corrector}, and $D_{0,i}=\eta\delta_i$, $D_{N,i}=\eta\sqrt{S_{N,i}}$.
+Convexity gives $f(\Xbar)-f(x^\star)\leq N^{-1}\sum_{k<N}\Phi(U_k)$. Divide by $Nh=N\eta^2$ to obtain \eqref{eq:rate}. Finally, $S_{N,i}\leq\delta_i^2+NL_i^2$ pathwise; the leading term is $O(N^{-1/2})$ and the bounded reciprocal correction is $O(N^{-1})$.
+\end{proof}
+
+\begin{corollary}[Equivalent proof without modifying the SDE potential]\label{cor:uncorrected}
+Keep $V=F-B$ and the original generator identity \eqref{eq:originalGen}. The exact increment \eqref{eq:uncorrected-exact} and bound \eqref{eq:resid-bound} give
+\[
+\E_k\Delta V_k-h\mathcal L_hV(U_k)
+\leq h s_h(U_k)+e_k,
+\qquad e_k=\frac{h^2}{2}\sum_iL_i^2\E_k\left[\frac1{D_{k,i}}-\frac1{D_{k+1,i}}\right].
+\]
+Here $e_k\geq0$ and
+\[
+\sum_{k<N}\E e_k
+=\frac{h^2}{2}\sum_iL_i^2\left(\frac1{D_{0,i}}-\E\frac1{D_{N,i}}\right).
+\]
+The original compensated transfer theorem, with this exact-increment primitive, therefore produces exactly the same bound \eqref{eq:rate}.
+\end{corollary}
+\begin{proof}
+Condition on $\Fk$ in \eqref{eq:uncorrected-exact}, drop the nonpositive square, apply \eqref{eq:resid-bound}, and use $\E_k G_{k+1}=m(X_k)$. Subtract $h\mathcal L_hV=-h\Phi-hs_h$. The reciprocal differences telescope after taking expectations, and the same final energy argument applies.
+\end{proof}
+
+\section{Interpretation and limits}
+\textbf{What simplifies.}
+Compared with the V9 proof-reading edition, the proposed exact test removes the full augmented Hessian calculation, the directional third derivatives and their raw-moment bounds, and the relative-increment restriction $\delta_i^2\geq2L_i^2$. The coefficient of the reciprocal correction in the final expected objective bound is $1/2$, rather than the larger constant obtained by the third-order Taylor route.
+
+\textbf{What is and is not an SDE consequence.}
+The SDE computation identifies $V$, the dissipation $\Phi$, and the nonnegative generator surplus. The corrected energy adds a small positive term whose SDE generator is also dissipative. The exact one-step identity then verifies that the discrete recursion inherits the certificate with no transfer residual. This is a local, observable-specific generator comparison. Because the exact discrete inequality by itself also yields the rate, the SDE is not logically necessary for this special example. The result does \emph{not} prove a two-sided finite-window weak-semigroup comparison for the augmented adaptive process.
+
+\textbf{Scope.}
+The algorithm remains diagonal dual averaging, with bounded coordinate oracle samples, positive initial accumulators, and locally Lipschitz SDE coefficients and covariance factor. We make no assertion for primal AdaGrad, AMSGrad, adaptive momentum, unbounded stochastic-gradient samples, last iterates, or almost-sure objective convergence. No formal or independent proof certification is claimed.
+
+\textbf{Possible next step.}
+It would be useful to formulate an explicit-jump or exact-reset primitive alternative within the general V9 theorem. The key question for other adaptive algorithms is whether their state-dependent metric jumps admit a nonnegative corrector whose generator contribution covers the discrete geometry defect. This question is separate from a stronger stochastic-flow comparison.
+
+\vspace{4pt}\hrule\vspace{5pt}
+{\footnotesize\textbf{Source record.}
+V9 proof-reading edition, \emph{Adaptive-Gradient Rate Transfer through Associated SDEs} (23 October 2026), Sections 2--3; repository \href{https://github.com/neilwalton/SGD_SDE/tree/main/V9/research}{\texttt{neilwalton/SGD\_SDE/V9/research}}. Research candidate prepared 25 October 2026.}
+\end{document}

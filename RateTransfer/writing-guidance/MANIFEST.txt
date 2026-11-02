@@ -1,0 +1,36 @@
+Writing guidance installed from Neil_Writing
+source: https://github.com/neilwalton/Neil_Writing
+branch: 
+commit: bce4d703aab47668cfc21de6642cc66f20b802b5
+installed: 2026-08-25 12:47:07 CEST
+local-use-policy: authoritative for ordinary paper work
+external-access-policy: only when the author explicitly requests installation or refresh
+
+writing files:
+  writing/AGENTS.md
+  writing/README.md
+  writing/neil-writing-style.md
+  writing/writing-workflows.md
+  writing/mathematical-audit-guidance.md
+  writing/mathematical-exposition-guidance.md
+  writing/chatgpt-agent-guidance.md
+  writing/literature-review-guidance.md
+  writing/proof-writing-guidance.md
+  writing/rebuttal-guidance.md
+  writing/revision-checklist.md
+  writing/style-examples.md
+
+LaTeX-support files:
+  latex/README.md
+  latex/macro-catalogue.md
+  latex/subfiles-and-standalone.md
+  latex/macros/revision-notes.tex
+  latex/macros/review.tex
+  latex/macros/common.tex
+  latex/macros/proof-standard.tex
+  latex/macros/proof-informs.tex
+  latex/environments/theorem-environments.tex
+
+LaTeX-support templates:
+  latex/templates/section-subfile.tex
+  latex/templates/standalone-figure.tex

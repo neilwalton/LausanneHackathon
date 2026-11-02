@@ -1,0 +1,593 @@
+% !TeX program = pdflatex
+% Research source, 29 October 2026. No GitHub changes made.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=25mm,headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm,mathrsfs}
+\usepackage{booktabs,tabularx,enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\setlength{\parindent}{0pt}\setlength{\parskip}{3.5pt}
+\setlength{\emergencystretch}{4em}
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+\newcommand{\E}{\mathbb E}
+\newcommand{\R}{\mathbb R}
+\newcommand{\LL}{\mathcal L}
+\newcommand{\Aop}{\mathcal A}
+\newcommand{\KK}{\mathcal K}
+\newcommand{\PP}{\mathsf P}
+\newcommand{\QQ}{\mathsf Q}
+\newcommand{\GG}{\Gamma}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\dd}{\mathrm d}
+\newcommand{\ones}{\mathbf 1}
+\newcommand{\Br}{\mathfrak B}
+\newcommand{\ee}{\varepsilon}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\footnotesize SDE--SGD: relative transfer calculus}
+\fancyhead[R]{\footnotesize Research draft, 29 October 2026}
+\fancyfoot[C]{\thepage}
+\title{\vspace{-9mm}\bfseries Relative and Compositional Rate Transfer\\[3pt]
+\large Lyapunov-weighted stochastic calculus, Poissonized memory resolvents,\\ and a genuine finite-window geometric-rate theorem}
+\author{SDE\_SGD research synthesis -- mathematical working note}
+\date{29 October 2026}
+\begin{document}\maketitle
+\begin{abstract}
+We seek rate-preserving, compositional rules for transferring a continuous stochastic Lyapunov certificate to an actual stochastic approximation kernel. Three results are established. First, a relative reserve--corrector compiler and a Lyapunov-weighted Doob transform convert multiplicative errors into ordinary semigroup estimates. Second, a backward Duhamel theorem gives an explicit \emph{relative mixed endpoint-and-cost fixed-window comparison}, including a general time-dependent corrector rule. Third, a Poissonization/resolvent identity for contracting fast Markov memory gives a concrete, \emph{verified} relative fixed-window estimate of order $O(h)+O(e^{-cT/h})$ for a slow, linearly dissipative variable driven by centred, same-mark fast-memory innovations. The reference is a genuine diffusion plus jump process. This window estimate transfers its geometric Lyapunov contraction to the discrete algorithm by restarting \emph{whole windows}. The same stochastic-calculus library gives a concise general-smooth SAGA local rate certificate. A contrasting example proves that the usual independent-Poisson/Gaussian SAGA hybrid \emph{cannot} have a uniform vanishing relative whole-window comparison for nonlinear strongly convex objectives and arbitrarily stale tables: matching second moments of the fast boundary layer does not match fourth moments. We state precisely what remains open for nonlinear SAGA. All new claims are source-level proofs, subject to independent audit; no new convergence-rate order is claimed.
+\end{abstract}
+\textbf{Status and separation.} This is a standalone extension of the 26 October compositional report and the 29 October five-application synthesis. It does not modify the V8 manuscript or the repository. The frozen/linear fast-memory theorem, the general abstract theorems, and the nonlinear SAGA obstruction have distinct scopes. In particular, the frozen/linear theorem is \emph{not} asserted for the fully moving nonlinear SAGA table.
+
+\section{Problem, evidence and mathematical target}
+The original V8 framework transfers continuous-time Lyapunov rates by fixed diffusion-time windows. Later research drafts obtain algorithm-specific rules for AdaGrad's increasing accumulators, AMSGrad's stable momentum and monotone metric, SAGA's fast updated gradient table, Shampoo's noncommuting tensor metric, and RMSProp's nonmonotone exponential filter. The most recent general synthesis added marked-jump chain rules and fast-memory Poisson corrections. These notes remain research drafts rather than independently certified results.
+
+One absolute estimate, $|\QQ_h^N W-\PP_TW|\le Ch\mathfrak M$, need not transfer geometric convergence when $\mathfrak M/W$ is unbounded. The correct scale is \emph{relative to the energy}\,: $|\QQ_h^N W-\PP_TW|\le\delta_T(h)W$ with $\delta_T(h)\to0$, or a one-sided reserve inequality that transfers contraction without law approximation. We keep these two different goals separate.
+
+The key principles developed here are (i) normalize everything by the Lyapunov energy; (ii) replace global small-jump Taylor arguments by exact mark-conditioned updates and jump It\^o; (iii) use a \emph{resolvent} for the entire fast boundary layer rather than comparing one discrete refresh to a Poisson clock; and (iv) use positivity and Jensen's inequality as a substitute for repeated custom Taylor expansions.
+
+\section{Two genuinely different forms of relative transfer}
+Throughout, $\QQ_h$ is the \emph{literal} stochastic-algorithm kernel, including any shared sampling variables. The operator $\Aop_h=(\QQ_h-I)/h$ is its scaled generator. Independently, $\PP_t^h$ is a legitimate continuous-time Markov semigroup, with generator $\LL_h$ and sufficient integrability for Dynkin's formula on the tests used. No approximation is assumed merely because these symbols have been defined.
+
+\begin{theorem}[Relative reserve--corrector compiler]\label{thm:relative-compiler}
+Let $W,H,R\ge0$ be integrable tests, $\lambda>0$, $\theta\in[0,1]$, and $\delta_h\in[0,\lambda)$. Suppose pointwise on the reachable set
+\begin{align}
+ \LL_h W&\le-\lambda W-R,\label{eq:rel-ref}\\
+ (\Aop_h-\LL_h)W&\le\theta R-\Aop_hH-\lambda H+\delta_h(W+H).\label{eq:rel-defect}
+\end{align}
+Then $\widetilde W=W+H$ obeys
+\begin{equation}\label{eq:rel-rate}
+\Aop_h\widetilde W\le-(\lambda-\delta_h)\widetilde W-(1-\theta)R,
+\quad \QQ_h^N\widetilde W\le[1-h(\lambda-\delta_h)]^N\widetilde W
+\end{equation}
+whenever $0\le h(\lambda-\delta_h)\le1$.
+If the $-\lambda H$ term is unavailable in \eqref{eq:rel-defect} but $0\le H\le\kappa W$ and the last term is $\delta_hW$ rather than $\delta_h(W+H)$, then the same calculation gives
+\begin{equation}\label{eq:cost-corrector}
+\Aop_h(W+H)\le-\frac{\lambda-\delta_h}{1+\kappa}(W+H).
+\end{equation}
+\end{theorem}
+\begin{proof}
+Add \eqref{eq:rel-ref}--\eqref{eq:rel-defect}. The $R$ terms leave $-(1-\theta)R$ and the corrector terms combine into $\Aop_h(W+H)$. The remaining drift is $-(\lambda-\delta_h)(W+H)$. Since $\QQ_h\widetilde W=\widetilde W+h\Aop_h\widetilde W$ exactly, iteration proves \eqref{eq:rel-rate}. Without the contraction charge $-\lambda H$, one instead has $\Aop_h(W+H)\le-(\lambda-\delta_h)W$. Use $W\ge(W+H)/(1+\kappa)$ to obtain \eqref{eq:cost-corrector}. No comparison of the full laws is used.
+\end{proof}
+
+\begin{remark}[No free contraction for correctors]
+Adding a positive corrector to a contracting Lyapunov energy \emph{costs} its contraction charge. Omitting $-\lambda H$ or the factor $(1+\kappa)^{-1}$ would be an invalid generic composition rule. The theorem is a streamlined relative formulation of the earlier reserve--budget compiler, not a claim that the underlying algebra was unknown.
+\end{remark}
+
+\subsection{Normalizing relative errors by a Lyapunov weight}
+\begin{theorem}[Lyapunov-weighted semigroup and the jump--diffusion $h$-transform]\label{thm:h-transform}
+Let $W>0$ on an invariant state domain and suppose the expectations are finite. Define linear positive operators
+\begin{equation}\label{eq:twists}
+ \QQ_h^{[W]}f=\frac{\QQ_h(Wf)}{W},\qquad
+ \PP_t^{[W]}f=\frac{\PP_t(Wf)}{W}.
+\end{equation}
+They satisfy the \emph{exact} algebraic conjugation identities
+\begin{equation}\label{eq:twist-products}
+ (\QQ_h^{[W]})^Nf=\frac{\QQ_h^N(Wf)}{W},\qquad
+ \PP_s^{[W]}\PP_t^{[W]}=\PP_{s+t}^{[W]}.
+\end{equation}
+Consequently a relative weak comparison for $Wf$ is precisely an absolute comparison between the two weighted operators on $f$.
+
+If $\LL$ is the diffusion--jump generator
+\[
+ \LL f=b\cdot Df+\tfrac12 a:D^2f+\int[f(J(u,\zeta))-f(u)]\,\nu(u,\dd\zeta),
+\]
+where $a\succeq0$, then, whenever $W,\LL W$ and the following expressions are well-defined, put
+$r=-\LL W/W$. Its weighted generator is
+\begin{align}\label{eq:hgen}
+ W^{-1}\LL(Wf)&=\widehat{\LL}^{W}f-rf,\\
+ \widehat{\LL}^{W}f
+ &= (b+aD\log W)\cdot Df+\tfrac12 a:D^2f
+ +\int\frac{W(J(u,\zeta))}{W(u)}[f(J(u,\zeta))-f(u)]\,\nu(u,\dd\zeta).
+\end{align}
+In particular, $\widehat{\LL}^W\ones=0$; the new process tilts the jump \emph{intensity} by $W(J)/W$, not by its first-order Taylor approximation. If $\LL W\le-\lambda W$, the weighted semigroup is positive and satisfies $\|\PP_t^{[W]}\|_{\infty\to\infty}\le e^{-\lambda t}$, and similarly $\|\QQ_h^{[W]}\|_{\infty\to\infty}\le q$ when $\QQ_hW\le qW$.
+\end{theorem}
+\begin{proof}
+The $W^{-1}$ and $W$ multipliers cancel between successive operators, proving \eqref{eq:twist-products}. The diffusion product formula gives
+$\LL(Wf)-f\LL W=W\LL f+(DW)^\top a Df+\int(W(J)-W)(f(J)-f)\,\nu$. Divide by $W$, combine the last integral with the original jump part of $\LL f$, and obtain \eqref{eq:hgen}. The bound on the weighted semigroup follows from positivity and $\PP_tW\le e^{-\lambda t}W$ by Dynkin/Gr\"onwall; the discrete case is identical. This is the classical Doob/ground-state transform used here as a bookkeeping device for rate-relative errors, not a claim of priority for that transform.
+\end{proof}
+
+\begin{remark}
+When $W$ vanishes at an equilibrium, the conjugation is taken on $\{W>0\}$ with an absorbing zero-energy state or by using $W+\ee$ and passing to the limit when justified. Uniform derivative bounds for $\log W$ are \emph{not} automatic near zero; the transform changes an analytic obligation, not eliminates it.
+\end{remark}
+
+\section{A relative fixed-window theorem, including accumulated costs}
+Here is a genuine \emph{semigroup} comparison. It does not assume that $\QQ_h$ is the Euler approximation of the full augmented generator.
+
+For $\Phi\ge0$ define $J_t\Phi=\int_0^t\PP_s\Phi\,\dd s$ and
+\begin{equation}\label{eq:Fback}
+ F_t=\PP_tW+J_t\Phi.
+\end{equation}
+The Markov/semigroup property gives the exact backward recursion
+$F_{t+h}=\PP_hF_t+J_h\Phi$.
+
+\begin{theorem}[Relative mixed backward-Duhamel transfer]\label{thm:backward}
+Fix $T>0$, $N\in\mathbb N$, and $h=T/N$. Let $W\ge0$ be an integrable weight, and suppose for $0\le k\le N$
+\begin{equation}\label{eq:Qstable}
+ \QQ_h^kW\le M_TW.
+\end{equation}
+Assume for every $t\in\{0,h,\ldots,T-h\}$ the \emph{single, verifiable} mixed backward-test defect obeys
+\begin{equation}\label{eq:backward-gate}
+ \left|\QQ_h F_t+h\Phi-\PP_hF_t-J_h\Phi\right|
+ \le C_T h^{1+\alpha}W,\qquad\alpha>0.
+\end{equation}
+Then the \emph{full} finite-window comparison is
+\begin{equation}\label{eq:backward-out}
+ \left|\QQ_h^N W+h\sum_{k=0}^{N-1}\QQ_h^k\Phi
+ -\PP_T W-\int_0^T\PP_s\Phi\,\dd s\right|
+ \le C_T M_T T h^\alpha W.
+\end{equation}
+If in addition $\Phi=0$ and $\PP_TW\le q_TW$, $q_T<1$, then
+$\QQ_h^NW\le(q_T+C_TM_TTh^\alpha)W$; for sufficiently small $h$, whole-window restarts give a geometric bound.
+\end{theorem}
+\begin{proof}
+Set
+$S_k=\QQ_h^kF_{(N-k)h}+h\sum_{j=0}^{k-1}\QQ_h^j\Phi$.
+Then $S_0=F_T$, $S_N=\QQ_h^NW+h\sum_{j<N}\QQ_h^j\Phi$, and
+\[
+ S_{k+1}-S_k=\QQ_h^k[\QQ_hF_{(N-k-1)h}+h\Phi-F_{(N-k)h}].
+\]
+Use $F_{t+h}=\PP_hF_t+J_h\Phi$, take the triangle inequality and apply \eqref{eq:Qstable} to each nonnegative weight on the right. There are $N=T/h$ steps. For the final assertion, apply the resulting block inequality conditionally at times $N,2N,\ldots$.
+\end{proof}
+
+\begin{theorem}[Time-dependent corrected backward tests]\label{thm:corrected}
+Under \eqref{eq:Qstable}, suppose one can find signed correctors $C_t$ with $|C_t|\le B_TW$ for $0\le t\le T$, and \emph{corrected} backward tests $F_t^h=F_t+hC_t$ satisfying
+\begin{equation}\label{eq:corrected-gate}
+ \left|\QQ_h F_t^h+h\Phi-F_{t+h}^h\right|
+ \le D_T h^{1+\alpha}W
+\end{equation}
+for all mesh times $0\le t\le T-h$. Then
+\begin{align}\label{eq:corrected-out}
+ \left|\QQ_h^N W+h\sum_{k<N}\QQ_h^k\Phi-F_T\right|
+ \le \left[B_T(1+M_T)h+D_TM_TTh^\alpha\right]W.
+\end{align}
+In particular, a second-order local corrected residual $O(h^3W)$ yields an $O(hW)$ \emph{uncorrected} window estimate, while the fully corrected endpoint comparison has $O(h^2W)$ error. These conclusions require the \emph{relative} bound $|C_t|\le B_TW$; a merely bounded corrector is insufficient if $W\to0$.
+\end{theorem}
+\begin{proof}
+Repeat the preceding telescoping argument with $F_t^h$. Its initial and terminal expressions differ from the desired ones by $hC_T$ and $h\QQ_h^NC_0$, respectively; \eqref{eq:Qstable} bounds both by $h B_T(1+M_T)W$. The sum of local defects is bounded by $D_T M_T N h^{1+\alpha}W$.
+\end{proof}
+
+\begin{remark}[A real verification requirement]
+The condition on all backward tests $F_t$ or their corrected versions is \emph{not} implied by a generator defect for $W$ alone. A Lyapunov inequality for one observable is weaker than uniform weighted regularity of its backward evolution. The next section supplies an independent, non-Taylor way to verify a rate-relative full-window statement for a large fast-memory class.
+\end{remark}
+
+\section{Generic stochastic calculus rules that shorten proofs}
+\begin{proposition}[Concave Markov/Jensen closure]\label{prop:jensen}
+Let $E=(E_1,\ldots,E_r)$ be a nonnegative vector of integrable observables and let $\Psi:\R_+^r\to\R_+$ be continuous, coordinatewise nondecreasing and concave. Then
+\begin{equation}\label{eq:jensen}
+ \QQ_h\Psi(E)\le\Psi(\QQ_hE),\qquad
+ \PP_t\Psi(E)\le\Psi(\PP_tE).
+\end{equation}
+If every component satisfies $\QQ_hE_i\le qE_i$ and $\Psi$ is positively homogeneous of degree $\gamma>0$, then $\QQ_h\Psi(E)\le q^\gamma\Psi(E)$; likewise for $\PP_t$. No derivatives or curvature bounds on $\Psi$ are needed.
+\end{proposition}
+\begin{proof}
+Apply conditional Jensen's inequality under the Markov transition to the vector $E(U')$ and then coordinatewise monotonicity. Homogeneity gives the final claim. The semigroup case is the same argument under $\PP_t$.
+\end{proof}
+
+\begin{proposition}[Positive-cone small gain, with generator defects]\label{prop:metzler}
+Suppose $E_i\ge0$ and, after obtaining continuous-generator inequalities and paying their discrete defects by common nonnegative reserves, one has the \emph{componentwise} bound
+\[
+ \Aop_hE_i\le\sum_{j=1}^r M_{ij}E_j,
+\]
+where the off-diagonal entries of the real matrix $M$ are nonnegative. If $w_i>0$ and $w^\top M\le-\lambda w^\top$ componentwise, then $W=w^\top E$ satisfies $\Aop_hW\le-\lambda W$ and hence $\QQ_h^NW\le(1-h\lambda)^NW$ when $h\lambda\le1$. The weights $w$ can be found by linear feasibility; no separate scalar Lyapunov algebra is necessary.
+\end{proposition}
+\begin{proof}Multiply the component inequalities by $w_i$, sum, and use positivity of the energies.
+\end{proof}
+
+\begin{proposition}[Product, marked-jump and deterministic metric-switch rules]\label{prop:rules}
+For any admissible tests $f,g$ and a jump--diffusion generator $\LL$,
+\begin{align}
+ \LL(fg)&=f\LL g+g\LL f+\GG_{\LL}(f,g),\\
+ \Aop_h(fg)&=f\Aop_hg+g\Aop_hf+\GG_{\Aop_h}(f,g),\label{eq:product}\\
+ \GG_{\LL}(f,g)&=Df^\top aDg+\int\Delta_\zeta f\,\Delta_\zeta g\,\nu(\dd\zeta),\\
+ \GG_{\Aop_h}(f,g)&=h^{-1}\E_u[\Delta f\,\Delta g].
+\end{align}
+These formulas retain simultaneous sampling in the coordinate and memory increments. If a positive definite metric switches from $M$ to $M^+\succeq M$, the energy $E_M(p)=\ip p{Mp}/2$ obeys the \emph{exact} rule
+\begin{equation}\label{eq:metric-switch}
+ E_{M^+}(p)-E_M(p)=\tfrac12\ip p{(M^+-M)p}
+ \le\tfrac12\norm p^2\tr(M^+-M).
+\end{equation}
+Thus a bounded comparator tube provides a trace budget independently of commutativity. Noncommutative matrix-functional secants and tensor products still require their own \emph{one-time} library lemmas; this proposition does not manufacture them automatically.
+\end{proposition}
+\begin{proof}
+Expand $f(U')g(U')-f(u)g(u)$ and condition. For $\LL$, apply the diffusion product rule and expand the exact simultaneous jump product. The metric identity follows by subtraction; for $S\succeq0$, $p^\top Sp\le\norm p^2\tr S$.
+\end{proof}
+
+\begin{remark}[Marked lift avoids false independence]
+If one observation $\xi$ simultaneously updates $x$ and a table/filter, encode the update by a single measurable map $(x,z,\xi)\mapsto(x',z')$ and push forward the same mark. A product approximation with independent marks would erase the cross-variation in \eqref{eq:product}. The \emph{calculus} is generic; verifying the conditional drift and bracket of the actual mark still belongs to the application.
+\end{remark}
+
+\section{The central new rule: fast Poissonized occupation/resolvent matching}\label{sec:resolvent}
+Let $K$ be a Markov transition kernel on a measurable fast-state space $\mathsf Z$. Assume there are measurable functions $A\ge0$, $v\ge0$ and constants $0\le\rho<1$, $c\ge0$ such that
+\begin{equation}\label{eq:fastcontract}
+ KA\le\rho A,\qquad 0\le v\le cA.
+\end{equation}
+Let $S(r)=e^{r(K-I)}=e^{-r}\sum_{j=0}^\infty(r^j/j!)K^j$ be the semigroup for a \emph{rate-one} Poisson clock that applies $K$ at each jump. The corresponding slow-clock semigroup is $S_h(t)=S(t/h)$.
+
+\begin{lemma}[Poissonized occupation--resolvent identity]\label{lem:poisson-resolvent}
+Under \eqref{eq:fastcontract}, for every fast state with $A(z)<\infty$,
+\begin{equation}\label{eq:resolvent}
+ \sum_{j=0}^{\infty}K^jv
+ =\int_0^{\infty}S(r)v\,\dd r
+ =:(I-K)^{-1}v,
+\end{equation}
+where $I-K$ is inverted only on the $A$-dominated function class. In addition,
+\begin{equation}\label{eq:decays}
+ K^jv\le c\rho^jA,\qquad S(r)v\le c e^{-(1-\rho)r}A,
+ \qquad K^jA\le\rho^jA,\quad S(r)A\le e^{-(1-\rho)r}A.
+\end{equation}
+No reversibility, independence of output marks, or spectral decomposition is required.
+\end{lemma}
+\begin{proof}
+Positivity and \eqref{eq:fastcontract} give the geometric inequalities for $K^j$. Insert them into the Poisson series to obtain the exponential inequalities. By Tonelli's theorem and $\int_0^\infty e^{-r}r^j/j!\,\dd r=1$,
+\[
+ \int_0^\infty S(r)v\,\dd r
+ =\sum_{j=0}^\infty K^jv\int_0^\infty e^{-r}\frac{r^j}{j!}\,\dd r
+ =\sum_{j=0}^\infty K^jv.
+\]
+The dominated series is finite and solves $(I-K)u=v$ pointwise by telescoping and the decay of $K^ju$.
+\end{proof}
+
+\begin{theorem}[Adiabatic fast-resolvent quadrature]\label{thm:quadrature}
+Let $T=Nh$ with $N\in\mathbb N$. If $w:[0,T]\to\R$ is bounded and Lipschitz, with $\sup|w|\le M_0$ and $\operatorname{Lip}(w)\le M_1$, then the following \emph{two-sided} pointwise estimate holds:
+\begin{align}\label{eq:quadrature}
+ &\left|h^2\sum_{k=0}^{N-1}w(kh)K^kv
+ -h\int_0^T w(s)S_h(s)v\,\dd s\right|\\
+ &\quad\le c h^2 A\left[
+ \frac{M_0}{1-\rho}\bigl(\rho^N+e^{-(1-\rho)N}\bigr)
+ +hM_1\frac{1+\rho}{(1-\rho)^2}\right].\notag
+\end{align}
+The leading $O(h^2 A)$ error at a \emph{single} reset is replaced, for fixed slow time $T$, by $O(h^3 A)$ plus an exponentially decaying boundary layer. This conclusion uses only a Lipschitz slow weight, not a Taylor expansion of the large memory update.
+\end{theorem}
+\begin{proof}
+First take $w\equiv1$. The two infinite occupation sums coincide by Lemma~\ref{lem:poisson-resolvent}; hence the difference of the finite truncations equals minus the discrete tail plus the continuous tail. The bounds \eqref{eq:decays} give
+\[
+ h^2\left|\sum_{k<N}K^kv-\int_0^N S(r)v\,\dd r\right|
+ \le\frac{ch^2}{1-\rho}\bigl(\rho^N+e^{-(1-\rho)N}\bigr)A.
+\]
+For a general $w$, subtract $w(0)$ from both weights. The absolute discrete contribution is bounded by
+$ch^3M_1 A\sum_{k\ge0}k\rho^k=ch^3M_1\rho A/(1-\rho)^2$.
+The continuous contribution, after $s=hr$, is at most
+$ch^3M_1 A\int_0^\infty r e^{-(1-\rho)r}\,\dd r=ch^3M_1A/(1-\rho)^2$.
+Add the constant-weight tail bound and use $|w(0)|\le M_0$.
+\end{proof}
+
+\begin{remark}[Why this differs from summing local errors]
+The two individual processes spend different random durations in the fast states. A naive per-step comparison loses the cancellation. The identity \eqref{eq:resolvent} compares their \emph{entire expected occupation measure} first; the only remaining error is slow variation of the weight and two fast tails. This is a reusable stochastic-calculus proof ingredient for table memories, resets and other contracting fast kernels.
+\end{remark}
+
+\section{A complete rate-relative whole-window theorem for a genuine fast--slow stochastic model}\label{sec:linear}
+Let $Z_k$ be a Markov chain driven by iid marks $\xi_{k+1}$ and update $Z_{k+1}=\mathsf T(Z_k,\xi_{k+1})$. Let $\zeta(Z_k,\xi_{k+1})\in\R$ be a \emph{same-mark} output (potentially dependent on the refresh). Assume
+\begin{equation}\label{eq:mark}
+ \E[\zeta(z,\xi)]=0,\qquad\E[\zeta(z,\xi)^2]=v(z)\le cA(z),\qquad KA(z)\le\rho A(z).
+\end{equation}
+For $\mu>0$ and $0<h\mu\le1/2$ consider the literal recursion
+\begin{equation}\label{eq:slowchain}
+ X_{k+1}=(1-\mu h)X_k+h\zeta(Z_k,\xi_{k+1}),
+ \qquad Z_{k+1}=\mathsf T(Z_k,\xi_{k+1}).
+\end{equation}
+This is a useful canonical \emph{linear slow drift plus genuinely stochastic fast memory} model; no independence between $\zeta$ and $Z_{k+1}$ is imposed. Its reference is the \emph{actual} jump--diffusion
+\begin{equation}\label{eq:linearref}
+ \dd Y_t=-\mu Y_t\,\dd t+\sqrt{h\,v(\mathsf Z_t)}\,\dd B_t,
+ \qquad \mathsf Z_t\text{ jumps according to }K\text{ at total rate }h^{-1},
+\end{equation}
+with $B$ independent of the fast Poisson process and its marks. A process exists by interlacing; its finite second moments follow from \eqref{eq:decays}. Let $\QQ_h$ denote the joint discrete kernel and $\PP_t^h$ the joint reference semigroup.
+
+\begin{theorem}[Genuine relative finite-window comparison and geometric-rate restart]\label{thm:linear}
+Under \eqref{eq:mark}, choose any $\kappa>0$ and the \emph{natural two-scale energy}
+\begin{equation}\label{eq:linearW}
+ W_h(x,z)=x^2+\kappa h^2A(z).
+\end{equation}
+For each fixed $T>0$, $T=Nh$, there exists $C_{T,\mu,c,\rho,\kappa}<\infty$, independent of $h,x,z,N$, such that
+\begin{equation}\label{eq:linearrelative}
+ \boxed{\left|\QQ_h^NW_h(x,z)-\PP_T^hW_h(x,z)\right|
+ \le C_{T,\mu,c,\rho,\kappa}\left[h+e^{-(1-\rho)T/h}\right]W_h(x,z).}
+\end{equation}
+If $c>0$, $\kappa\ge4c/(1-\rho)$, and $h\le(1-\rho)/(4\mu)$, then for every fixed $T>0$ and all sufficiently small $h=T/N$,
+\begin{equation}\label{eq:refcontract}
+ \PP_T^hW_h\le e^{-2\mu T}W_h,
+\qquad
+ \QQ_h^NW_h\le\left[e^{-2\mu T}+C_T(h+e^{-(1-\rho)T/h})\right]W_h.
+\end{equation}
+For $h$ small enough that the bracketed factor $q_{T,h}<1$, repeated whole-window restarts give
+\begin{equation}\label{eq:macro}
+ \QQ_h^kW_h\le \left(1+\frac{c}{\kappa(1-\rho)}\right)
+ q_{T,h}^{\lfloor k/N\rfloor}W_h,\qquad k\ge0.
+\end{equation}
+Thus a genuine \emph{relative semigroup comparison}, rather than a separately postulated discrete Lyapunov rate, transfers geometric contraction. The model is a calibrated mechanism, \emph{not} the full moving-gradient-table SAGA recursion.
+\end{theorem}
+\begin{proof}
+Put $a=1-\rho$ and $r_h=(1-\mu h)$. Conditional centring of the \emph{joint} mark gives the exact second-moment representation
+\begin{equation}\label{eq:exactdiscrete}
+ \QQ_h^N W_h
+ =r_h^{2N}x^2
+ +h^2\sum_{j=0}^{N-1}r_h^{2(N-1-j)}K^jv(z)
+ +\kappa h^2 K^NA(z).
+\end{equation}
+Indeed, the cross term between $X_k$ and $\zeta$ vanishes after conditioning on $(X_k,Z_k)$, regardless of the dependence between $\zeta$ and the next $Z$.
+It\^o's formula for the stopped reference position and the Poisson semigroup for the fast state give, after passage to expectations,
+\begin{equation}\label{eq:exactcont}
+ \PP_T^h W_h
+ =e^{-2\mu T}x^2
+ +h\int_0^T e^{-2\mu(T-s)}S_h(s)v(z)\,\dd s
+ +\kappa h^2S_h(T)A(z).
+\end{equation}
+For $0<\mu h\le1/2$, the scalar logarithm estimate $|\log(1-\mu h)+\mu h|\le \mu^2h^2$ yields
+\begin{equation}\label{eq:weightapprox}
+ |r_h^{2N}-e^{-2\mu T}|\le C_{T,\mu}h,
+\quad
+ \sup_{0\le j<N}\left|r_h^{2(N-1-j)}-e^{-2\mu(T-jh)}\right|\le C_{T,\mu}h.
+\end{equation}
+All factors are at most one. The errors created by \eqref{eq:weightapprox} in the variance sum are bounded by $C_{T,\mu}ch^3 A/a$; the first expression gives $C_{T,\mu}h x^2$.
+Apply Theorem~\ref{thm:quadrature} with $w(s)=e^{-2\mu(T-s)}$, $M_0\le1$, $M_1\le2\mu$. This compares the remaining weighted variance sums by $Ch^3A+Ch^2e^{-aN}A$. Finally
+$|K^NA-S_h(T)A|\le(\rho^N+e^{-aN})A\le2e^{-aN}A$.
+Since $W_h=x^2+\kappa h^2 A$, these bounds prove \eqref{eq:linearrelative}.
+
+For the reference contraction, \eqref{eq:decays} and \eqref{eq:exactcont} give, if $h\le a/(4\mu)$,
+\begin{align*}
+ \PP_T^h W_h
+ &\le e^{-2\mu T}x^2+chA\int_0^T e^{-2\mu(T-s)}e^{-as/h}\,\dd s
+ +\kappa h^2e^{-aT/h}A\\
+ &\le e^{-2\mu T}x^2
+ +\left[\frac{2c}{a}e^{-2\mu T}+\kappa e^{-aT/h}\right]h^2A.
+\end{align*}
+Because $\kappa\ge4c/a$, the bracket is at most
+$\kappa[\frac12e^{-2\mu T}+e^{-aT/h}]$.
+For fixed $T>0$, sufficiently small $h$ gives $e^{-aT/h}\le\frac12e^{-2\mu T}$, proving the first bound in \eqref{eq:refcontract}. Combine it with \eqref{eq:linearrelative} for the discrete block.
+
+For an incomplete block of length $j<N$, \eqref{eq:exactdiscrete} without terminal time $T$ shows
+$\QQ_h^jW_h\le x^2+[c/a+\kappa]h^2A\le(1+c/(\kappa a))W_h$.
+Use the Markov property at each complete block and once on the incomplete block to prove \eqref{eq:macro}.
+\end{proof}
+
+
+\begin{corollary}[A genuine relative mixed endpoint-and-running-cost window]\label{cor:linear-mixed}
+Under Theorem~\ref{thm:linear}, fix $\gamma\ge0$ and let $\Phi(x,z)=\gamma x^2$. Then for $T=Nh$,
+\begin{align}\label{eq:linearmixed}
+ &\biggl|\QQ_h^NW_h+ h\sum_{k=0}^{N-1}\QQ_h^k\Phi
+ -\PP_T^hW_h-\int_0^T\PP_s^h\Phi\,\dd s\biggr|\\
+ &\hspace{14mm}\le C_{T,\mu,c,\rho,\kappa,\gamma}\bigl[h+e^{-(1-\rho)T/h}\bigr]W_h.\notag
+\end{align}
+Thus the fast-resolvent rule verifies the \emph{mixed} endpoint--cost interface with a state-relative error, not only a terminal test.
+\end{corollary}
+\begin{proof}
+Use the exact variance recursions in \eqref{eq:exactdiscrete}--\eqref{eq:exactcont}. The deterministic initial-position contributions to the running cost are
+$h\sum_{k<N}r_h^{2k}x^2$ and $\int_0^T e^{-2\mu t}x^2\,\dd t$, whose difference is $O_{\mu,T}(h)x^2$ by \eqref{eq:weightapprox} and left-Riemann quadrature.
+Interchange the finite nonnegative sums in the discrete variance contribution, obtaining
+\[
+ h^2\sum_{j=0}^{N-1}w_h(jh)K^jv,\qquad
+ w_h(jh)=h\sum_{\ell=0}^{N-2-j}r_h^{2\ell}
+\]
+(with an empty sum equal to zero). Tonelli's theorem and It\^o's isometry give the continuous variance contribution
+\[
+ h\int_0^T w(s)S_h(s)v\,\dd s,
+ \qquad w(s)=\int_s^T e^{-2\mu(t-s)}\,\dd t.
+\]
+Here $\sup |w|\le T$ and $\operatorname{Lip}(w)\le1$; the same logarithm and Riemann-sum estimates as \eqref{eq:weightapprox} imply
+$\sup_j|w_h(jh)-w(jh)|\le C_{\mu,T}h$. The latter error contributes at most $ch^3C_{\mu,T}A/(1-\rho)$; apply Theorem~\ref{thm:quadrature} to the remaining weighted terms. Divide by $W_h=x^2+\kappa h^2A$ and add the terminal estimate \eqref{eq:linearrelative} to conclude.
+\end{proof}
+
+\begin{corollary}[An exact same-index frozen-table mechanism]\label{cor:frozentable}
+Let $m\ge2$, $Z=(z_1,\ldots,z_m)\in(\R^d)^m$, and at each step draw \emph{one} uniform index $I$, set $z_I'=0$ and leave the other entries unchanged. Take
+\[
+ A(z)=m^{-1}\sum_i\norm{z_i}^2,
+ \quad \zeta(z,I)=z_I-\bar z,\quad
+ v(z)=m^{-1}\sum_i\norm{z_i-\bar z}^2\le A(z).
+\]
+Then $KA=(1-1/m)A$. The vector-valued extension of Theorem~\ref{thm:linear} (replace squares by squared Euclidean norms, the scalar volatility by an admissible covariance factor, and use the trace in It\^o's formula) applies with $\rho=1-1/m$, $c=1$, $\kappa=4m$. It gives a \emph{genuine} relative finite-window comparison and a geometric macro-rate for the slow linear drift with refreshed table noise, even though $\zeta$ and the table reset use the \emph{same} selected index.
+\end{corollary}
+\begin{proof}
+The conditional mean of $z_I-\bar z$ is zero and its conditional variance is $v$. A selected table coordinate is set to zero, so direct conditioning gives $KA=(1-1/m)A$. In the vector-valued version the scalar second-moment representations are replaced by their trace analogues; the same resolvent and weight estimates apply unchanged.
+\end{proof}
+
+\section{SAGA: a rate-bearing local certificate, and a sharp limit to Gaussian windows}\label{sec:saga}
+\subsection{A generic reserve compiler immediately recovers the nonlinear SAGA rate}
+Let $f=m^{-1}\sum_i f_i$ with convex $L$-smooth component functions and strongly convex mean with modulus $\mu>0$. For the \emph{literal} IID-with-replacement SAGA update, write $q_i=\nabla f_i$, $q=\nabla f$, $p=x-x^*$, and
+\[
+ A_*(a)=m^{-1}\sum_i\norm{a_i-q_i(x^*)}^2,
+ \qquad \Phi=\ip p{q(x)},\qquad H=m^{-1}\sum_i\norm{q_i(x)-q_i(x^*)}^2.
+\]
+Use the coupled jump--diffusion already constructed in the standalone general-smooth SAGA note, with the \emph{same} sampled index for the position update and table replacement in the discrete kernel. For any $\kappa>2$ set
+$W_{h,\kappa}=\norm p^2+\kappa mh^2A_*$.
+
+\begin{proposition}[One-line SAGA rate from the continuous generator and reserve]\label{prop:sagarate}
+The reference hybrid generator and the actual SAGA generator satisfy the \emph{test-specific exact} identities
+\begin{align}\label{eq:sagaid}
+ \LL_h W_{h,\kappa}&=-2\Phi+h v+\kappa h(H-A_*),\\
+ (\Aop_h-\LL_h)W_{h,\kappa}&=h\norm q^2,\qquad v\le2(A_*+H).
+\end{align}
+With $\kappa>2$, it follows from convex smoothness alone that
+\begin{equation}\label{eq:sagacert}
+ \Aop_h W_{h,\kappa}
+ \le-[2-(5+2\kappa)Lh]\Phi-(\kappa-2)hA_*.
+\end{equation}
+In particular, for $h\le[ (5+2\kappa)L]^{-1}$,
+\begin{equation}\label{eq:sagarate}
+ \QQ_h^NW_{h,\kappa}\le(1-h\lambda_{h,\kappa})^NW_{h,\kappa},
+ \quad\lambda_{h,\kappa}=\min\{\mu,(\kappa-2)/(\kappa mh)\}.
+\end{equation}
+The classical choice $\kappa=4$ recovers $h\le1/(13L)$ and $\lambda_h=\min\{\mu,1/(2mh)\}$. This is \emph{local generator-relative transfer}; it is not the two-sided finite-window statement of Theorem~\ref{thm:linear}.
+\end{proposition}
+\begin{proof}
+Jump It\^o gives the first line of \eqref{eq:sagaid}; the table contribution is $\kappa h(H-A_*)$, and the slow Brownian quadratic variation is $hv$. The exact discrete quadratic expansion contributes only $h\norm q^2$ beyond the continuous generator. The standard co-coercivity inequalities give $H\le2L\Phi$, $\norm q^2\le L\Phi$, and $v\le2A_*+4L\Phi$. Thus the reference dissipates at least
+$[2-(4+2\kappa)Lh]\Phi+(\kappa-2)hA_*$,
+leaving the nonnegative reserve $hL\Phi$ to pay the generator defect. This yields \eqref{eq:sagacert}. Strong convexity gives $\Phi\ge\mu\norm p^2$, and the coefficient of $A_*$ is $(\kappa-2)/(\kappa mh)$ times the table part of $W_{h,\kappa}$. Theorem~\ref{thm:relative-compiler} with $H=0$ then gives \eqref{eq:sagarate}.
+\end{proof}
+
+\subsection{A negative theorem: the standard Gaussian hybrid cannot be uniformly relatively weak on nonlinear SAGA states}
+The theorem above gives the needed rate. It does \emph{not} establish a two-sided comparison $|\QQ_h^{T/h}W_h-\PP_T^hW_h|=o(1)W_h$ for arbitrary stale memory states. The following example shows why that stronger claim is false for the usual Gaussian hybrid.
+
+\begin{theorem}[Nonlinear fast-boundary-layer obstruction for Gaussian SAGA]\label{thm:negative}
+Fix $\mu>0$, $\ee>0$ and $T>0$. Let $m=2$ and let both smooth strongly convex component functions equal
+\begin{equation}\label{eq:nongrad}
+ f_i(x)=\frac\mu2 x^2+\frac\ee2\bigl[x^2-\log(1+x^2)\bigr],\qquad
+ q_i(x)=q(x)=\mu x+\ee\frac{x^3}{1+x^2}.
+\end{equation}
+The gradients are globally Lipschitz and $q'(x)\ge\mu$. For each step $h=T/N$ choose the \emph{valid but very stale} initial SAGA state
+\begin{equation}\label{eq:noninitial}
+ u_h=(x_0,a_{1,0},a_{2,0})=(0,A/h,-A/h),\qquad A>0.
+\end{equation}
+Let $\QQ_h$ be the exact IID SAGA kernel and $\PP_t^h$ the \emph{Gaussian-position plus independent-Poisson-table} hybrid used in the earlier general-smooth SAGA note. Set
+$W_h=x^2+8h^2A_*(a)$, with $A_*(a)=(a_1^2+a_2^2)/2$.
+Then for all sufficiently small fixed $A>0$,
+\begin{equation}\label{eq:nonlimit}
+ \lim_{h=T/N\downarrow0}\frac{\QQ_h^NW_h(u_h)-\PP_T^hW_h(u_h)}{W_h(u_h)}
+ =\frac{9\ee}{64\mu}\,e^{-2\mu T}(1-e^{-2\mu T})A^2+O(A^4)\ne0.
+\end{equation}
+Consequently, no uniform estimate $|\QQ_h^{T/h}W_h-\PP_T^hW_h|\le C_T h^\alpha W_h$, $\alpha>0$, can hold over \emph{all} augmented SAGA states for that reference, even though its local generator certificate transfers the geometric convergence rate.
+\end{theorem}
+\begin{proof}
+Write $b_i=ha_i$, so initially $(b_1,b_2)=(A,-A)$. On the fast scale $t=O(h)$, the drift contribution $-hq(x)$ and newly inserted table values $hq(x)$ vanish as $h\downarrow0$. The limiting discrete fast-layer recursion refreshes the selected $b_i$ to zero and changes $x$ by $b_I-\bar b$. After both coordinates have been selected, all fast noise vanishes. By conditioning on the first selected index and then the number $J$ of repetitions before the \emph{other} index is selected, the resulting fast-layer position is
+\begin{equation}\label{eq:Zd}
+ Z_d=\sigma\frac A2 M,
+ \qquad \Pr(\sigma=1)=\Pr(\sigma=-1)=\tfrac12,
+ \qquad \Pr(M=n)=2^{-n},\ n\ge1.
+\end{equation}
+(The sign is independent of $M$.) The geometric series identities $\E M^2=6$ and $\E M^4=150$ give
+\begin{equation}\label{eq:d-moments}
+ \E Z_d^2=\tfrac32A^2,\qquad \E Z_d^4=\tfrac{75}{8}A^4.
+\end{equation}
+For the continuous reference, write fast time $s=t/h$. While both original table coordinates survive the initial fast layer, the Brownian quadratic variation per unit $s$ is $A^2$. After the first coordinate refresh it is $A^2/4$, until the second coordinate refresh; afterwards it vanishes. The first holding time $E_1$ is exponential of rate $1$, and the second independent holding time $E_2$ is exponential of rate $1/2$. Conditional on the holding times, the total fast-layer displacement is centred Gaussian with random variance
+$V=A^2(E_1+E_2/4)$.
+Thus
+\begin{equation}\label{eq:c-moments}
+ \E Z_c^2=\E V=\tfrac32A^2,
+ \qquad \E Z_c^4=3\E V^2=\tfrac{21}{2}A^4.
+\end{equation}
+Equivalently, the limiting continuous characteristic function is
+$\E e^{itZ_c}=[(1+A^2t^2/2)(1+A^2t^2/4)]^{-1}$.
+Thus $Z_c$ is the convolution of two independent centred Laplace variables
+with scales $A/\sqrt2$ and $A/2$. This independently confirms
+\eqref{eq:c-moments} and supplies a one-dimensional deterministic
+quadrature for the nonlinear flow test (no Monte Carlo required).
+
+The second moments \emph{agree}, whereas the fourth moments do not.
+
+Let $\varphi_t(z)$ be the deterministic gradient flow $\dot\varphi=-q(\varphi)$ with $\varphi_0(z)=z$. Standard finite-mark coupling on the discrete coupon-collector time, and Brownian/Poisson coupling up to the continuous last-refresh time, give
+\begin{equation}\label{eq:layerlimit}
+ X_{T}^{\mathrm{disc}}\longrightarrow\varphi_T(Z_d),\qquad
+ X_T^{\mathrm{cont}}\longrightarrow\varphi_T(Z_c)
+\end{equation}
+with convergence of second moments. A detailed verification is in Lemma~\ref{lem:layer} below: the refresh completion times have exponential tails in the fast clock; after refresh, the tables contain ordinary bounded-gradient values, the discrete centred increments have $O(h)$ size and the continuous slow noise has $O(\sqrt h)$ volatility on bounded-state regions. Both remaining slow trajectories therefore converge to the Lipschitz gradient flow. The same moment bounds make the terminal $8h^2A_*$ contributions vanish in expectation. This argument handles the \emph{actual same-index} discrete update, not an independent-sample surrogate.
+
+As $z\to0$, the smooth odd vector field in \eqref{eq:nongrad} gives, uniformly for the fixed time $T$,
+\begin{equation}\label{eq:flowexp}
+ \varphi_T(z)^2=e^{-2\mu T}z^2
+ -\frac{\ee}{\mu}e^{-2\mu T}(1-e^{-2\mu T})z^4+O(z^6).
+\end{equation}
+Both $Z_d/A$ and $Z_c/A$ have all polynomial moments and exponentially decaying tails. Split expectations over $|Z|\le1$ and $|Z|>1$ and use Taylor's theorem plus those tails, giving $O(A^6)$ for the expectation of the remainder. Subtract \eqref{eq:d-moments} and \eqref{eq:c-moments} in \eqref{eq:flowexp}: the equal second moments cancel and the fourth-moment difference is $-9A^4/8$. Hence
+\[
+ \E\varphi_T(Z_d)^2-\E\varphi_T(Z_c)^2
+ =\frac{9\ee}{8\mu}e^{-2\mu T}(1-e^{-2\mu T})A^4+O(A^6).
+\]
+Finally $W_h(u_h)=8A^2$, and division yields \eqref{eq:nonlimit}.
+\end{proof}
+
+\begin{lemma}[Justification of the stochastic fast-layer limit used above]\label{lem:layer}
+For the two SAGA processes and initial states of Theorem~\ref{thm:negative}, the convergence in \eqref{eq:layerlimit} holds in $L^2$ under couplings that use the same marks for all discrete $h$, respectively the same rescaled Poisson marks and Brownian motions for all continuous $h$. Moreover
+\[
+ \sup_{0<h\le h_0}\E\sup_{0\le t\le T}|X_t|^p<\infty,
+ \qquad\sup_{0<h\le h_0}\E\bigl[h^p\max_i|a_{i,t}|^p\bigr]<\infty
+\]
+for every fixed $p<\infty$, with discrete time interpreted by piecewise-constant interpolation. The constants may depend on $A,p,\mu,\ee,T$, but not on $h$.
+\end{lemma}
+\begin{proof}
+Couple all discrete schemes using one infinite iid index sequence. Let $\tau_d$ be the first index by which both coordinates have been refreshed. Its tail satisfies $\Pr(\tau_d>n)\le2^{1-n}$; it has moments of every order. Prior to $\tau_d$, the only table entries of size $1/h$ are the \emph{unrefreshed original} entries; multiplying the SAGA recursion by $h$ isolates at most $2A$ of such forcing per fast step. Every refreshed entry is $q(x_{\ell})$, and $|q(x)|\le L|x|$. Gr\"onwall's inequality on $[0,T]$ therefore gives a pathwise bound
+\begin{equation}\label{eq:discpbound}
+ \max_{k\le T/h}|X_k|+h\max_{k\le T/h,i}|a_{i,k}|
+ \le C_TA(1+\tau_d)
+\end{equation}
+for small $h$; it follows by separating the at-most-$\tau_d$ initially large refresh contributions and bounding all later increments by $3hL$ times the running position supremum. On each event $\{\tau_d\le M\}$, the first $M$ increments converge almost surely as $h\to0$ to the stated frozen fast-map increments, so $X_{\tau_d}\to Z_d$ in all finite moments by \eqref{eq:discpbound}. Thereafter, every stored gradient is a $q$-value at a position in the same bounded history. Write the position recursion as Euler's gradient step plus an exactly conditionally centred martingale increment. Its martingale maximal $L^2$ norm on a time interval $[\tau_dh,T]$ is bounded by $C_{T,M}\sqrt h$ on $\{\tau_d\le M\}$, using bounded increments on this event and Doob's inequality; the deterministic Euler error is $O(h)$ by Lipschitzness. This proves convergence to $\varphi_T(Z_d)$ on $\{\tau_d\le M\}$. Let $M\to\infty$, using \eqref{eq:discpbound} and the geometric tail to conclude $L^2$ convergence.
+
+For the hybrid process, use common rate-one fast-time Poisson marks and rescaled Brownian motions. The time $\tau_c$ of the last original-coordinate refresh is the maximum of two independent rate-$1/2$ exponentials; it also has exponential tails and all moments. Under the fast change of variables $s=t/h$, $b_i(s)=ha_i(hs)$, the stochastic position equation has drift $-h q(X)$, a diffusion coefficient depending on $b$ but \emph{not} diverging with $h$, and jumps $b_i\leftarrow hq(X)$. By the standard stopped Lipschitz SDE stability estimate on $s\in[0,M]$, the rescaled process converges in $L^2$ on each finite fast interval to the frozen jump/Brownian process. On $\{\tau_c\le M\}$, after the last original-coordinate refresh, $a_i$ is an ordinary past $q$-value. On a localisation $|X|\le R$, its physical-time Brownian volatility is $O(\sqrt h)$, so the martingale supremum on $[hM,T]$ has $L^2$ bound $C_{R,T}\sqrt h$ and the remaining drift converges to the gradient flow. A stopped BDG--Gr\"onwall estimate gives polynomial moment bounds independent of $h$, because before the last refresh the integrated quadratic variation of the potentially $1/\sqrt h$ volatility is controlled by the exponential fast survival time; after the last refresh it is controlled by $h\int_0^T(1+\sup_{s\le t}|X_s|^2)\dd t$. Applying the same estimate to higher powers and using the exponential tails of $\tau_c$ yields uniform $p$th moments. Remove the stopping and then let $M\to\infty$, proving $L^2$ convergence and the stated moment bounds. The table contribution $h^2A_*$ vanishes because after the last refresh the entries are $q$ of positions with uniformly bounded second moment.
+\end{proof}
+
+\begin{remark}[What the obstruction does and does not say]
+The counterexample does \emph{not} invalidate the general smooth SAGA generator proof. It also does not exclude a relative result with uniformly bounded initial tables, stronger weighted moments, a corrected boundary reference, or a \emph{joint marked-jump} continuous process. It rules out a uniform vanishing rate-relative \emph{Gaussian-position/independent-Poisson-table} comparison on the natural energy over the entire unrestricted augmented state. The large but valid initial table $a_i=O(1/h)$ is essential to the counterexample.
+\end{remark}
+
+\section{An appropriate next reference: mark-coupled jump transport}
+For SAGA's gradient estimator $g_i=q+\xi_i$ and table refresh $R_{i,x}$, consider instead the genuine marked jump--drift generator
+\begin{equation}\label{eq:marked-ref}
+ \mathfrak L_h\psi(x,a)
+ =-\ip{q(x)}{D_x\psi(x,a)}
+ +\frac1{mh}\sum_{i=1}^m
+ \bigl[\psi(x-h\xi_i(x,a),R_{i,x}a)-\psi(x,a)\bigr].
+\end{equation}
+Its \emph{same-index} position kick and table refresh occur together. At $x=x^*$ with $a_i=O(1/h)$, the fast boundary-layer embedded jump chain of \eqref{eq:marked-ref} matches the discrete SAGA fast map, unlike Gaussian white noise with independently timed table resets. For $W_{h,\kappa}=\norm{x-x^*}^2+\kappa mh^2A_*$, exact jump It\^o yields
+\begin{equation}\label{eq:markedenergy}
+ \mathfrak L_hW_{h,\kappa}
+ =-2\Phi+hv+\kappa h(H-A_*)=\LL_hW_{h,\kappa},
+ \qquad (\Aop_h-\mathfrak L_h)W_{h,\kappa}=h\norm q^2.
+\end{equation}
+Thus the \emph{same} generator-reserve certificate and general-smooth rate follow without Brownianizing the fast position noise. This is a structurally better reference for seeking a genuine relative whole-window comparison, but we have \emph{not} proved its nonlinear full-window weighted backward-test bounds in this note. Moreover, the reference is a piecewise-deterministic marked jump process, not a pure It\^o diffusion; the jump It\^o rule is essential. It is also not just the full-chain Poissonization $(\QQ_h-I)/h$, because its slow gradient is transported continuously between jumps while the jumps contain only the \emph{centred} same-index noise and memory refresh.
+
+\section{A short decision tree for future proofs}
+For an actual stochastic approximation kernel, apply the following sequence.
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=10mm,itemsep=3pt]
+\item \textbf{Encode the joint mark.} Write the entire sampled transition, not independent surrogates for correlated memory and parameter changes. Decide whether the moving memory can be kept as jumps, rather than forcing a global diffusion approximation.
+\item \textbf{Choose an energy and a continuous generator.} Obtain $\LL W\le-\lambda W-R$ using It\^o, jump It\^o, the generator product/chain rules, or a positive-cone small-gain certificate.
+\item \textbf{Try the relative reserve compiler first.} On a quadratic test, one exact generator computation may suffice; let positive reserves pay the discrepancy. This is often the shortest successful route and requires no global window theorem.
+\item \textbf{If a genuine window matters, normalize by $W$.} Work with Lyapunov-weighted semigroups and a \emph{backward mixed test}, not the entire distribution. A corrected test must have a relative, not merely absolute, corrector bound.
+\item \textbf{For rapidly contracting memory, try occupation/resolvent matching.} Compare the discrete and Poissonized infinite occupation measures \emph{before} expanding their time weights. This can recover $O(h)$ relative accuracy despite order-one fast jumps and a poor one-step comparison.
+\item \textbf{For nonlinear boundary layers, audit the law.} Quadratic variance matching is not distributional matching. If a large table induces an order-one initial stochastic displacement, use a jointly marked-jump reference, impose a balanced-state hypothesis, or retain a non-negligible boundary corrector.
+\item \textbf{Compile the output rate.} Use one-line supermartingale iteration or genuine block restart only after a relative generator/semigroup estimate has been \emph{proved}, not assumed.
+\end{enumerate}
+
+\section{Source boundaries, audit obligations and proposed next research}\label{sec:audit}
+\begin{itemize}[leftmargin=8mm,itemsep=1pt]
+\item \textbf{Proved (general):} Relative reserve compiler; Lyapunov-weighted transform; conditional relative mixed backward-Duhamel and corrected-test rules; concave Jensen, jump product/chain, and metric-switch calculus.
+\item \textbf{Proved (concrete):} Contracting fast-kernel occupation/resolvent identity; adiabatic $O(h^3A)$ quadrature; a true relative mixed finite-window theorem and geometric block restart for autonomous fast memory with linearly dissipative slow drift and shared marks.
+\item \textbf{Re-derived from existing source:} A nonlinear, strongly convex SAGA geometric rate from the local SDE generator and its reserve. This does not establish a general SAGA relative window.
+\item \textbf{Negative theorem:} Gaussian/independent-Poisson SAGA has a nonvanishing relative nonlinear-window discrepancy for very stale but valid initial tables.
+\item \textbf{Open:} A nonlinear moving-table relative finite window for the proposed jointly marked-jump reference, and a single compiler automatically yielding all five optimisation applications.
+\item \textbf{Pending:} Independent mathematical audit, literature/novelty benchmarking, proof-length comparison, and Lean verification.
+\end{itemize}
+
+\textbf{Most important remaining mathematical problem.} Prove a \emph{weighted} backward-test estimate for the marked-jump SAGA generator \eqref{eq:marked-ref} with memory energy $\norm p^2+O(h^2A_*)$, possibly via a Lyapunov $h$-transform and a Poisson/resolvent correction. The nonlinear initial boundary layer must be matched at the level of its \emph{joint marked law}, not merely its second moments. If the weighted second derivative of the backward semigroup cannot be bounded, a corrector in a coarser semimetric or a balanced-initial-table class may be necessary.
+
+\textbf{Second simplification.} Package the finite set of operations (jump product/chain, Jensen, marked sample, fast resolvent, matrix secant, positive small-gain, weighted Duhamel) into reusable lemmas with explicit type contracts. For each new optimizer, verify only the conditional drift/variance, metric budget and one relative error bound. Track honest proof lengths and existing literature; Poisson equations, occupation resolvents, Doob transforms and Markov perturbation identities have classical antecedents.
+
+\textbf{Verification checklist.} Independently rederive the fast-resolvent occupation identity with a nonreversible $K$; recheck the $h^3A$ weighted quadrature bound and finite-window SDE clocks; confirm the exact same-sample martingale second moment; check all $\rho$-constants and incomplete-block rate; audit the nonlinear SAGA $L^2$ boundary limit including localisation and uniform integrability; check the fourth-moment difference and small-$A$ flow expansion; verify the marked-jump generator is not confused with full Poissonization; and distinguish the resulting restricted theorem from any universal finite-window claim. Numerical tests are reproducibility checks, not proof substitutes.
+
+\begin{thebibliography}{9}
+\bibitem{v8} SGD\_SDE project, \emph{V8/main.tex}, active rate-transfer manuscript (2026).
+\bibitem{calculus26} SGD\_SDE project, \emph{AI\_Output/TRANSFER\_CALCULUS\_RESEARCH\_REPORT.tex}, source-level compositional report (26 October 2026).
+\bibitem{saga29} SGD\_SDE project, \emph{V8/SAGA\_General\_Smooth\_Hybrid\_Transfer.tex}, source-level nonlinear SAGA note (29 October 2026).
+\bibitem{general29} SGD\_SDE project, \emph{General\_Rate\_Transfer\_Calculus\_Research.tex}, source-level synthesis (29 October 2026).
+\bibitem{defazio} A. Defazio, F. Bach and S. Lacoste-Julien, ``SAGA: A Fast Incremental Gradient Method With Support for Non-Strongly Convex Composite Objectives,'' \emph{NeurIPS} (2014).
+\bibitem{doob} J. L. Doob, ``Conditional Brownian Motion and the Boundary Limits of Harmonic Functions,'' \emph{Bull. Soc. Math. France} \textbf{85} (1957), 431--458.
+\bibitem{bp} A. Benveniste, M. M\'etivier and P. Priouret, \emph{Adaptive Algorithms and Stochastic Approximations}, Springer (1990).
+\end{thebibliography}
+\end{document}

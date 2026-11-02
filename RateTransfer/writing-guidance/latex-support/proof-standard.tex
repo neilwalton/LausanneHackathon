@@ -1,0 +1,13 @@
+% Proof adapter for article, amsart, ACM, and other classes using amsthm.
+%
+% Requires:
+%   \usepackage{amsthm}
+%
+% Paper body files should use \Beginproof{<qualifier>} and \Endproof rather
+% than a class-specific proof command. For example:
+%   \Beginproof{ of Theorem~\ref{thm:main}}
+%   ...
+%   \Endproof
+
+\newcommand{\Beginproof}[1]{\begin{proof}[Proof#1]}
+\newcommand{\Endproof}{\end{proof}}
